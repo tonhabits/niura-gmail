@@ -1,0 +1,9 @@
+[Unit]
+Description=Niura Gmail uptime probe + watchdog
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=%h
+ExecStart=/usr/bin/python3 %h/.capy/bin/niura-healthcheck.py
+TimeoutStartSec=30
