@@ -119,7 +119,8 @@ Run from a clean checkout of the release tag:
 python3 -m unittest discover -s tests                       # unit tests (hermetic, no network)
 python3 ops/determinism_test.py --build --run --events 30   # byte-identical builds + runs
 python3 ops/verify_release.py --version <X.Y.Z> --download  # assets, sha256, contents, binary --version
-python3 ops/app_lifecycle_test.py --archive2 <tar.gz>       # install A/B, start/stop/switch, data kept
+python3 ops/release_smoke.py --linux-archive <tar.gz> --windows-archive <zip> --version <X.Y.Z>  # smoke dari arsip (unduhan)
+python3 ops/app_lifecycle_test.py --archive2 <tar.gz>       # install A/B (--force), start/stop/switch, data kept
 bash ops/audit-zdr.sh                                       # secret scan + ZDR/audit schema checks
 ```
 

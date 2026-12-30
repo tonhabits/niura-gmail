@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-30
+
+### Fixed
+
+- `ops/app_lifecycle_test.py`: langkah `install B` memakai `versions install --archive <arsip rilis> --force` sehingga verifikasi dari checkout `main` yang lebih baru dari tag (versi sama, manifest docs berbeda) tidak gagal `version_exists`; arsip rilis selalu terpasang sebagai versi B.
+- `docs/OPERATIONS.md`: checklist rilis menyertakan `ops/release_smoke.py` untuk arsip yang diunduh + catatan `--force` untuk verifikator yang menjalankan lifecycle test dari `main`.
+
 ## [1.3.3] - 2026-12-30
 
 ### Added
