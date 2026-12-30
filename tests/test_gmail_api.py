@@ -102,6 +102,34 @@ class HelperTests(TempDirTestCase):
         self.assertEqual(parts["text/plain"].strip(), "Halo")
         self.assertEqual(parts["text/html"].strip(), "<p>Halo</p>")
 
+    def test_build_mailme_threading_headers(self):
+        raw = build_mailme(
+            sender="Capy Agent",
+            subject="Re: thread",
+            html="<p>hi</p>",
+            text="hi",
+            to="owner@example.com",
+            from_email="owner@example.com",
+            thread_id="t1",
+            timestamp=1767225600,
+            in_reply_to="<niura-abc@niura-gmail.local>",
+            references="<niura-root@niura-gmail.local> <niura-abc@niura-gmail.local>",
+        )
+        padded = raw + "=" * (-len(raw) % 4)
+        msg = message_from_bytes(base64.urlsafe_b64decode(padded))
+        self.assertEqual(msg["In-Reply-To"], "<niura-abc@niura-gmail.local>")
+        self.assertEqual(
+            msg["References"],
+            "<niura-root@niura-gmail.local> <niura-abc@niura-gmail.local>",
+        )
+        raw_plain = build_mailme(
+            sender="Capy Agent", subject="s", html="", text="t", timestamp=1767225600,
+            in_reply_to="<x>\r\nBcc: evil@example.com>", references="<a>\n<x>",
+        )
+        msg2 = message_from_bytes(base64.urlsafe_b64decode(raw_plain + "=" * (-len(raw_plain) % 4)))
+        self.assertNotIn("Bcc", str(msg2["In-Reply-To"]))
+        self.assertEqual(msg2["References"], "<a> <x>")
+
     def test_extract_text_plain_and_html_fallback(self):
         plain = {
             "payload": {

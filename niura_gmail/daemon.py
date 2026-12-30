@@ -88,6 +88,7 @@ class InboundWorker(threading.Thread):
             query=self.config.poll_query,
             resolver=self.resolver,
             audit=self.audit,
+            metadata_first=self.config.poll_metadata_first,
         )
         while not self.stop_event.is_set():
             try:

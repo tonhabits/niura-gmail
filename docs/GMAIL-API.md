@@ -30,6 +30,7 @@ uses — no third-party relay.
   `users.messages.modify`: `Niura/Request`, `Niura/Summary`, or `Niura/Daily`
   (created on first use).
 - `threadId` can be passed for native threading; digests use their own thread.
+- Deterministic threading headers: when a send resolves an existing Gmail thread, the MIME includes `In-Reply-To` (previous deterministic `Message-ID`) and `References` (chain of prior ids). Each outbound ref stores `rfc_message_id` and `references_header` in SQLite; ids are SHA-256 derived from the message inputs + timestamp, and header values are sanitized to `<...>` tokens only.
 - Errors map to the shared taxonomy: quota text → `QuotaExceededError`
   (defer to reset), 5xx/429/network → retryable, other 4xx → permanent.
 - With `NIURA_TRANSPORT=auto`, a valid token file makes Gmail API the active
