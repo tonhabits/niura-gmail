@@ -71,6 +71,16 @@ def parse_log(path):
                 d["reported_uptime_pct"] = float(kv["uptime"].rstrip("%"))
             except ValueError:
                 pass
+        if "uptime_total" in kv and kv["uptime_total"] != "n/a":
+            try:
+                d["reported_uptime_total_pct"] = float(kv["uptime_total"].rstrip("%"))
+            except ValueError:
+                pass
+        if "maintenance" in kv:
+            try:
+                d["maintenance_seconds"] = int(kv["maintenance"].rstrip("s") or 0)
+            except ValueError:
+                pass
         if "quota_remaining" in kv:
             try:
                 d["last_quota_remaining"] = int(kv["quota_remaining"])
@@ -99,6 +109,8 @@ def new_day(day):
         "watchdog_restarts": 0,
         "disk_alerts": 0,
         "reported_uptime_pct": None,
+        "reported_uptime_total_pct": None,
+        "maintenance_seconds": 0,
         "probe_uptime_pct": None,
         "last_quota_remaining": None,
         "transport": None,
@@ -123,13 +135,15 @@ def main():
                 json.dump(data, f, indent=2)
                 f.write("\n")
     if args.markdown:
-        print("| Tanggal (UTC) | Probe | Up | Down | Pending | Uptime probe | Downtime (dtk) | Watchdog | Quota sisa | Transport |")
-        print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        print("| Tanggal (UTC) | Probe | Up | Down | Pending | Uptime probe | Uptime SLA | Uptime total | Downtime SLA (dtk) | Maintenance (dtk) | Watchdog | Quota sisa | Transport |")
+        print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for day, d in days.items():
             up = ("%.4f%%" % d["probe_uptime_pct"]) if d["probe_uptime_pct"] is not None else "n/a"
-            print("| %s | %d | %d | %d | %d | %s | %d | %d | %s | %s |" % (
+            sla = ("%.5f%%" % d["reported_uptime_pct"]) if d["reported_uptime_pct"] is not None else "n/a"
+            tot = ("%.5f%%" % d["reported_uptime_total_pct"]) if d["reported_uptime_total_pct"] is not None else "n/a"
+            print("| %s | %d | %d | %d | %d | %s | %s | %s | %d | %d | %d | %s | %s |" % (
                 day, d["probes_total"], d["probes_up"], d["probes_down"], d["probes_pending"],
-                up, d["downtime_seconds"], d["watchdog_restarts"],
+                up, sla, tot, d["downtime_seconds"], d["maintenance_seconds"], d["watchdog_restarts"],
                 d["last_quota_remaining"] if d["last_quota_remaining"] is not None else "-",
                 d["transport"] or "-"))
     else:
