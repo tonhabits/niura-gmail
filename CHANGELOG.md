@@ -8,12 +8,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - `ops/load_test.py`: HTTP-level load test (burst 100, 1.500 event/hari, skenario consumer/force-batch/Workspace) + ZDR marker check.
 - `docs/LOAD_TEST.md` dan `docs/audit-zdr.md`: laporan beban & audit ZDR/keamanan v1.0.0.
+- `ops/uptime-daily.py`: rekap uptime per hari UTC (probe ok/down/pending, downtime, watchdog, quota, transport).
+- `ops/niura-healthcheck.py`: `disk_free_mb` / `disk_alert` (<2048 MiB, `NIURA_DISK_ALERT_MB`) dan log `DISK_ALERT`.
+- `ops/niura-gmaild-run.sh` + unit systemd: baca `NIURA_ROUTER_WEBHOOK` dari `~/.capy/niura/router.env` (0600) hanya bila env kosong (`EnvironmentFile=-...`); `ops/deploy.sh` membuat template 0600.
+- `docs/oauth-setup.md`: alur alternatif `~/.capy/bin/gmail_oauth.py` (kompatibel token `~/.capy/niura/token.json`).
 
 ### Changed
 
 - Issue template duplikat (`.md`) dihapus; formulir `.yml` tetap.
-- Unit systemd: `NIURA_OAUTH_TOKEN=%h/.capy/niura/token.json` + `LimitCore=0`.
-- `ops/audit-zdr.sh`: cek skema SQLite via Python bila CLI `sqlite3` tidak ada.
+- Unit systemd: `NIURA_OAUTH_TOKEN=%h/.capy/niura/token.json` + `LimitCORE=0` (koreksi dari `LimitCore`).
+- `ops/audit-zdr.sh`: cek skema SQLite via Python bila CLI `sqlite3` tidak ada; cek mode 0600 `gmail-access.json` dan `router.env`.
 
 ## [1.0.0] - 2026-12-30
 
