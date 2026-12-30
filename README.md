@@ -109,7 +109,7 @@ flowchart LR
 - **Retry** uses exponential backoff (`NIURA_BACKOFF_BASE * 2^(attempts-1)`, capped at `NIURA_BACKOFF_MAX`) up to `NIURA_MAX_ATTEMPTS`; permanent errors (`4xx`, invalid payload) fail immediately.
 - **Batching** triggers when `force_batch`, when remaining budget ≤ `NIURA_BATCH_RESERVE`, or when the due queue is larger than the remaining budget. Cards of the same kind are merged up to `NIURA_BATCH_MAX` per digest with per-card anchors (`#niura-card-<id>`) and a table of contents.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the state machine and [docs/API.md](docs/API.md) for field-level reference.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design, [docs/INTERNALS.md](docs/INTERNALS.md) for the implemented state machine, [docs/API.md](docs/API.md) for field-level reference, and [docs/ZDR.md](docs/ZDR.md) + [docs/oauth-setup.md](docs/oauth-setup.md) for ZDR and OAuth onboarding.
 
 ## CLI
 
