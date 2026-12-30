@@ -854,6 +854,7 @@ class NiuraService:
             "errors": int(result.get("errors", 0)),
             "metadata_fetches": int(result.get("metadata_fetches", 0)),
             "full_fetches": int(result.get("full_fetches", 0)),
+            "source": result.get("source"),
             "last_item": last_item,
         }
 

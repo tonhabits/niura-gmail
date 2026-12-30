@@ -345,5 +345,128 @@ class MetadataFirstPollTests(TempDirTestCase):
         self.assertEqual(last["full_fetches"], 1)
 
 
+class FakeHistoryClient(FakeGmailClient):
+    def __init__(self, messages, history_id="100", history=None, error=None, next_history_id="105", list_ids=None, **kw):
+        super().__init__(messages, **kw)
+        self.list_ids = list(list_ids) if list_ids is not None else list(messages.keys())
+        self.history_id = history_id
+        self.history = history or {}
+        self.error = error
+        self.next_history_id = next_history_id
+        self.history_calls = []
+        self.list_calls = 0
+
+    def profile(self):
+        prof = super().profile()
+        prof["historyId"] = self.history_id
+        return prof
+
+    def list_messages(self, query, max_results=20):
+        self.list_calls += 1
+        self.query = query
+        return [{"id": mid} for mid in self.list_ids]
+
+    def list_history(self, start_history_id, max_results=100, max_pages=5):
+        self.history_calls.append(start_history_id)
+        if self.error is not None:
+            raise self.error
+        return {"historyId": self.next_history_id, "message_ids": list(self.history.get(start_history_id, []))}
+
+
+class HistorySyncTests(TempDirTestCase):
+    def _poller(self, client, store, **kw):
+        posted = []
+        poller = InboundPoller(
+            client,
+            webhook_url="https://hooks.example/router",
+            poster=lambda url, payload: (posted.append(payload) or (202, "{}")),
+            history_get=lambda: store.get("id"),
+            history_set=lambda value: store.__setitem__("id", value),
+            **kw,
+        )
+        return poller, posted
+
+    def test_first_poll_uses_list_then_history_incremental(self):
+        first = _msg("Pilihan: 1", subject="Re: kartu")
+        second = _msg("Pilihan: 2", subject="Re: kartu dua")
+        third = _msg("Pilihan: 3", subject="Re: kartu tiga")
+        new = _msg("Pilihan: 4", subject="Re: kartu baru")
+        client = FakeHistoryClient(
+            {"m1": first, "m2": second, "m3": third, "m4": new},
+            history={"100": ["m4"]},
+            list_ids=["m1", "m2", "m3"],
+        )
+        store = {}
+        poller, posted = self._poller(client, store)
+        r1 = poller.poll_once()
+        self.assertEqual(r1["source"], "list")
+        self.assertEqual(r1["parsed"], 3)
+        self.assertEqual(client.list_calls, 1)
+        self.assertEqual(client.history_calls, [])
+        self.assertEqual(store["id"], "100")
+        r2 = poller.poll_once()
+        self.assertEqual(r2["source"], "history")
+        self.assertEqual(r2["checked"], 1)
+        self.assertEqual(r2["parsed"], 1)
+        self.assertEqual(r2["forwarded"], 1)
+        self.assertEqual(client.list_calls, 1)
+        self.assertEqual(client.history_calls, ["100"])
+        self.assertEqual(store["id"], "105")
+        self.assertEqual([p["pilihan"] for p in posted], [1, 2, 3, 4])
+
+    def test_history_empty_advances_without_list(self):
+        client = FakeHistoryClient({}, history={}, next_history_id="200")
+        store = {"id": "150"}
+        poller, _ = self._poller(client, store)
+        r = poller.poll_once()
+        self.assertEqual(r["source"], "history")
+        self.assertEqual(r["checked"], 0)
+        self.assertEqual(r["errors"], 0)
+        self.assertEqual(client.list_calls, 0)
+        self.assertEqual(store["id"], "200")
+
+    def test_history_404_falls_back_to_list(self):
+        from niura_gmail.gmail_api import GmailApiError
+
+        msg = _msg("Pilihan: 1")
+        client = FakeHistoryClient({"m1": msg}, history_id="300", error=GmailApiError("expired", 404, ""))
+        store = {"id": "1"}
+        poller, _ = self._poller(client, store)
+        r = poller.poll_once()
+        self.assertEqual(r["source"], "list")
+        self.assertEqual(r["parsed"], 1)
+        self.assertEqual(client.list_calls, 1)
+        self.assertEqual(store["id"], "300")
+
+    def test_history_other_error_counts_and_keeps_state(self):
+        from niura_gmail.gmail_api import GmailApiError
+
+        client = FakeHistoryClient({}, error=GmailApiError("boom", 500, ""))
+        store = {"id": "1"}
+        poller, _ = self._poller(client, store)
+        r = poller.poll_once()
+        self.assertEqual(r["errors"], 1)
+        self.assertEqual(r["error"], "GmailApiError")
+        self.assertEqual(client.list_calls, 0)
+        self.assertEqual(store["id"], "1")
+
+    def test_history_disabled_uses_list(self):
+        client = FakeHistoryClient({}, history={"100": ["m2"]})
+        store = {"id": "100"}
+        poller, _ = self._poller(client, store, history_sync=False)
+        r = poller.poll_once()
+        self.assertEqual(r["source"], "list")
+        self.assertEqual(client.list_calls, 1)
+        self.assertEqual(client.history_calls, [])
+
+    def test_status_last_poll_records_source(self):
+        config = make_config(self.tmpdir)
+        svc = NiuraService(config, transport=MockTransport(), clock=FakeClock(1798621200.0))
+        svc.record_inbound_result(
+            {"checked": 0, "parsed": 0, "forwarded": 0, "skipped": 0, "errors": 0, "source": "history", "items": []}
+        )
+        self.assertEqual(svc.status()["inbound"]["last_poll"]["source"], "history")
+
+
 if __name__ == "__main__":
     unittest.main()

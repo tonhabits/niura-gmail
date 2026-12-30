@@ -125,6 +125,9 @@ class InboundPoller:
         resolver: Any = None,
         audit: Any = None,
         metadata_first: bool = True,
+        history_sync: bool = True,
+        history_get: Any = None,
+        history_set: Any = None,
     ):
         self.client = client
         self.webhook_url = webhook_url
@@ -134,6 +137,9 @@ class InboundPoller:
         self.resolver = resolver
         self.audit = audit
         self.metadata_first = bool(metadata_first)
+        self.history_sync = bool(history_sync)
+        self.history_get = history_get
+        self.history_set = history_set
 
     def _headers(self, message: Dict[str, Any]) -> Dict[str, str]:
         out: Dict[str, str] = {}
@@ -150,14 +156,39 @@ class InboundPoller:
             "errors": 0,
             "metadata_fetches": 0,
             "full_fetches": 0,
+            "source": "list",
             "items": [],
         }
-        try:
-            listed = self.client.list_messages(self.query, max_results=self.max_per_poll)
-        except Exception as exc:
-            result["errors"] += 1
-            result["error"] = type(exc).__name__
-            return result
+        listed = None
+        new_history_id = ""
+        start_history_id = ""
+        if self.history_sync and callable(self.history_get) and callable(self.history_set):
+            try:
+                start_history_id = str(self.history_get() or "")
+            except Exception:
+                start_history_id = ""
+        if start_history_id and hasattr(self.client, "list_history"):
+            try:
+                hist = self.client.list_history(start_history_id)
+                listed = [{"id": mid} for mid in (hist.get("message_ids") or [])]
+                result["source"] = "history"
+                new_history_id = str(hist.get("historyId") or "")
+            except Exception as exc:
+                status = getattr(exc, "status", 0)
+                if status == 404:
+                    listed = None
+                    start_history_id = ""
+                else:
+                    result["errors"] += 1
+                    result["error"] = type(exc).__name__
+                    return result
+        if listed is None:
+            try:
+                listed = self.client.list_messages(self.query, max_results=self.max_per_poll)
+            except Exception as exc:
+                result["errors"] += 1
+                result["error"] = type(exc).__name__
+                return result
         owner_email = self._owner_email() if self.metadata_first else ""
         for ref in listed:
             mid = str(ref.get("id") or "")
@@ -244,6 +275,19 @@ class InboundPoller:
             else:
                 item["webhook_error"] = "webhook_not_configured"
             result["items"].append(item)
+        if self.history_sync and callable(self.history_set) and result["errors"] == 0:
+            if not new_history_id:
+                try:
+                    prof = self.client.profile()
+                    if isinstance(prof, dict):
+                        new_history_id = str(prof.get("historyId") or "")
+                except Exception:
+                    new_history_id = ""
+            if new_history_id:
+                try:
+                    self.history_set(new_history_id)
+                except Exception:
+                    pass
         return result
 
     def _owner_email(self) -> str:

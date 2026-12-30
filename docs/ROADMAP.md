@@ -55,9 +55,14 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Inbound poll metadata-first: `format=metadata` (20 units) before full fetch (60 units), candidate filter (`Re:`/`Fwd:` subject or non-owner sender), counters in `/v1/status`; env `NIURA_POLL_METADATA_FIRST`.
 - 186 stdlib tests; 7 new threading/metadata tests.
 
+### v1.5.0 — Incremental history sync (2026-12-30)
+
+- Inbound poller uses Gmail `history.list` (`messageAdded`, 2 units) from a persisted `historyId` after the first list poll; 404 falls back to `messages.list` and refreshes state; source (`list`/`history`) exposed in `/v1/status`.
+- `NIURA_POLL_HISTORY_SYNC` env (default true); 193 stdlib tests (7 new history sync tests).
+
 ## Next
 
-### v1.5 — Inbound hardening & insights follow-up
+### v1.6 — Inbound hardening & insights follow-up
 
 - Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
 - Multi-recipient / multi-account profiles.

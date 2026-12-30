@@ -77,7 +77,7 @@ Skip reasons: `already_sent`, `payload_shredded`.
   },
   "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0},
   "batch": {"max": 8, "reserve": 60, "force": false},
-  "inbound": {"router_configured": true, "last_poll": {"at": "2026-12-30T00:00:06Z", "checked": 20, "parsed": 1, "forwarded": 1, "skipped": 19, "errors": 0, "metadata_fetches": 20, "full_fetches": 1, "last_item": {"message_id": "1a2c…", "event_id": "evt_…", "forwarded": true, "webhook_status": 202}}},
+  "inbound": {"router_configured": true, "last_poll": {"at": "2026-12-30T00:00:06Z", "checked": 20, "parsed": 1, "forwarded": 1, "skipped": 19, "errors": 0, "metadata_fetches": 20, "full_fetches": 1, "source": "history", "last_item": {"message_id": "1a2c…", "event_id": "evt_…", "forwarded": true, "webhook_status": 202}}},
   "worker": {"last_tick": "2026-12-30T00:00:05Z", "last_result": {"sent_emails": 1, "...": 0}},
   "spool_files": 0,
   "time": "2026-12-30T00:00:05Z"
@@ -103,7 +103,7 @@ Query: `status` (optional), `limit` (1–500, default 100). Returns metadata onl
 Safe runtime summary (no secrets): version, transport, limits (quota, batch, retries, spool, audit, stall), feature flags, inbound/oauth configured booleans.
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.4.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null}, "oauth_configured": true}
+{"ok": true, "service": "niura-gmaild", "version": "1.5.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null}, "oauth_configured": true}
 ```
 
 ## GET /v1/alerts
