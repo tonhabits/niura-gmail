@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-30
+
+### Added
+
+- Deterministic threading headers: MIME untuk balasan dalam thread Gmail yang sama memuat `In-Reply-To` (Message-ID sebelumnya) dan `References` (rantai id); `outbound_refs` menyimpan `rfc_message_id` dan `references_header` (migrasi otomatis), nilai header disanitasi hanya token `<...>`.
+- Poller inbound metadata-first: `get_message(format=metadata)` (20 unit kuota) dulu, lalu `format=full` (60 unit) hanya untuk kandidat balasan (subject `Re:`/`Fwd:` atau pengirim berbeda dari email profil owner); kartu sendiri di-skip setelah metadata. Env `NIURA_POLL_METADATA_FIRST` (default true).
+- `GET /v1/status` `inbound.last_poll` menambah `metadata_fetches` dan `full_fetches`.
+
+### Changed
+
+- 186 stdlib test (7 test baru untuk threading header deterministik, sanitasi header, pengiriman header lewat Gmail API, dan metadata-first poller); docs GMAIL-API/INBOUND/API/ROADMAP/README diperbarui.
+
 ## [1.3.4] - 2026-12-30
 
 ### Fixed

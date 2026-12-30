@@ -47,6 +47,7 @@ mistaken for owner replies, and unread messages without a marker are counted as
 - `NIURA_ROUTER_WEBHOOK` — URL of the router webhook. If empty, parsed
   replies are reported but not forwarded and the mail stays unread.
 - `NIURA_POLL_SECONDS` — daemon poll interval (default 60).
+- `NIURA_POLL_METADATA_FIRST` — fetch `format=metadata` (20 quota units) first and only fetch full content (60 units) for candidate replies: subject starts `Re:`/`Fwd:` or sender differs from the owner profile address. Own cards are skipped after metadata, cutting poll cost roughly 3x on card-heavy inboxes (default `true`; set `false` to fetch full content for every unread message).
 - `NIURA_POLL_QUERY` — Gmail search query (default `is:unread -label:Niura/Sent`).
   Every unread message is inspected, but only messages with a valid single-line
   decision marker are forwarded; own cards without a marker are skipped. To limit
@@ -69,5 +70,6 @@ message id, or Gmail thread id) and writes a metadata-only audit entry
 (`action=inbound`, `status=forwarded|error`, `http_status`, `event_id`; never
 sender, subject, body, or custom text). The latest poll summary is exposed at
 `GET /v1/status` under `inbound.last_poll` (`checked`, `parsed`, `forwarded`,
-`skipped`, `errors`, `last_item` with message/event id and webhook status).
+`skipped`, `errors`, `metadata_fetches`, `full_fetches`, `last_item` with
+message/event id and webhook status).
 `niura-gmail-ctl poll` wires the same resolver and audit log.

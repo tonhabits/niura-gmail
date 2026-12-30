@@ -555,6 +555,13 @@ class NiuraService:
                 if only_key:
                     shared_thread_key = only_key
                     resolved_thread_id = self._lookup_thread_id(only_key)
+        in_reply_to = None
+        references_header = None
+        if resolved_thread_id and not draft_mode:
+            prior = self._lookup_thread_ref(resolved_thread_id)
+            if prior and prior.get("rfc_message_id"):
+                in_reply_to = str(prior["rfc_message_id"])
+                references_header = ((prior.get("references_header") or "") + " " + in_reply_to).strip()
         try:
             if draft_mode:
                 transport_info = self._transport.create_draft(
@@ -565,6 +572,8 @@ class NiuraService:
                     kind=batch_mode_label,
                     thread_id=resolved_thread_id,
                     now=now,
+                    in_reply_to=in_reply_to,
+                    references=references_header,
                 )
             else:
                 transport_info = self._transport.send(
@@ -579,6 +588,8 @@ class NiuraService:
                     else (str(loaded[0][1].get("thread_key") or "").strip() or None),
                     draft=bool(not is_digest and loaded[0][1].get("draft")),
                     now=now,
+                    in_reply_to=in_reply_to,
+                    references=references_header,
                 )
         except QuotaExceededError:
             self.quota.mark_exhausted(now)
@@ -629,12 +640,15 @@ class NiuraService:
             )
             if message_id:
                 ref_key = message_id if len(loaded) == 1 else "%s:%s" % (message_id, ev["id"])
+                rfc_value = None if is_draft else info.get("rfc_message_id")
+                refs_value = None if is_draft else references_header
                 with self._db_lock:
                     with self.db.connect() as conn:
                         conn.execute(
-                            "INSERT OR REPLACE INTO outbound_refs (message_id, event_id, thread_id, kind, created_at) "
-                            "VALUES (?, ?, ?, ?, ?)",
-                            (ref_key, ev["id"], thread_id or None, ev["kind"], now),
+                            "INSERT OR REPLACE INTO outbound_refs "
+                            "(message_id, event_id, thread_id, kind, created_at, rfc_message_id, references_header) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (ref_key, ev["id"], thread_id or None, ev["kind"], now, rfc_value, refs_value),
                         )
             self.audit.log(
                 "sent",
@@ -791,6 +805,16 @@ class NiuraService:
                 )
         return {"replayed": replayed, "skipped": skipped}
 
+    def _lookup_thread_ref(self, thread_id: str) -> Optional[Dict[str, Any]]:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT rfc_message_id, references_header FROM outbound_refs "
+                "WHERE thread_id = ? AND rfc_message_id IS NOT NULL AND rfc_message_id != '' "
+                "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (thread_id,),
+            ).fetchone()
+        return dict(row) if row is not None else None
+
     def _lookup_thread_id(self, thread_key: str) -> Optional[str]:
         with self.db.connect() as conn:
             row = conn.execute(
@@ -828,6 +852,8 @@ class NiuraService:
             "forwarded": int(result.get("forwarded", 0)),
             "skipped": int(result.get("skipped", 0)),
             "errors": int(result.get("errors", 0)),
+            "metadata_fetches": int(result.get("metadata_fetches", 0)),
+            "full_fetches": int(result.get("full_fetches", 0)),
             "last_item": last_item,
         }
 

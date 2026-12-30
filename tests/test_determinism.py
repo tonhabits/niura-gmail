@@ -137,6 +137,13 @@ class DeterminismTests(TempDirTestCase):
         self.assertIn(b"@niura-gmail.local>", decoded)
         self.assertIn(b"Date: Thu, 01 Jan 2026 00:00:00 +0000", decoded)
         self.assertIn(b'boundary="niura-', decoded)
+        threaded = dict(kwargs, in_reply_to="<niura-root@niura-gmail.local>", references="<niura-root@niura-gmail.local>")
+        raw3 = build_mailme(**threaded)
+        raw4 = build_mailme(**threaded)
+        self.assertEqual(raw3, raw4)
+        decoded3 = __import__("base64").urlsafe_b64decode(raw3 + "=" * (-len(raw3) % 4))
+        self.assertIn(b"In-Reply-To: <niura-root@niura-gmail.local>", decoded3)
+        self.assertIn(b"References: <niura-root@niura-gmail.local>", decoded3)
 
     def test_no_rng_in_app_source(self):
         forbidden = ("uuid", "random", "secrets.", "os.urandom", "make_msgid", "token_hex", "time_ns")

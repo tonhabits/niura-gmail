@@ -49,9 +49,15 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Default poll query broadened to all unread replies (`is:unread -label:Niura/Sent`); single-line marker matching prevents card templates from being parsed as replies.
 - `inbound.last_poll` in `/v1/status`, inbound audit entries, CLI poll resolver; `docs/INSIGHTS.md` research note.
 
+### v1.4.0 — Deterministic threading headers & poll quota optimization (2026-12-30)
+
+- Deterministic `In-Reply-To`/`References` MIME headers for follow-ups in an existing Gmail thread (stored as `rfc_message_id`/`references_header` in `outbound_refs`, header-token sanitized).
+- Inbound poll metadata-first: `format=metadata` (20 units) before full fetch (60 units), candidate filter (`Re:`/`Fwd:` subject or non-owner sender), counters in `/v1/status`; env `NIURA_POLL_METADATA_FIRST`.
+- 186 stdlib tests; 7 new threading/metadata tests.
+
 ## Next
 
-### v1.4 — Inbound hardening & insights follow-up
+### v1.5 — Inbound hardening & insights follow-up
 
 - Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
 - Multi-recipient / multi-account profiles.

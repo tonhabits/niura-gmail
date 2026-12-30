@@ -53,7 +53,7 @@ python3 bin/niura-gmail-ctl quota
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (179 tests, stdlib `unittest`, no network):
+Run the whole test suite (186 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v

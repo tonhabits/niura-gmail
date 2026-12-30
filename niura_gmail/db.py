@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS outbound_refs (
     event_id TEXT NOT NULL,
     thread_id TEXT,
     kind TEXT,
-    created_at REAL NOT NULL
+    created_at REAL NOT NULL,
+    rfc_message_id TEXT,
+    references_header TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_outbound_thread ON outbound_refs (thread_id);
 """
@@ -86,6 +88,13 @@ class Database:
                 ("draft", "ALTER TABLE events ADD COLUMN draft INTEGER NOT NULL DEFAULT 0"),
             ):
                 if column not in cols:
+                    conn.execute(ddl)
+            ref_cols = {row[1] for row in conn.execute("PRAGMA table_info(outbound_refs)").fetchall()}
+            for column, ddl in (
+                ("rfc_message_id", "ALTER TABLE outbound_refs ADD COLUMN rfc_message_id TEXT"),
+                ("references_header", "ALTER TABLE outbound_refs ADD COLUMN references_header TEXT"),
+            ):
+                if column not in ref_cols:
                     conn.execute(ddl)
             conn.commit()
         finally:

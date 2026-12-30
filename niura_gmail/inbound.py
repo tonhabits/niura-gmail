@@ -15,6 +15,7 @@ import re
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from email.utils import parseaddr
 from typing import Any, Dict, List, Optional, Tuple
 
 from .gmail_api import GmailApiClient, extract_text_from_message
@@ -123,6 +124,7 @@ class InboundPoller:
         max_per_poll: int = 20,
         resolver: Any = None,
         audit: Any = None,
+        metadata_first: bool = True,
     ):
         self.client = client
         self.webhook_url = webhook_url
@@ -131,6 +133,7 @@ class InboundPoller:
         self.max_per_poll = max_per_poll
         self.resolver = resolver
         self.audit = audit
+        self.metadata_first = bool(metadata_first)
 
     def _headers(self, message: Dict[str, Any]) -> Dict[str, str]:
         out: Dict[str, str] = {}
@@ -145,6 +148,8 @@ class InboundPoller:
             "forwarded": 0,
             "skipped": 0,
             "errors": 0,
+            "metadata_fetches": 0,
+            "full_fetches": 0,
             "items": [],
         }
         try:
@@ -153,16 +158,38 @@ class InboundPoller:
             result["errors"] += 1
             result["error"] = type(exc).__name__
             return result
+        owner_email = self._owner_email() if self.metadata_first else ""
         for ref in listed:
             mid = str(ref.get("id") or "")
             if not mid:
                 continue
             result["checked"] += 1
-            try:
-                message = self.client.get_message(mid)
-            except Exception:
-                result["errors"] += 1
-                continue
+            message = None
+            if self.metadata_first:
+                meta = self._fetch(mid, "metadata", result)
+                if meta is _FETCH_ERROR:
+                    result["errors"] += 1
+                    continue
+                if meta is not None:
+                    if not self._is_candidate(self._headers(meta), owner_email):
+                        result["skipped"] += 1
+                        continue
+                    message = self._fetch(mid, "full", result)
+                    if message is _FETCH_ERROR:
+                        result["errors"] += 1
+                        continue
+                    if message is None:
+                        message = meta
+                else:
+                    message = self._fetch(mid, "full", result)
+                    if message is _FETCH_ERROR or message is None:
+                        result["errors"] += 1
+                        continue
+            else:
+                message = self._fetch(mid, "full", result)
+                if message is _FETCH_ERROR or message is None:
+                    result["errors"] += 1
+                    continue
             headers = self._headers(message)
             body = extract_text_from_message(message)
             parsed = parse_reply(body)
@@ -219,6 +246,44 @@ class InboundPoller:
             result["items"].append(item)
         return result
 
+    def _owner_email(self) -> str:
+        prof = getattr(self.client, "profile", None)
+        if not callable(prof):
+            return ""
+        try:
+            data = prof()
+        except Exception:
+            return ""
+        if isinstance(data, dict):
+            return str(data.get("emailAddress") or "").strip().lower()
+        return ""
+
+    def _fetch(self, message_id: str, fmt: str, result: Dict[str, Any]) -> Any:
+        try:
+            if fmt == "metadata":
+                result["metadata_fetches"] += 1
+            else:
+                result["full_fetches"] += 1
+            try:
+                return self.client.get_message(message_id, format=fmt)
+            except TypeError:
+                if fmt == "metadata":
+                    return None
+                return self.client.get_message(message_id)
+        except Exception:
+            return _FETCH_ERROR
+
+    def _is_candidate(self, headers: Dict[str, str], owner_email: str) -> bool:
+        subject = str(headers.get("subject") or "").strip().lower()
+        if subject.startswith("re:") or subject.startswith("fwd:"):
+            return True
+        sender_addr = parseaddr(str(headers.get("from") or ""))[1].strip().lower()
+        if owner_email and sender_addr and sender_addr != owner_email:
+            return True
+        if not owner_email:
+            return True
+        return False
+
     def _audit(self, action: str, **fields: Any) -> None:
         if self.audit is None:
             return
@@ -236,6 +301,9 @@ class InboundPoller:
             self.client.mark_read(message_id)
         except Exception:
             pass
+
+
+_FETCH_ERROR = object()
 
 
 def _iso_from_ms(value: Any) -> Optional[str]:

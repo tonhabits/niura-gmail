@@ -84,6 +84,7 @@ class Config:
     router_webhook: str = field(default="", repr=False)
     poll_seconds: float = 60.0
     poll_query: str = ""
+    poll_metadata_first: bool = True
     max_spool_files: int = 5000
     max_spool_bytes: int = 128 * 1024 * 1024
     audit_max_bytes: int = 1024 * 1024
@@ -203,6 +204,7 @@ class Config:
             router_webhook=get("NIURA_ROUTER_WEBHOOK"),
             poll_seconds=_as_float(get("NIURA_POLL_SECONDS", "60"), 60.0),
             poll_query=get("NIURA_POLL_QUERY"),
+            poll_metadata_first=_as_bool(get("NIURA_POLL_METADATA_FIRST", "true"), True),
             max_spool_files=_as_int(get("NIURA_MAX_SPOOL_FILES", "5000"), 5000),
             max_spool_bytes=_as_int(get("NIURA_MAX_SPOOL_BYTES", str(128 * 1024 * 1024)), 128 * 1024 * 1024),
             audit_max_bytes=_as_int(get("NIURA_AUDIT_MAX_BYTES", str(1024 * 1024)), 1024 * 1024),

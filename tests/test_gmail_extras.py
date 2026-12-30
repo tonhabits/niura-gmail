@@ -68,6 +68,28 @@ class GmailExtrasTests(TempDirTestCase):
         self.assertIn("raw", body["message"])
         self.assertIn("/messages/m9/modify", [c[1].split("?")[0].rsplit("/users/me", 1)[-1] for c in self.router.calls][-1])
 
+    def test_transport_send_threading_headers_reach_gmail(self):
+        self.router.handlers.append(FakeResponse(200, {"access_token": "a", "expires_in": 3600}))
+        self.router.handlers.append(FakeResponse(200, {"emailAddress": "owner@gmail.com"}))
+        self.router.handlers.append(FakeResponse(200, {"id": "m2", "threadId": "t1"}))
+        self.router.handlers.append(FakeResponse(200, {"labels": [{"id": "L1", "name": "Niura/Request"}]}))
+        self.router.handlers.append(FakeResponse(200, {"id": "m2"}))
+        result = self.transport.send(
+            subject="Re: subj", html="<p>h</p>", text="t", sender="Capy Agent", kind="request",
+            thread_id="t1", now=BASE, in_reply_to="<niura-root@niura-gmail.local>",
+            references="<niura-root@niura-gmail.local>",
+        )
+        self.assertEqual(result["rfc_message_id"], "<niura-" + __import__("hashlib").sha256(
+            "|".join(["Capy Agent", "opensukini16575@gmail.com", "owner@gmail.com", "Re: subj", "<p>h</p>", "t", "t1", str(int(BASE))]).encode()
+        ).hexdigest()[:32] + "@niura-gmail.local>")
+        send_call = [c for c in self.router.calls if "/messages/send" in c[1]][0]
+        raw = json.loads(send_call[2])["raw"]
+        import base64 as _b64
+        decoded = _b64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+        self.assertIn(b"In-Reply-To: <niura-root@niura-gmail.local>", decoded)
+        self.assertIn(b"References: <niura-root@niura-gmail.local>", decoded)
+        self.assertIn(b"Message-ID: " + result["rfc_message_id"].encode(), decoded)
+
     def test_draft_error_mapping(self):
         self.router.handlers.append(FakeResponse(200, {"access_token": "a", "expires_in": 3600}))
         self.router.handlers.append(http_error(400, '{"error":{"message":"invalid draft"}}'))
@@ -110,6 +132,21 @@ class ServiceGmailExtrasTests(TempDirTestCase):
         self.assertEqual(self.svc.resolve_outbound_ref(kartu=second["id"]), second["id"])
         self.assertEqual(self.svc.resolve_outbound_ref(thread_id=t1), second["id"])
         self.assertIsNone(self.svc.resolve_outbound_ref(message_id="nope", thread_id="nope"))
+        rfc1 = self.transport.sent[0]["rfc_message_id"]
+        rfc2 = self.transport.sent[1]["rfc_message_id"]
+        self.assertIsNone(self.transport.sent[0]["in_reply_to"])
+        self.assertIsNone(self.transport.sent[0]["references"])
+        self.assertEqual(self.transport.sent[1]["in_reply_to"], rfc1)
+        self.assertEqual(self.transport.sent[1]["references"], rfc1)
+        self.clock.advance(5)
+        third = self.svc.enqueue(
+            {"sender": "Capy Agent", "kind": "summary", "title": "C", "context": "z", "thread_key": "th-1"}
+        )
+        self.svc.process_once()
+        rfc3 = self.transport.sent[2]["rfc_message_id"]
+        self.assertEqual(self.transport.sent[2]["in_reply_to"], rfc2)
+        self.assertEqual(self.transport.sent[2]["references"], rfc1 + " " + rfc2)
+        self.assertEqual(self.svc.resolve_outbound_ref(thread_id=t1), third["id"])
 
     def test_digest_reuses_thread_for_shared_thread_key(self):
         cfg = make_config(

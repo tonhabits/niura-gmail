@@ -330,6 +330,7 @@ def cmd_poll(args: argparse.Namespace, config: Config, base_url: str) -> int:
         query=config.poll_query,
         resolver=resolver,
         audit=audit,
+        metadata_first=config.poll_metadata_first,
     )
     result = poller.poll_once()
     _print_json({"ok": result.get("errors", 0) == 0, **result})

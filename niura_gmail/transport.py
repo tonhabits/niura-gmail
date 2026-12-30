@@ -136,6 +136,7 @@ class MockTransport:
             if isinstance(action, BaseException):
                 raise action
         result = self._next_result(thread_id=thread_id, thread_key=kwargs.get("thread_key"))
+        result["rfc_message_id"] = "<mock-%s@niura-gmail.local>" % result["message_id"]
         entry = {
             "subject": subject,
             "html": html,
@@ -144,6 +145,9 @@ class MockTransport:
             "kind": kind,
             "thread_id": result["thread_id"],
             "message_id": result["message_id"],
+            "rfc_message_id": result["rfc_message_id"],
+            "in_reply_to": kwargs.get("in_reply_to"),
+            "references": kwargs.get("references"),
         }
         if draft:
             entry["draft"] = True

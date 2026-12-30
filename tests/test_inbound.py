@@ -88,16 +88,33 @@ class RouterPayloadTests(unittest.TestCase):
 
 
 class FakeGmailClient:
-    def __init__(self, messages):
+    def __init__(self, messages, owner="owner@gmail.com", profile_ok=True):
         self.messages = messages
+        self.owner = owner
+        self.profile_ok = profile_ok
         self.read = []
+        self.calls = []
+
+    def profile(self):
+        if not self.profile_ok:
+            raise RuntimeError("profile unavailable")
+        return {"emailAddress": self.owner}
 
     def list_messages(self, query, max_results=20):
         self.query = query
         return [{"id": mid} for mid in self.messages]
 
-    def get_message(self, message_id):
-        return self.messages[message_id]
+    def get_message(self, message_id, format="full"):
+        self.calls.append((message_id, format))
+        msg = self.messages[message_id]
+        if format == "metadata":
+            return {
+                "id": msg.get("id"),
+                "threadId": msg.get("threadId"),
+                "internalDate": msg.get("internalDate"),
+                "payload": {"headers": (msg.get("payload") or {}).get("headers") or []},
+            }
+        return msg
 
     def mark_read(self, message_id):
         self.read.append(message_id)
@@ -252,6 +269,80 @@ class PollerHardeningTests(TempDirTestCase):
         self.assertEqual(last["last_item"]["webhook_status"], 202)
         self.assertNotIn("rahasia owner", repr(status))
         self.assertNotIn("isi_sendiri", repr(status))
+
+
+class MetadataFirstPollTests(TempDirTestCase):
+    def test_cards_skip_full_fetch_and_reply_parses(self):
+        card = _msg(
+            "Capy Agent — butuh keputusan\n\nJudul\n\nPilihan:\n1. Opsi satu\n2. Opsi dua",
+            subject="[Capy Agent] request — Judul",
+            sender="Capy Agent <owner@gmail.com>",
+        )
+        reply = _msg("Pilihan: 2\nTambahan opsional: cepat", subject="Re: [Capy Agent] request — Judul")
+        client = FakeGmailClient({"m-card": card, "m-reply": reply})
+        posted = []
+        poller = InboundPoller(
+            client,
+            webhook_url="https://hooks.example/router",
+            poster=lambda url, payload: (posted.append(payload) or (202, "{}")),
+        )
+        result = poller.poll_once()
+        self.assertEqual(result["checked"], 2)
+        self.assertEqual(result["parsed"], 1)
+        self.assertEqual(result["forwarded"], 1)
+        self.assertEqual(result["skipped"], 1)
+        self.assertEqual(result["metadata_fetches"], 2)
+        self.assertEqual(result["full_fetches"], 1)
+        self.assertEqual(client.calls, [("m-card", "metadata"), ("m-reply", "metadata"), ("m-reply", "full")])
+        self.assertEqual(posted[0]["pilihan"], 2)
+        self.assertEqual(client.read, ["m-reply"])
+
+    def test_non_owner_sender_is_candidate_without_re_prefix(self):
+        external = _msg("Pilihan: 1", subject="Balasan keputusan", sender="Owner <owner2@example.com>")
+        client = FakeGmailClient({"m1": external})
+        poller = InboundPoller(client, webhook_url="https://hooks.example", poster=lambda u, p: (202, "{}"))
+        result = poller.poll_once()
+        self.assertEqual(result["parsed"], 1)
+        self.assertEqual(result["full_fetches"], 1)
+
+    def test_metadata_first_disabled_fetches_full_for_all(self):
+        card = _msg("Pilihan:\n1. Opsi", subject="[Capy Agent] request — Judul", sender="Capy Agent <owner@gmail.com>")
+        client = FakeGmailClient({"m1": card})
+        poller = InboundPoller(
+            client, webhook_url="", metadata_first=False
+        )
+        result = poller.poll_once()
+        self.assertEqual(result["skipped"], 1)
+        self.assertEqual(result["metadata_fetches"], 0)
+        self.assertEqual(result["full_fetches"], 1)
+        self.assertEqual(client.calls, [("m1", "full")])
+
+    def test_profile_failure_falls_back_to_full_check(self):
+        reply = _msg("Pilihan: 1", subject="Tanpa prefix", sender="owner@gmail.com")
+        client = FakeGmailClient({"m1": reply}, profile_ok=False)
+        poller = InboundPoller(client, webhook_url="https://hooks.example", poster=lambda u, p: (202, "{}"))
+        result = poller.poll_once()
+        self.assertEqual(result["parsed"], 1)
+        self.assertEqual(result["full_fetches"], 1)
+
+    def test_service_status_includes_fetch_counters(self):
+        config = make_config(self.tmpdir)
+        svc = NiuraService(config, transport=MockTransport(), clock=FakeClock(1798621200.0))
+        svc.record_inbound_result(
+            {
+                "checked": 3,
+                "parsed": 1,
+                "forwarded": 1,
+                "skipped": 2,
+                "errors": 0,
+                "metadata_fetches": 3,
+                "full_fetches": 1,
+                "items": [],
+            }
+        )
+        last = svc.status()["inbound"]["last_poll"]
+        self.assertEqual(last["metadata_fetches"], 3)
+        self.assertEqual(last["full_fetches"], 1)
 
 
 if __name__ == "__main__":
