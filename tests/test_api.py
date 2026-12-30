@@ -79,6 +79,16 @@ class ApiTestBase(TempDirTestCase):
 
 
 class ApiFlowTests(ApiTestBase):
+    def test_info_endpoint(self):
+        code, body, _ = http_json(self.base, "GET", "/v1/info")
+        self.assertEqual(code, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["service"], "niura-gmaild")
+        self.assertEqual(body["transport"], "mock")
+        self.assertIn("limits", body)
+        self.assertIn("features", body)
+        self.assertNotIn("token", json.dumps(body).lower())
+
     def test_healthz(self):
         code, body, _ = http_json(self.base, "GET", "/healthz")
         self.assertEqual(code, 200)

@@ -127,6 +127,19 @@ class AlertTests(TempDirTestCase):
         self.assertGreater(status["spool_bytes"], 0)
         self.assertIsNotNone(status["oldest_pending_at"])
 
+    def test_info_and_transport_metrics(self):
+        info = self.svc.info()
+        self.assertEqual(info["service"], "niura-gmaild")
+        self.assertTrue(info["features"]["deterministic_ids"])
+        self.assertTrue(info["features"]["drafts"])
+        self.assertEqual(info["limits"]["daily_limit"], 480)
+        metrics = self.svc.metrics()
+        self.assertIn('niura_transport_info{transport="mock"} 1', metrics)
+        self.assertIn("niura_spool_oldest_file_seconds 0.000", metrics)
+        self.svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "x", "context": "y"})
+        self.clock.advance(45)
+        self.assertIn("niura_spool_oldest_file_seconds 45.000", self.svc.metrics())
+
     def test_metrics_observability_series(self):
         self.svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "x", "context": "y"})
         metrics = self.svc.metrics()

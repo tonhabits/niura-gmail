@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import List
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 DEFAULT_EPOCH = 315532800  # 1980-01-01T00:00:00Z (minimum ZIP date)
 
 INCLUDE_DIRS = ["niura_gmail", "bin", "docs", "tools", "ops", "examples"]

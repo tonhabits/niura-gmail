@@ -25,6 +25,7 @@ def make_config(tmpdir: str, **env_overrides: object) -> Config:
         "NIURA_HOME": str(tmpdir),
         "NIURA_MAIL_ENV": str(Path(tmpdir) / "absent-mail.env"),
         "NIURA_TRANSPORT": "mock",
+        "NIURA_OAUTH_TOKEN": str(Path(tmpdir) / "absent-oauth-token.json"),
     }
     for key, value in env_overrides.items():
         env[key] = str(value)

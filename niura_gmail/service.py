@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 import threading
 import time
 from datetime import datetime, timezone
@@ -859,6 +860,42 @@ class NiuraService:
             "max_bytes": self.config.max_spool_bytes,
         }
 
+    def info(self) -> Dict[str, Any]:
+        return {
+            "service": "niura-gmaild",
+            "version": __version__,
+            "transport": self.transport_name,
+            "transport_ready": self.transport_name not in ("unconfigured", "mock")
+            and not self._transport_error,
+            "limits": {
+                "daily_limit": self.config.daily_limit,
+                "reset_utc_hour": self.config.reset_utc_hour,
+                "batch_max": self.config.batch_max,
+                "batch_reserve": self.config.batch_reserve,
+                "max_attempts": self.config.max_attempts,
+                "backoff_base": self.config.backoff_base,
+                "backoff_max": self.config.backoff_max,
+                "max_spool_files": self.config.max_spool_files,
+                "max_spool_bytes": self.config.max_spool_bytes,
+                "audit_max_bytes": self.config.audit_max_bytes,
+                "audit_backups": self.config.audit_backups,
+                "stall_seconds": self.config.stall_seconds,
+            },
+            "features": {
+                "gmail_api": True,
+                "apps_script_fallback": True,
+                "labels": ["Niura/Request", "Niura/Summary", "Niura/Daily"],
+                "threads": True,
+                "drafts": True,
+                "inbound_poller": True,
+                "panel": True,
+                "deterministic_ids": True,
+                "zdr_spool_purge": True,
+            },
+            "inbound": {"router_configured": bool(self.config.router_webhook)},
+            "oauth_configured": bool(getattr(self.config, "oauth_token_path", "") and Path(self.config.oauth_token_path).expanduser().is_file()),
+        }
+
     def _queue_counts(self) -> Tuple[Dict[str, int], Dict[str, Dict[str, int]], int]:
         by_status = {s: 0 for s in VALID_STATUSES}
         by_kind = {k: {s: 0 for s in VALID_STATUSES} for k in VALID_KINDS}
@@ -1020,6 +1057,7 @@ class NiuraService:
         now = float(self.clock()) if now is None else float(now)
         snap = self.quota.snapshot(now)
         by_status, by_kind, total = self._queue_counts()
+        oldest_pending = self._oldest_pending()
         lines: List[str] = [
             "# HELP niura_queue_events Events by status and kind",
             "# TYPE niura_queue_events gauge",
@@ -1062,6 +1100,13 @@ class NiuraService:
                 "# HELP niura_spool_bytes Bytes currently held in the ZDR spool",
                 "# TYPE niura_spool_bytes gauge",
                 "niura_spool_bytes %d" % self.spool.total_bytes(),
+                "# HELP niura_transport_info Active delivery transport",
+                "# TYPE niura_transport_info gauge",
+                'niura_transport_info{transport="%s"} 1' % self.transport_name,
+                "# HELP niura_spool_oldest_file_seconds Age of the oldest pending spooled event (0 when empty)",
+                "# TYPE niura_spool_oldest_file_seconds gauge",
+                "niura_spool_oldest_file_seconds %.3f"
+                % (max(0.0, now - oldest_pending) if oldest_pending is not None else 0.0),
             ]
         )
         oldest = self._oldest_pending()

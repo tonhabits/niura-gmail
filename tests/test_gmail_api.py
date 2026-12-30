@@ -140,6 +140,24 @@ class GmailClientTests(TempDirTestCase):
     def token_response(self):
         return FakeResponse(200, {"access_token": "at-1", "expires_in": 3600})
 
+    def test_access_token_uses_token_uri_from_file(self):
+        custom = Path(self.tmpdir) / "custom-token.json"
+        custom.write_text(
+            json.dumps(
+                {
+                    "client_id": "cid",
+                    "client_secret": "csec",
+                    "refresh_token": "rtok",
+                    "token_uri": "https://oauth2.example/token",
+                }
+            ),
+            encoding="utf-8",
+        )
+        client = GmailApiClient(custom, urlopen=self.router, now=self.clock)
+        self.router.handlers.append(FakeResponse(200, {"access_token": "at-x", "expires_in": 3600}))
+        self.assertEqual(client.access_token(), "at-x")
+        self.assertEqual(self.router.calls[0][1], "https://oauth2.example/token")
+
     def test_access_token_caches_and_redacts(self):
         self.router.handlers.append(self.token_response())
         self.assertEqual(self.client.access_token(), "at-1")
