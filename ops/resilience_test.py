@@ -109,6 +109,15 @@ def wait_pending_zero(base, timeout=20.0):
     return False, s
 
 
+def wait_spool_empty(spool_dir, timeout=5.0):
+    deadline = time.time() + timeout
+    while True:
+        left = len(os.listdir(spool_dir))
+        if left == 0 or time.time() >= deadline:
+            return left
+        time.sleep(0.1)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
@@ -131,7 +140,7 @@ def main():
         ok, st_after = wait_pending_zero(base, 25)
         _, events = http(base, "/v1/events?limit=500")
         sent = sum(1 for e in events.get("events", []) if e.get("status") == "sent")
-        spool_left = len(os.listdir(os.path.join(home, "spool")))
+        spool_left = wait_spool_empty(os.path.join(home, "spool"))
         stop(proc, log)
         a_ok = ok and sent == 15 and spool_left == 0
         report["scenarios"]["A_kill_mid_queue"] = {
@@ -155,7 +164,7 @@ def main():
         stop(proc, log)
         proc, base, log = start_daemon(home, 8798, {"NIURA_TICK_SECONDS": "0.5", "NIURA_BACKOFF_BASE": "1"}, transport="mock")
         ok, st_after = wait_pending_zero(base, 25)
-        spool_left = len(os.listdir(os.path.join(home, "spool")))
+        spool_left = wait_spool_empty(os.path.join(home, "spool"))
         stop(proc, log)
         b_ok = codes == [202, 202, 429] and st4 == 429 and ok and spool_left == 0
         report["scenarios"]["B_spool_limit_restart"] = {
