@@ -129,7 +129,7 @@ def main():
         step("stop A", lambda: (run([str(app), "stop"], env)[1] or "stopped", wait_down(args.port)))
 
         arch2 = os.path.abspath(args.archive2)
-        step("install B", lambda: (lambda r: (r[0] == 0 or (_ for _ in ()).throw(RuntimeError("install B rc=%s %s" % (r[0], r[2]))), r[1])[-1])(run([str(app), "versions", "install", "--archive", arch2], env)))
+        step("install B", lambda: (lambda r: (r[0] == 0 or (_ for _ in ()).throw(RuntimeError("install B rc=%s %s" % (r[0], r[2]))), r[1])[-1])(run([str(app), "versions", "install", "--archive", arch2, "--force"], env)))
         with tarfile.open(arch2, "r:gz") as tf:
             first = tf.getmembers()[0].name.split("/")[0]
         ver_b = first.replace("niura-gmail-", "")

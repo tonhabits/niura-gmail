@@ -121,8 +121,8 @@ python3 ops/determinism_test.py --build --run --events 30   # byte-identical bui
 python3 ops/verify_release.py --version <X.Y.Z> --download  # assets, sha256, contents, binary --version
 python3 ops/release_smoke.py \
   --linux-archive niura-gmail-<X.Y.Z>-linux-x86_64.tar.gz \
-  --windows-archive niura-gmail-<X.Y.Z>-windows-x86_64.zip --version <X.Y.Z>   # smoke from release archives
-python3 ops/app_lifecycle_test.py --archive2 <tar.gz>       # install A/B, start/stop/switch, data kept
+  --windows-archive niura-gmail-<X.Y.Z>-windows-x86_64.zip --version <X.Y.Z>   # smoke from downloaded release archives
+python3 ops/app_lifecycle_test.py --archive2 <tar.gz>       # install A/B (--force), start/stop/switch, data kept
 bash ops/audit-zdr.sh                                       # secret scan + ZDR/audit schema checks
 ```
 
