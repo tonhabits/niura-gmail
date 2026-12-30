@@ -94,3 +94,13 @@ aturan "kredensial hanya di `~/.capy/niura/` (0600)").
 2. Pertimbangkan pembersih spool TTL (mis. file > 24 jam milik event `failed`/`deferred`
    yang kedaluwarsa) bila antrean pernah menumpuk lama.
 3. Tambahkan `LimitCore=0` di unit systemd untuk mencegah core dump memuat konten.
+
+## Re-audit v1.2.0 (30 Des 2026 01:26 UTC)
+
+- **Kode:** `main` = v1.2.0 (`6ba981b` + PR ops #12–#15); **163 unit test lulus** (termasuk `tests/test_determinism.py`, `tests/test_app.py`, `tests/test_gmail_extras.py`).
+- **ZDR deterministik:** ID event/batch diturunkan dari hash konten (bukan `uuid4`), Message-ID dari hash konten, audit timestamp mengikuti clock yang diinjeksi; `ops/determinism_test.py --build --run --events 30` **PASS** (dua run identik: email HTML, baris DB, audit.log byte-identik; spool 0 file setelah kirim).
+- **ZDR smoke v1.2.0:** `ops/load_test.py --events 100 --burst 50 --force-batch` (transport mock, home sementara) → marker `ZDR-PROBE-*` tidak ada di audit.log/DB/log daemon, spool 0 file; RSS 34 MB.
+- **Audit produksi `ops/audit-zdr.sh`:** PASS — `~/.capy/niura` 0700; `router.env` 0600; spool 0700/0600 kosong; tidak ada secret nyata di repo/log/journal; skema SQLite metadata-only (16 kolom).
+- **Hardening baru v1.1.0+:** batas spool (`NIURA_MAX_SPOOL_FILES=5000`, `NIURA_MAX_SPOOL_BYTES=128 MiB`, HTTP `429 spool_full`), rotasi `audit.log` (`.1..3` 0600), `LimitCORE=0`, `NIURA_OAUTH_TOKEN=~/.capy/niura/token.json`, `EnvironmentFile=-~/.capy/niura/router.env`.
+- **Ketahanan:** `ops/resilience_test.py` PASS (kill -9 saat antrean 15 event → 15/15 terkirim; 429 spool + restart; rotasi audit; deferred lintas restart).
+- **Belum teruji dengan email nyata:** pengiriman Gmail API nyata menunggu token OAuth owner; setelah token masuk jalankan `ops/oauth_e2e.py --check --send` (marker unik + cek label + cek ZDR).
