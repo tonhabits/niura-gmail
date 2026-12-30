@@ -29,3 +29,10 @@ jobs:
         run: |
           VERSION=$(python -c "import niura_gmail; print(niura_gmail.__version__)")
           python ops/verify_release.py --version "$VERSION" --dir dist
+      - name: Smoke test release archives (extracted Linux daemon + Windows contents)
+        run: |
+          VERSION=$(python -c "import niura_gmail; print(niura_gmail.__version__)")
+          python ops/release_smoke.py \
+            --linux-archive "dist/niura-gmail-${VERSION}-linux-x86_64.tar.gz" \
+            --windows-archive "dist/niura-gmail-${VERSION}-windows-x86_64.zip" \
+            --version "$VERSION"
