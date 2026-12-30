@@ -11,6 +11,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - `ops/app_lifecycle_test.py`: langkah `install B` memakai `versions install --archive <arsip rilis> --force` sehingga verifikasi dari checkout `main` yang lebih baru dari tag (versi sama, manifest docs berbeda) tidak gagal `version_exists`; arsip rilis selalu terpasang sebagai versi B.
 - `docs/OPERATIONS.md`: checklist rilis menyertakan `ops/release_smoke.py` untuk arsip yang diunduh + catatan `--force` untuk verifikator yang menjalankan lifecycle test dari `main`.
 
+### Added
+
+### Added
+
+- `docs/INSIGHTS.md` §7: catatan lapangan operasi 30 Des 2026 (jejak sumber daya, kirim Gmail API nyata, biaya poller inbound ~1.205 unit/mnt, uptime dengan maintenance accounting, ZDR, tekanan disk dari build cache, alur balasan owner).
+- `SECURITY.md`: tabel versi didukung diperbarui (1.3.x current; 1.2.x dan lebih lama tidak didukung, sarankan upgrade).
+- `docs/OPERATIONS.md` release verification checklist + README ops links now include `ops/release_smoke.py` (smoke test from downloaded release archives); documented in `docs/OPERATIONS.md`.
 ## [1.3.3] - 2026-12-30
 
 ### Added

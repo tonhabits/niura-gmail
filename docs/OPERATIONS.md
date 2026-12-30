@@ -119,10 +119,14 @@ Run from a clean checkout of the release tag:
 python3 -m unittest discover -s tests                       # unit tests (hermetic, no network)
 python3 ops/determinism_test.py --build --run --events 30   # byte-identical builds + runs
 python3 ops/verify_release.py --version <X.Y.Z> --download  # assets, sha256, contents, binary --version
-python3 ops/release_smoke.py --linux-archive <tar.gz> --windows-archive <zip> --version <X.Y.Z>  # smoke dari arsip (unduhan)
+python3 ops/release_smoke.py \
+  --linux-archive niura-gmail-<X.Y.Z>-linux-x86_64.tar.gz \
+  --windows-archive niura-gmail-<X.Y.Z>-windows-x86_64.zip --version <X.Y.Z>   # smoke from downloaded release archives
 python3 ops/app_lifecycle_test.py --archive2 <tar.gz>       # install A/B (--force), start/stop/switch, data kept
 bash ops/audit-zdr.sh                                       # secret scan + ZDR/audit schema checks
 ```
+
+`ops/release_smoke.py` always tests the downloaded archives, not a local build: it extracts the Linux tarball, checks required files, runs `--version` for `niura-gmaild`, `niura-gmail`, and `niura-gmail-ctl`, starts the extracted daemon on an ephemeral port with an isolated `NIURA_HOME` and mock transport, verifies `/healthz`, sends one event, confirms the ZDR spool is empty, stops it with SIGTERM (rc 0, no traceback), and checks the Windows zip contains every required module/launcher/doc/ops/packaging file with the matching version. Both the `Release` and `Ops checks` workflows run it.
 
 Optional: `python3 ops/resilience_test.py` (controlled chaos: kill -9, 429 spool + restart, audit rotation, deferred across restart) and `python3 ops/oauth_e2e.py --check` (live token + profile check, no email sent).
 

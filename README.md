@@ -199,7 +199,7 @@ What ZDR does **not** cover: the delivered email itself lives in the recipient G
 - [docs/INSIGHTS.md](docs/INSIGHTS.md) — riset ringan tren Gmail API/MCP & kebutuhan nyata.
 - [docs/DETERMINISM.md](docs/DETERMINISM.md) — kontrak build/run byte-identik (`ops/determinism_test.py`, `SOURCE_DATE_EPOCH`).
 - [docs/RESILIENCE.md](docs/RESILIENCE.md) — uji chaos terkendali (`ops/resilience_test.py`) dan [docs/LOAD_TEST.md](docs/LOAD_TEST.md) — hasil beban 1.500 event/hari burst 100 (`ops/load_test.py`).
-- `ops/verify_release.py` (verifikasi aset rilis Linux/Windows), `ops/oauth_e2e.py` (tes OAuth end-to-end), `ops/app_lifecycle_test.py` (start/stop/switch versi app). CI `.github/workflows/ops-checks.yml` menjalankan determinisme + resilience + lifecycle + verifikasi rilis.
+- `ops/verify_release.py` (verifikasi aset rilis Linux/Windows), `ops/release_smoke.py` (smoke test dari arsip rilis: ekstrak, `--version`, daemon hasil ekstraksi, zip Windows), `ops/oauth_e2e.py` (tes OAuth end-to-end), `ops/app_lifecycle_test.py` (start/stop/switch versi app). CI `.github/workflows/ops-checks.yml` menjalankan determinisme + resilience + lifecycle + verifikasi rilis + release smoke.
 
 ## Status & roadmap
 
