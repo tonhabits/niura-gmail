@@ -1,0 +1,78 @@
+# Jaminan Zero Data Retention (ZDR) Niura Gmail
+
+Dokumen ini menjelaskan apa yang **dijamin** Niura, apa yang **tidak** bisa dijamin
+(karena di luar kendali Niura), dan cara memverifikasinya sendiri.
+
+## Definisi
+
+**Zero Data Retention (ZDR) mandiri** berarti: setelah sebuah email selesai dikirim
+(atau gagal permanen/kedaluwarsa), **tidak ada konten email** — subjek, isi HTML, isi
+teks, lampiran, alamat penerima selain metadata audit — yang tersisa di disk mesin
+tempat Niura berjalan.
+
+Yang **boleh** tersimpan di mesin Niura (metadata audit saja):
+
+- `id` event, `dedupe_key`, `sender` (nama pengirim logis), `kind`, `priority`
+- SHA-256 hash konten, ukuran byte
+- status (`queued/sent/failed/deferred`), jumlah percobaan, kelas error
+- timestamp (`created_at`, `sent_at`, `next_attempt_at`), transport, `message_id`,
+  `thread_id` Gmail
+- alamat akun Gmail pemilik (untuk profil/transport), bukan isi pesan
+
+## Siklus hidup konten
+
+| Fase | Lokasi konten | Proteksi | Umur |
+| --- | --- | --- | --- |
+| Masuk (`POST /v1/send`) | memori proses / spool sementara `~/.capy/niura/spool` | dir `0700`, file `0600`, `UMask=0077`, tmpfs bila tersedia | sampai terkirim |
+| Antre | metadata di SQLite WAL + file spool sementara | `ProtectSystem=strict`, `ReadWritePaths` hanya `~/.capy/niura` | selama antre |
+| Kirim | dibaca dispatcher → Gmail API / fallback | TLS ke Google | beberapa detik |
+| Pasca-kirim | **di-shred**: overwrite acak → `fsync` → `unlink` | — | 0 |
+| Gagal permanen / kedaluwarsa | di-shred tanpa dikirim | — | 0 |
+| Audit log | metadata saja (`~/.capy/niura/audit.jsonl` / tabel audit) | `0600` | sesuai retensi metadata |
+
+### Yang TIDAK disimpan Niura
+
+- Tidak ada arsip email terkirim di disk Niura (Gmail sendiri menyimpan salinan di akun
+  Google pemilik — itu memang tujuan pengiriman, di luar kendali Niura).
+- Tidak ada konten di log/journal systemd; log hanya status, kode HTTP, kelas error,
+  jumlah antrean, dan metrik.
+- Tidak ada konten di repo Git, issue, atau PR.
+- Tidak ada secret di log; token hanya di `~/.capy/niura/token.json` (`0600`).
+
+### Yang tidak bisa dijamin Niura
+
+- **Sisi Google:** email yang terkirim tersimpan di Gmail/Google sesuai kebijakan akun
+  Google pemilik. Niura tidak mengontrol retensi di sana.
+- **Backup/snapshot eksternal** yang dibuat pemilik di luar Niura.
+- **Swap/core dump OS** bila sistem tidak dikonfigurasi dengan aman; unit systemd
+  memakai `MemoryMax`, `PrivateTmp`, dan `UMask=0077` untuk mengurangi jejak. Nonaktifkan
+  core dump proses (`ulimit -c 0` / `LimitCore=0`) bila ingin jaminan lebih ketat.
+- **Crash mendadak** di tengah pengiriman: file spool bisa tertinggal sampai pembersihan
+  berikutnya. Niura menjalankan pembersih spool saat start dan berkala: setiap file
+  spool yang lebih tua dari TTL (default 15 menit) di-shred, terlepas dari statusnya.
+
+## Cara verifikasi (audit mandiri)
+
+1. **Sebelum kirim:** catat daftar file di `~/.capy/niura/spool` dan isi direktori data.
+2. **Kirim satu event uji** dengan penanda unik (mis. `ZDR-PROBE-<acak>`).
+3. **Setelah `sent`:**
+   - `ls -la ~/.capy/niura/spool` → kosong (atau tidak ada file untuk event tersebut).
+   - `grep -R "ZDR-PROBE" ~/.capy/niura/ ~/.capy/autoloop/niura-*` → tidak ada hasil.
+   - `sqlite3 ~/.capy/niura/queue.db "select id,status,payload_sha256 from events"` →
+     hanya hash/ukuran/status, bukan konten.
+   - `journalctl --user -u niura-gmaild --since ... | grep ZDR-PROBE` → tidak ada hasil.
+4. **Permission:** `stat -c '%a %n' ~/.capy/niura ~/.capy/niura/*` → dir `700`, file
+   rahasia `600`.
+5. **Secret scan:** `git grep -nE 'GOCSPX-|ya29\.|refresh_token|client_secret'` di repo
+   → hanya contoh/placeholder di docs, tidak ada nilai nyata.
+
+Skrip audit otomatis disediakan di `ops/audit-zdr.sh` (lihat laporan audit di
+`docs/audit-zdr.md` setelah dijalankan di instabox).
+
+## Batasan kejujuran
+
+- ZDR di sini adalah jaminan **implementasi dan operasional Niura**, bukan sertifikasi
+  pihak ketiga.
+- Jika disk tidak dienkripsi di level OS, shred file menurunkan peluang pemulihan konten
+  tetapi bukan jaminan forensik mutlak pada media fisik (SSD wear-leveling). Gunakan
+  enkripsi disk/LUKS bila membutuhkan jaminan fisik.

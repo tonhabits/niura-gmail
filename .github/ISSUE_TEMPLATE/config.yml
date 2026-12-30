@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability (private)
+    url: https://github.com/tonhabits/niura-gmail/security/advisories/new
+    about: Laporkan kerentanan keamanan secara privat — jangan buka issue publik.
+  - name: Arsitektur & dokumentasi
+    url: https://github.com/tonhabits/niura-gmail/blob/main/docs/ARCHITECTURE.md
+    about: Baca rancangan arsitektur, ZDR, dan panduan OAuth sebelum bertanya.

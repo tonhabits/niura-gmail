@@ -1,0 +1,77 @@
+name: Bug report
+description: Laporkan bug atau perilaku tak terduga di Niura Gmail
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih sudah melapor! **Jangan pernah menempelkan token OAuth, `client_secret`, isi email pribadi, atau data sensitif lain** di issue ini. Untuk kerentanan keamanan, ikuti [SECURITY.md](https://github.com/tonhabits/niura-gmail/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Versi / commit Niura
+      placeholder: "v1.0.0 atau commit SHA"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Lingkungan
+      placeholder: "OS, versi Python, cara jalan (systemd/CLI/docker)"
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Komponen
+      options:
+        - niura-gmaild (HTTP API / daemon)
+        - antrean / quota governor / batching
+        - transport Gmail API (OAuth)
+        - transport fallback (Apps Script)
+        - inbound poller (balasan owner)
+        - CLI (niura-gmail-ctl)
+        - ops / systemd / healthcheck
+        - dokumentasi
+        - lain
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah reproduksi
+      description: Langkah minimal untuk memicu bug (redaksi semua secret/data pribadi).
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Perilaku yang diharapkan
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Perilaku yang terjadi
+      description: Sertakan output `GET /healthz` atau log (tanpa secret) bila relevan.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Konteks tambahan
+      description: Hal lain yang relevan (frekuensi, dampak, workaround).
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: Saya sudah memeriksa issue yang ada dan belum ada duplikat
+          required: true
+        - label: Laporan ini tidak memuat secret, token, atau isi email pribadi
+          required: true
