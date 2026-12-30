@@ -1,0 +1,31 @@
+name: Ops checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  determinism-and-resilience:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Compile ops scripts
+        run: python -m py_compile ops/*.py
+      - name: Determinism (two builds + two identical runs)
+        run: python ops/determinism_test.py --build --run --events 30
+      - name: Resilience (kill -9 mid-queue, spool limit, audit rotation, deferred restart)
+        run: python ops/resilience_test.py
+      - name: Build release archive for lifecycle test
+        run: python tools/build_release.py --out dist --source-date-epoch 1767225600
+      - name: App lifecycle (install/start/stop/switch two versions)
+        run: |
+          ARCHIVE=$(ls dist/niura-gmail-*-linux-x86_64.tar.gz | head -1)
+          python ops/app_lifecycle_test.py --archive2 "$ARCHIVE"
+      - name: Verify release archives
+        run: |
+          VERSION=$(python -c "import niura_gmail; print(niura_gmail.__version__)")
+          python ops/verify_release.py --version "$VERSION" --dir dist
