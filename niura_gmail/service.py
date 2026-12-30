@@ -430,8 +430,17 @@ class NiuraService:
                 failed += 1
             return {"outcome": "failed", "failed": failed}
 
+        batch_mode_label = "summary"
+        if not is_digest:
+            batch_mode_label = str(loaded[0][1].get("kind") or "summary")
         try:
-            self._transport.send(subject=subject, html=html_body, text=plain, sender=sender)
+            self._transport.send(
+                subject=subject,
+                html=html_body,
+                text=plain,
+                sender=sender,
+                kind=batch_mode_label,
+            )
         except QuotaExceededError:
             self.quota.mark_exhausted(now)
             until = next_reset(now, self.config.reset_utc_hour)
@@ -644,6 +653,9 @@ class NiuraService:
             "transport": self.transport_name,
             "transport_ready": self.transport_name not in ("unconfigured", "mock")
             and not self._transport_error,
+            "inbound": {
+                "router_configured": bool(self.config.router_webhook),
+            },
             "queue": {
                 "by_status": by_status,
                 "by_kind": by_kind,

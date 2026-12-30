@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Drop-in adapter: owner-mail.py flags -> niura-gmaild queue.
+
+Usage (identical flags to owner-mail.py):
+  owner-mail-niura --sender "Capy Agent · thread" --kind request \
+      --title "..." --body-file report.md --options-json opts.json \
+      --recommendation "Opsi 1"
+
+Everything is enqueued into the local niura-gmaild /v1/send endpoint (or with
+--direct written straight into local storage). Secrets stay in the daemon.
+"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from niura_gmail.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main(["mail"] + sys.argv[1:]))

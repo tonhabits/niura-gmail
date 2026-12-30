@@ -8,6 +8,7 @@ import sys
 import threading
 from typing import Any, Optional
 
+from pathlib import Path
 from . import __version__
 from .config import Config
 from .server import NiuraHTTPServer, make_server
@@ -53,6 +54,44 @@ class QueueWorker(threading.Thread):
             self.wake_event.clear()
 
 
+class InboundWorker(threading.Thread):
+    def __init__(self, config: Config, stop_event: threading.Event, client: Any = None):
+        super().__init__(name="niura-inbound-worker", daemon=True)
+        self.config = config
+        self.stop_event = stop_event
+        self.client = client
+        if self.client is None:
+            from .gmail_api import GmailApiClient
+
+            candidate = GmailApiClient(Path(config.oauth_token_path).expanduser())
+            self.client = candidate if candidate.configured else None
+
+    def run(self) -> None:
+        from .inbound import InboundPoller
+
+        if self.client is None:
+            return
+        poller = InboundPoller(
+            self.client,
+            webhook_url=self.config.router_webhook,
+            query=self.config.poll_query,
+        )
+        while not self.stop_event.is_set():
+            try:
+                result = poller.poll_once()
+                if result.get("forwarded") or result.get("errors"):
+                    LOG.info(
+                        "inbound checked=%s parsed=%s forwarded=%s errors=%s",
+                        result.get("checked"),
+                        result.get("parsed"),
+                        result.get("forwarded"),
+                        result.get("errors"),
+                    )
+            except Exception as exc:
+                LOG.error("inbound poll failed: %s", type(exc).__name__)
+            self.stop_event.wait(self.config.poll_seconds)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="niura-gmaild", description="Niura Gmail gateway daemon")
     parser.add_argument("--host", default=None, help="bind host (default 127.0.0.1)")
@@ -82,6 +121,8 @@ def run(
     )
     worker = QueueWorker(service, wake_event, stop_event, config.tick_seconds)
     worker.start()
+    inbound = InboundWorker(config, stop_event)
+    inbound.start()
 
     def _request_stop(signum: int, frame: Any) -> None:
         LOG.info("received signal %s, shutting down", signum)
