@@ -20,15 +20,23 @@ def main():
     downtime = st.get("downtime_seconds", 0)
     uptime = st.get("uptime_pct")
     budget = round(elapsed * 0.0001, 1) if elapsed else 0
+    total_dt = st.get("downtime_seconds_total", downtime)
+    uptime_total = st.get("uptime_pct_total", uptime)
     out = {
         "status": st.get("last_status"),
         "since": since,
         "elapsed_hours": round(elapsed / 3600.0, 3) if elapsed else 0,
         "uptime_pct": uptime,
+        "uptime_pct_total": uptime_total,
         "downtime_seconds": downtime,
+        "downtime_seconds_total": total_dt,
+        "maintenance_seconds": st.get("maintenance_seconds", 0),
+        "maintenance_downtime_seconds": st.get("maintenance_downtime_seconds", 0),
+        "maintenance_windows": len(st.get("maintenance_windows", [])),
         "downtime_events": len(st.get("downtime_events", [])),
         "budget_99_99_downtime_seconds": budget,
         "meets_99_99": (uptime is not None and uptime >= 99.99),
+        "meets_99_99_total": (uptime_total is not None and uptime_total >= 99.99),
         "probes_total": st.get("probes_total"),
         "probes_ok": st.get("probes_ok"),
         "probes_fail": st.get("probes_fail"),
