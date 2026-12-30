@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
+### Added
+
+- Incremental inbound sync via Gmail `users.history.list` (`historyTypes=messageAdded`, 2 unit/halaman) dengan state `historyId` tersimpan di SQLite `meta.inbound_history_id`; poll pertama memakai `messages.list`, poll berikutnya hanya memproses pesan baru (tetap metadata-first + filter kandidat). Fallback otomatis ke `messages.list` saat `historyId` kedaluwarsa (404).
+- `GmailApiClient.list_history()` dengan paginasi + dedupe; `profile()` kini menyertakan `historyId`.
+- `GET /v1/status` `inbound.last_poll.source` (`list`/`history`); env `NIURA_POLL_HISTORY_SYNC` (default true).
+
+### Changed
+
+- 193 stdlib test (7 test baru history sync + paginasi); docs INBOUND/GMAIL-API/API/ROADMAP/README diperbarui.
+
 ## [1.4.0] - 2026-12-30
 
 ### Added

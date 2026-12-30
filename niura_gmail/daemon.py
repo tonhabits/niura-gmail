@@ -12,6 +12,7 @@ from pathlib import Path
 from . import __version__
 from .config import Config
 from .server import NiuraHTTPServer, make_server
+from .db import meta_get, meta_set
 from .service import NiuraService
 
 LOG = logging.getLogger("niura_gmail.daemon")
@@ -63,7 +64,7 @@ class QueueWorker(threading.Thread):
 
 
 class InboundWorker(threading.Thread):
-    def __init__(self, config: Config, stop_event: threading.Event, client: Any = None, resolver: Any = None, audit: Any = None, on_result: Any = None):
+    def __init__(self, config: Config, stop_event: threading.Event, client: Any = None, resolver: Any = None, audit: Any = None, on_result: Any = None, db: Any = None):
         super().__init__(name="niura-inbound-worker", daemon=True)
         self.config = config
         self.stop_event = stop_event
@@ -71,6 +72,7 @@ class InboundWorker(threading.Thread):
         self.resolver = resolver
         self.audit = audit
         self.on_result = on_result
+        self.db = db
         if self.client is None:
             from .gmail_api import GmailApiClient
 
@@ -82,6 +84,8 @@ class InboundWorker(threading.Thread):
 
         if self.client is None:
             return
+        history_get = (lambda: meta_get(self.db, "inbound_history_id")) if self.db is not None else None
+        history_set = (lambda value: meta_set(self.db, "inbound_history_id", value)) if self.db is not None else None
         poller = InboundPoller(
             self.client,
             webhook_url=self.config.router_webhook,
@@ -89,6 +93,9 @@ class InboundWorker(threading.Thread):
             resolver=self.resolver,
             audit=self.audit,
             metadata_first=self.config.poll_metadata_first,
+            history_sync=self.config.poll_history_sync,
+            history_get=history_get,
+            history_set=history_set,
         )
         while not self.stop_event.is_set():
             try:
@@ -146,6 +153,7 @@ def run(
         resolver=service.resolve_outbound_ref,
         audit=service.audit,
         on_result=service.record_inbound_result,
+        db=service.db,
     )
     inbound.start()
 

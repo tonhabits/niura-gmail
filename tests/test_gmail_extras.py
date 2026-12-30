@@ -50,6 +50,31 @@ class GmailExtrasTests(TempDirTestCase):
         self.assertEqual(self.client.ensure_label("Niura/Request"), "L1")
         self.assertEqual(len(self.router.calls), 2)
 
+    def test_list_history_paginates_and_dedupes(self):
+        self.router.handlers.append(FakeResponse(200, {"access_token": "a", "expires_in": 3600}))
+        self.router.handlers.append(
+            FakeResponse(
+                200,
+                {
+                    "historyId": "120",
+                    "nextPageToken": "p2",
+                    "history": [
+                        {"id": "1", "messages": [{"id": "m1"}, {"id": "m2"}]},
+                        {"id": "2", "messages": [{"id": "m1"}]},
+                    ],
+                },
+            )
+        )
+        self.router.handlers.append(
+            FakeResponse(200, {"historyId": "125", "history": [{"id": "3", "messages": [{"id": "m3"}]}]})
+        )
+        res = self.client.list_history("100")
+        self.assertEqual(res["message_ids"], ["m1", "m2", "m3"])
+        self.assertEqual(res["historyId"], "125")
+        self.assertIn("startHistoryId=100", self.router.calls[1][1])
+        self.assertIn("historyTypes=messageAdded", self.router.calls[1][1])
+        self.assertIn("pageToken=p2", self.router.calls[2][1])
+
     def test_create_draft_and_transport_draft_flag(self):
         self.router.handlers.append(FakeResponse(200, {"access_token": "a", "expires_in": 3600}))
         self.router.handlers.append(FakeResponse(200, {"emailAddress": "owner@gmail.com"}))

@@ -340,6 +340,7 @@ class GmailApiClient:
                 "emailAddress": str(prof.get("emailAddress") or ""),
                 "messagesTotal": int(prof.get("messagesTotal") or 0),
                 "threadsTotal": int(prof.get("threadsTotal") or 0),
+                "historyId": str(prof.get("historyId") or ""),
             }
         return self._profile
 
@@ -477,6 +478,37 @@ class GmailApiClient:
             query={"q": query, "maxResults": str(max_results)},
         )
         return list(res.get("messages") or [])
+
+    def list_history(self, start_history_id: str, max_results: int = 100, max_pages: int = 5) -> Dict[str, Any]:
+        """Incremental messageAdded sync (2 quota units per page).
+
+        Returns ``{"historyId": <latest>, "message_ids": [...]}`` preserving
+        first-seen order; raises GmailApiError(404) when the start id expired.
+        """
+        message_ids: List[str] = []
+        seen = set()
+        page_token = ""
+        latest = str(start_history_id)
+        for _ in range(max(1, int(max_pages))):
+            query: Dict[str, str] = {
+                "startHistoryId": str(start_history_id),
+                "historyTypes": "messageAdded",
+                "maxResults": str(max(1, int(max_results))),
+            }
+            if page_token:
+                query["pageToken"] = page_token
+            res = self._api("GET", "/history", query=query)
+            latest = str(res.get("historyId") or latest)
+            for entry in res.get("history") or []:
+                for msg in entry.get("messages") or []:
+                    mid = str(msg.get("id") or "")
+                    if mid and mid not in seen:
+                        seen.add(mid)
+                        message_ids.append(mid)
+            page_token = str(res.get("nextPageToken") or "")
+            if not page_token:
+                break
+        return {"historyId": latest, "message_ids": message_ids}
 
     def get_message(self, message_id: str, format: str = "full") -> Dict[str, Any]:
         fmt = format if format in ("full", "metadata", "minimal", "raw") else "full"

@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import __version__
 from .audit import AuditLog
 from .config import Config
-from .db import Database
+from .db import Database, meta_get, meta_set
 from .service import NiuraService, ValidationError
 from .spool import Spool
 from .transport import load_transport
@@ -331,6 +331,9 @@ def cmd_poll(args: argparse.Namespace, config: Config, base_url: str) -> int:
         resolver=resolver,
         audit=audit,
         metadata_first=config.poll_metadata_first,
+        history_sync=config.poll_history_sync,
+        history_get=lambda: meta_get(db, "inbound_history_id"),
+        history_set=lambda value: meta_set(db, "inbound_history_id", value),
     )
     result = poller.poll_once()
     _print_json({"ok": result.get("errors", 0) == 0, **result})

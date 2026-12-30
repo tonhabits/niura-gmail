@@ -30,6 +30,7 @@ uses — no third-party relay.
   `users.messages.modify`: `Niura/Request`, `Niura/Summary`, or `Niura/Daily`
   (created on first use).
 - `threadId` can be passed for native threading; digests use their own thread.
+- Incremental inbound sync: `users.history.list?startHistoryId=…&historyTypes=messageAdded` (2 quota units per page) returns newly added message ids; the poller stores the latest `historyId` in SQLite `meta` and falls back to `messages.list` (5 units) on first run or expired history (404).
 - Deterministic threading headers: when a send resolves an existing Gmail thread, the MIME includes `In-Reply-To` (previous deterministic `Message-ID`) and `References` (chain of prior ids). Each outbound ref stores `rfc_message_id` and `references_header` in SQLite; ids are SHA-256 derived from the message inputs + timestamp, and header values are sanitized to `<...>` tokens only.
 - Errors map to the shared taxonomy: quota text → `QuotaExceededError`
   (defer to reset), 5xx/429/network → retryable, other 4xx → permanent.

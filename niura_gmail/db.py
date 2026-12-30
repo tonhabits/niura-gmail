@@ -9,7 +9,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+from typing import Iterator, Optional
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -62,6 +62,21 @@ def _chmod_quiet(path: Path, mode: int) -> None:
             os.chmod(path, mode)
     except OSError:
         pass
+
+
+def meta_get(db: "Database", key: str) -> Optional[str]:
+    with db.connect() as conn:
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return str(row["value"]) if row is not None and row["value"] is not None else None
+
+
+def meta_set(db: "Database", key: str, value: str) -> None:
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, str(value)),
+        )
 
 
 class Database:

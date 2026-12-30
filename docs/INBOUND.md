@@ -48,6 +48,7 @@ mistaken for owner replies, and unread messages without a marker are counted as
   replies are reported but not forwarded and the mail stays unread.
 - `NIURA_POLL_SECONDS` — daemon poll interval (default 60).
 - `NIURA_POLL_METADATA_FIRST` — fetch `format=metadata` (20 quota units) first and only fetch full content (60 units) for candidate replies: subject starts `Re:`/`Fwd:` or sender differs from the owner profile address. Own cards are skipped after metadata, cutting poll cost roughly 3x on card-heavy inboxes (default `true`; set `false` to fetch full content for every unread message).
+- `NIURA_POLL_HISTORY_SYNC` — after the first poll, use Gmail `users.history.list` (`historyTypes=messageAdded`, 2 quota units per page) from the stored `historyId` (`meta.inbound_history_id` in SQLite) instead of re-listing all unread messages; only newly added messages are fetched (then metadata-first/full candidate rules apply). Expired history ids (404) fall back to the list query and refresh the stored id. Default `true`; set `false` to always list unread messages.
 - `NIURA_POLL_QUERY` — Gmail search query (default `is:unread -label:Niura/Sent`).
   Every unread message is inspected, but only messages with a valid single-line
   decision marker are forwarded; own cards without a marker are skipped. To limit
@@ -70,6 +71,6 @@ message id, or Gmail thread id) and writes a metadata-only audit entry
 (`action=inbound`, `status=forwarded|error`, `http_status`, `event_id`; never
 sender, subject, body, or custom text). The latest poll summary is exposed at
 `GET /v1/status` under `inbound.last_poll` (`checked`, `parsed`, `forwarded`,
-`skipped`, `errors`, `metadata_fetches`, `full_fetches`, `last_item` with
-message/event id and webhook status).
+`skipped`, `errors`, `metadata_fetches`, `full_fetches`, `source`
+(`list`/`history`), `last_item` with message/event id and webhook status).
 `niura-gmail-ctl poll` wires the same resolver and audit log.
