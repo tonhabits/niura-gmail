@@ -53,7 +53,7 @@ python3 bin/niura-gmail-ctl quota
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (85 tests, stdlib `unittest`, no network):
+Run the whole test suite (166 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -79,6 +79,7 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `POST /v1/flush` | Process due events now (`{max_batches?: int}`). |
 | `POST /v1/replay` | Requeue `failed`/`deferred` events that still have a spool payload (`{ids?: [], statuses?: []}`). |
 | `GET /v1/status` | Queue counts, quota snapshot, transport, worker state. |
+| `GET /v1/info` | Version, transport readiness, limits and feature flags (gmail_api, fallback, labels). |
 | `GET /v1/events` | Metadata-only event listing (`?status=sent&limit=100`). |
 | `GET /v1/quota` | Current quota day snapshot. |
 | `GET /healthz` | Liveness probe (never requires auth; `503` if storage fails). |

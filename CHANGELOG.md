@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `ops/resilience_test.py` + `docs/RESILIENCE.md`: chaos terkendali (kill -9 saat antrean, 429 spool + restart, rotasi audit, deferred lintas restart).
 - `ops/niura-healthcheck.py` + `ops/deploy.sh` + `docs/UPTIME.md`: maintenance flag (`niura-maintenance.flag`), window maintenance retroaktif (`niura-maintenance-windows.json`), dua angka uptime (SLA non-maintenance & total raw); deploy menunggu `/healthz` OK sebelum menghapus flag.
 - `ops/uptime-report.py` / `ops/uptime-daily.py`: laporkan `uptime_pct` (SLA), `uptime_pct_total` (raw), downtime total, maintenance seconds.
+- `docs/OPERATIONS.md`: bagian upgrade maintenance-aware (`ops/deploy.sh` + flag) dan checklist verifikasi rilis; README: jumlah tes (166) dan endpoint `GET /v1/info`.
 
 ### Changed
 

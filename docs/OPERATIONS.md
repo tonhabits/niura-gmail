@@ -60,15 +60,39 @@ Expected: `NIURA_HOME` 0700, spool dir 0700, spool files 0600, `queue.db`/`audit
 2. **Gmail API primary** — put `{client_id, client_secret, refresh_token}` in `~/.capy/gmail-oauth-token.json` (0600) or point `NIURA_OAUTH_TOKEN` at it. `NIURA_TRANSPORT=auto` prefers Gmail API when the token exists.
 3. `niura-gmail-ctl doctor` shows the active transport and warns on mock/unconfigured.
 
-## Upgrading
+## Upgrading (maintenance-aware)
+
+Use the deploy script, which writes the maintenance flag, waits for `/healthz` OK, removes the flag, and probes once afterwards:
 
 ```bash
-git -C ~/.capy/niura/app fetch origin main && git -C ~/.capy/niura/app reset --hard origin/main
-systemctl --user restart niura-gmaild.service
+ops/deploy.sh            # fetch main, sync app, maintenance flag, restart, wait /healthz, probe
 niura-gmail-ctl doctor
 ```
 
-Queue rows and spool files survive restarts; deferred events are picked up at their next attempt time.
+Manual equivalent when `ops/deploy.sh` is not usable:
+
+```bash
+touch ~/.capy/autoloop/niura-maintenance.flag
+systemctl --user restart niura-gmaild.service
+# wait until GET /healthz returns ok, then:
+rm -f ~/.capy/autoloop/niura-maintenance.flag
+```
+
+Queue rows and spool files survive restarts; deferred events are picked up at their next attempt time. Probes taken while the flag is present (stale flags >600 s ignored) count as planned maintenance in `ops/uptime-report.py`, not as downtime; see [UPTIME.md](UPTIME.md).
+
+## Release verification checklist
+
+Run from a clean checkout of the release tag:
+
+```bash
+python3 -m unittest discover -s tests                       # unit tests (hermetic, no network)
+python3 ops/determinism_test.py --build --run --events 30   # byte-identical builds + runs
+python3 ops/verify_release.py --version <X.Y.Z> --download  # assets, sha256, contents, binary --version
+python3 ops/app_lifecycle_test.py --archive2 <tar.gz>       # install A/B, start/stop/switch, data kept
+bash ops/audit-zdr.sh                                       # secret scan + ZDR/audit schema checks
+```
+
+Optional: `python3 ops/resilience_test.py` (controlled chaos: kill -9, 429 spool + restart, audit rotation, deferred across restart) and `python3 ops/oauth_e2e.py --check` (live token + profile check, no email sent).
 
 ## Safe owner-mail switch
 
