@@ -192,10 +192,15 @@ def main():
         stop(proc, log)
         by1 = s1.get("queue", {}).get("by_status", {})
         by2 = s2.get("queue", {}).get("by_status", {})
-        d_ok = by1.get("sent") == 1 and by1.get("deferred", 0) + by1.get("queued", 0) == 2 \
-            and by2.get("sent") == 1 and by2.get("deferred", 0) + by2.get("queued", 0) == 2
+        # Kuota dihitung per EMAIL (batching/digest bisa membawa beberapa event
+        # dalam 1 email), jadi cukup pastikan pemakaian email <= 1, tidak ada event
+        # hilang, dan status antrean identik sebelum/sesudah restart.
+        used1 = s1.get("quota", {}).get("used", 0)
+        total1 = sum(by1.get(k, 0) for k in ("queued", "sent", "failed", "deferred"))
+        total2 = sum(by2.get(k, 0) for k in ("queued", "sent", "failed", "deferred"))
+        d_ok = used1 <= 1 and total1 == 3 and total2 == 3 and by1 == by2 and by1.get("sent", 0) >= 1
         report["scenarios"]["D_quota_deferred_restart"] = {
-            "ok": d_ok, "before_restart": by1, "after_restart": by2,
+            "ok": d_ok, "quota_used": used1, "before_restart": by1, "after_restart": by2,
         }
         report["ok"] = report["ok"] and d_ok
     finally:

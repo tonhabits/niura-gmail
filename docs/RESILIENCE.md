@@ -16,7 +16,7 @@ python3 ops/resilience_test.py --json   # JSON lengkap
 | A — `kill -9` saat antrean berisi | 15 event masuk (transport `none`, antrean 15), `SIGKILL` daemon, restart dengan transport `mock` | **PASS** — 15/15 terkirim setelah restart, 0 event hilang, spool 0 file |
 | B — batas spool + restart | `NIURA_MAX_SPOOL_FILES=2`, transport `none`: event 1–2 `202`, event ke-3 `429 spool_full`; restart → tetap `429`; transport `mock` → antrean habis | **PASS** — kode `[202, 202, 429]`, alert `spool_high` + `transport_unconfigured`, spool 0 file setelah drain |
 | C — rotasi audit log | `NIURA_AUDIT_MAX_BYTES=1024`, 12 event | **PASS** — `audit.log`, `.1`, `.2`, `.3` semua mode `0600` |
-| D — kuota habis + restart | `NIURA_DAILY_LIMIT=1`, 3 event → 1 sent, 2 deferred; restart | **PASS** — status tetap `sent:1, deferred:2` setelah restart (tidak hilang) |
+| D — kuota habis + restart | `NIURA_DAILY_LIMIT=1`, 3 event → 1 email terkirim (batching/digest bisa membawa 1–2 event), sisanya deferred; restart | **PASS** — kuota email terpakai ≤ 1, total 3 event utuh, status antrean identik sebelum/sesudah restart |
 
 ## Pelajaran operasional
 
