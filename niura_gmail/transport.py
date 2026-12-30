@@ -49,7 +49,7 @@ class AppsScriptTransport:
     def __repr__(self) -> str:
         return "AppsScriptTransport(url=%r, token=<redacted>)" % self.url
 
-    def send(self, subject: str, html: str, text: str, sender: str) -> Dict[str, Any]:
+    def send(self, subject: str, html: str, text: str, sender: str, **_: Any) -> Dict[str, Any]:
         payload = {
             "token": self._token,
             "subject": subject,
@@ -101,8 +101,9 @@ class MockTransport:
     def __init__(self, script: Optional[List[Any]] = None):
         self.sent: List[Dict[str, str]] = []
         self.script: List[Any] = list(script or [])
+        self.kinds: List[str] = []
 
-    def send(self, subject: str, html: str, text: str, sender: str) -> Dict[str, Any]:
+    def send(self, subject: str, html: str, text: str, sender: str, kind: str = "summary", **_: Any) -> Dict[str, Any]:
         action = self.script.pop(0) if self.script else None
         if isinstance(action, BaseException):
             raise action
@@ -110,7 +111,8 @@ class MockTransport:
             action = action(subject=subject, html=html, text=text, sender=sender)
             if isinstance(action, BaseException):
                 raise action
-        self.sent.append({"subject": subject, "html": html, "text": text, "sender": sender})
+        self.sent.append({"subject": subject, "html": html, "text": text, "sender": sender, "kind": kind})
+        self.kinds.append(kind)
         return {"transport": self.name}
 
 
@@ -121,7 +123,7 @@ class UnconfiguredTransport:
         self.code = code
         self.detail = detail
 
-    def send(self, subject: str, html: str, text: str, sender: str) -> Dict[str, Any]:
+    def send(self, subject: str, html: str, text: str, sender: str, **_: Any) -> Dict[str, Any]:
         raise TransportError(self.detail or self.code, code=self.code, retryable=True)
 
 
@@ -133,12 +135,32 @@ def load_transport(config: Config) -> Any:
         if not config.apps_script_configured:
             return UnconfiguredTransport("apps_script_unconfigured", "webapp url/token missing")
         return AppsScriptTransport(config.webapp_url, config.webapp_token)
-    if mode == "gmail_api":
-        return UnconfiguredTransport("gmail_api_not_available", "Gmail API transport lands in Phase 2")
-    if mode == "auto":
+    if mode in ("auto", "gmail_api"):
+        client = _gmail_client(config)
+        if client is not None:
+            from .gmail_api import GmailApiTransport
+
+            return GmailApiTransport(client)
+        if mode == "gmail_api":
+            return UnconfiguredTransport(
+                "gmail_api_unconfigured",
+                "OAuth token file missing (run ~/.capy/bin/gmail_oauth.py consent)",
+            )
         if config.apps_script_configured:
             return AppsScriptTransport(config.webapp_url, config.webapp_token)
         return UnconfiguredTransport()
     if mode == "none":
         return UnconfiguredTransport()
     raise ValueError("unknown transport mode: %s" % mode)
+
+
+def _gmail_client(config: Config):
+    from pathlib import Path
+
+    from .gmail_api import GmailApiClient
+
+    raw = getattr(config, "oauth_token_path", "") or ""
+    if not raw:
+        return None
+    client = GmailApiClient(Path(raw).expanduser())
+    return client if client.configured else None

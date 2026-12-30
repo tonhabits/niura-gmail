@@ -80,6 +80,10 @@ class Config:
     webapp_token: str = field(default="", repr=False)
     api_token: str = field(default="", repr=False)
     force_batch: bool = False
+    oauth_token_path: str = ""
+    router_webhook: str = field(default="", repr=False)
+    poll_seconds: float = 60.0
+    poll_query: str = ""
     mail_env: Optional[Path] = None
     config_env: Optional[Path] = None
 
@@ -102,6 +106,8 @@ class Config:
             raise ValueError("backoff values must be >= 0")
         if self.tick_seconds <= 0:
             raise ValueError("NIURA_TICK_SECONDS must be > 0")
+        if self.poll_seconds <= 0:
+            raise ValueError("NIURA_POLL_SECONDS must be > 0")
         if not (0 < self.port < 65536):
             raise ValueError("NIURA_PORT must be 1..65535")
 
@@ -176,6 +182,10 @@ class Config:
             webapp_token=webapp_token,
             api_token=api_token,
             force_batch=_as_bool(get("NIURA_FORCE_BATCH", ""), False),
+            oauth_token_path=get("NIURA_OAUTH_TOKEN", "~/.capy/gmail-oauth-token.json"),
+            router_webhook=get("NIURA_ROUTER_WEBHOOK"),
+            poll_seconds=_as_float(get("NIURA_POLL_SECONDS", "60"), 60.0),
+            poll_query=get("NIURA_POLL_QUERY"),
             mail_env=mail_env,
             config_env=config_env if config_env.exists() else None,
         )

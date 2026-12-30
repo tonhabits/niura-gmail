@@ -302,6 +302,24 @@ def cmd_doctor(args: argparse.Namespace, config: Config, base_url: str) -> int:
     return 0 if report["ok"] else 1
 
 
+def cmd_poll(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    from .gmail_api import GmailApiClient
+    from .inbound import InboundPoller
+
+    client = GmailApiClient(Path(config.oauth_token_path).expanduser())
+    if not client.configured:
+        print(
+            "error: OAuth token not found at %s (run gmail_oauth.py consent)"
+            % config.oauth_token_path,
+            file=sys.stderr,
+        )
+        return 2
+    poller = InboundPoller(client, webhook_url=args.webhook or config.router_webhook, query=config.poll_query)
+    result = poller.poll_once()
+    _print_json({"ok": result.get("errors", 0) == 0, **result})
+    return 0 if result.get("errors", 0) == 0 else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="niura-gmail-ctl",
@@ -326,6 +344,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_enq.add_argument("--priority", type=int, default=None)
     p_enq.add_argument("--dedupe-key", default=None)
     p_enq.add_argument("--direct", action="store_true", help="write directly to local SQLite/spool")
+
+    p_mail = sub.add_parser("mail", help="owner-mail.py compatible card enqueue")
+    p_mail.add_argument("--sender", default="Capy Agent")
+    p_mail.add_argument("--kind", default="request", choices=["request", "summary", "report"])
+    p_mail.add_argument("--title", default="")
+    p_mail.add_argument("--subject", default="")
+    p_mail.add_argument("--body-file", "--report-file", dest="body_file", default=None)
+    p_mail.add_argument("--body", default="")
+    p_mail.add_argument("--options-json", default=None)
+    p_mail.add_argument("--options-file", default=None)
+    p_mail.add_argument("--recommendation", default="")
+    p_mail.add_argument("--extra-file", default=None)
+    p_mail.add_argument("--priority", type=int, default=None)
+    p_mail.add_argument("--dedupe-key", default=None)
+    p_mail.add_argument("--direct", action="store_true")
+
+    p_poll = sub.add_parser("poll", help="poll Gmail for owner replies and forward to router webhook")
+    p_poll.add_argument("--webhook", default=None, help="override NIURA_ROUTER_WEBHOOK")
 
     p_status = sub.add_parser("status", help="show queue, quota and transport status")
     p_status.add_argument("--direct", action="store_true")
@@ -360,6 +396,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     handlers = {
         "enqueue": cmd_enqueue,
+        "mail": cmd_enqueue,
+        "poll": cmd_poll,
         "status": cmd_status,
         "flush": cmd_flush,
         "quota": cmd_quota,

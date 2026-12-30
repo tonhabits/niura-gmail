@@ -43,9 +43,9 @@ python3 -m unittest discover -s tests -v
 
 | Mode | When to use | Notes |
 | --- | --- | --- |
-| `auto` (default) | Production | Uses Apps Script when credentials exist, otherwise reports `unconfigured` and defers events. |
-| `apps_script` | Phase 1 fallback | POSTs `{token, subject, html, text, fromName}` to your Apps Script web app (same wire protocol as `owner-mail.py`). |
-| `gmail_api` | Phase 2 primary | Reserved; currently reports `gmail_api_not_available`. |
+| `auto` (default) | Production | Prefers Gmail API when `~/.capy/gmail-oauth-token.json` exists, then Apps Script when credentials exist, otherwise `unconfigured`. |
+| `gmail_api` | Primary | OAuth refresh token → `users.messages.send` + native `threadId` + labels `Niura/Request`, `Niura/Summary`, `Niura/Daily`. See [docs/GMAIL-API.md](docs/GMAIL-API.md). |
+| `apps_script` | Fallback | POSTs `{token, subject, html, text, fromName}` to your Apps Script web app (same wire protocol as `owner-mail.py`). |
 | `mock` | Tests / demos | Captures emails in memory, never sends. |
 | `none` | Disable delivery | Everything stays queued. |
 
@@ -139,6 +139,10 @@ niura-gmail-ctl doctor --json
 | `NIURA_BACKOFF_BASE` / `NIURA_BACKOFF_MAX` | `30` / `3600` | Backoff seconds. |
 | `NIURA_TICK_SECONDS` | `5` | Worker poll interval. |
 | `NIURA_TRANSPORT` | `auto` | `auto`, `apps_script`, `gmail_api`, `mock`, `none`. |
+| `NIURA_OAUTH_TOKEN` | `~/.capy/gmail-oauth-token.json` | OAuth refresh-token JSON for Gmail API transport. |
+| `NIURA_ROUTER_WEBHOOK` | — | Reply-router webhook URL for the inbound poller. |
+| `NIURA_POLL_SECONDS` | `60` | Inbound poll interval in the daemon. |
+| `NIURA_POLL_QUERY` | unread Niura labels | Gmail search query for inbound replies. |
 | `NIURA_WEBAPP_URL` / `NIURA_WEBAPP_TOKEN` | — | Apps Script endpoint + token (or `GMAIL_WEBAPP_URL` in `~/.capy/mail.env`). |
 | `NIURA_API_TOKEN` | — | Bearer token for the HTTP API. |
 | `NIURA_DB`, `NIURA_SPOOL_DIR`, `NIURA_AUDIT_LOG` | under `NIURA_HOME` | Storage overrides. |
@@ -156,7 +160,13 @@ What ZDR does **not** cover: the delivered email itself lives in the recipient G
 ## Status & roadmap
 
 - [x] Phase 1 — queue, quota governor, digest batching, Apps Script fallback, ZDR spool, CLI, tests, docs.
-- [ ] Phase 2 — Gmail API OAuth transport (`users.messages.send`, `threadId`, labels `Niura/Request`, `Niura/Summary`, `Niura/Daily`), inbound reply poller (option parsing → webhook), load test, v1.0.0 release assets.
+- [x] Phase 2 — Gmail API OAuth transport (`users.messages.send`, `threadId`, labels `Niura/Request`, `Niura/Summary`, `Niura/Daily`), inbound reply poller (`niura-gmail-ctl poll` → router webhook), owner-mail adapter (`bin/owner-mail-niura`), load test (`tools/loadtest.py`), release tooling + v1.0.0 assets (Linux + Windows).
+
+### Inbound replies & adapter
+
+- `niura-gmail-ctl poll` (or the daemon background thread) reads unread owner replies, parses `Pilihan: N` / `Isi sendiri: ...` / `Kartu: <id>` and forwards them to `NIURA_ROUTER_WEBHOOK`. See [docs/INBOUND.md](docs/INBOUND.md).
+- `bin/owner-mail-niura` accepts the same flags as `owner-mail.py` and enqueues into `niura-gmaild` instead of sending directly.
+- `python3 tools/loadtest.py --events 1500 --rate 100` runs an in-process 1,500-event burst with mock transport.
 
 See [CHANGELOG.md](CHANGELOG.md).
 

@@ -1,0 +1,42 @@
+# Gmail API transport (OAuth)
+
+Phase 2's primary transport sends through the Gmail account the owner already
+uses — no third-party relay.
+
+## Requirements
+
+1. An OAuth refresh-token file at `~/.capy/gmail-oauth-token.json` (0600),
+   produced by the owner consent script `~/.capy/bin/gmail_oauth.py` (same
+   file `niura-gmail` reads). Format:
+
+   ```json
+   {"client_id": "...", "client_secret": "...", "refresh_token": "..."}
+   ```
+
+   Override the path with `NIURA_OAUTH_TOKEN`.
+2. Scopes already requested by the consent script:
+   `gmail.send` and `gmail.modify`.
+
+## Behaviour
+
+- Access tokens are refreshed via `https://oauth2.googleapis.com/token` and
+  cached **in memory only** (never written to disk, logs, or audit).
+- `users.messages.send` posts a multipart/alternative RFC 2822 message
+  (`From: <sender> <owner@gmail.com>`, `Subject`, `text/plain`, `text/html`).
+- After sending, the message gets a native Gmail label via
+  `users.messages.modify`: `Niura/Request`, `Niura/Summary`, or `Niura/Daily`
+  (created on first use).
+- `threadId` can be passed for native threading; digests use their own thread.
+- Errors map to the shared taxonomy: quota text → `QuotaExceededError`
+  (defer to reset), 5xx/429/network → retryable, other 4xx → permanent.
+- With `NIURA_TRANSPORT=auto`, a valid token file makes Gmail API the active
+  transport; otherwise Niura falls back to the Apps Script web app.
+
+## Switching
+
+```bash
+# temporarily force a transport
+NIURA_TRANSPORT=gmail_api niura-gmail-ctl doctor --json
+```
+
+`GET /v1/status` reports `transport: "gmail_api"` when active.
