@@ -1,0 +1,52 @@
+name: Feature request
+description: Usulkan fitur atau perbaikan untuk Niura Gmail
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih atas idenya! Jelaskan masalah yang ingin diselesaikan dan solusi yang kamu usulkan. Ingat batas keras Google (Gmail API ±500 kirim/hari consumer, ±2.000 Workspace) — fitur tidak boleh mengandalkan pelanggaran batas tersebut.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah / kebutuhan
+      description: Apa yang saat ini sulit atau tidak bisa dilakukan?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solusi yang diusulkan
+      description: Perilaku yang diharapkan, API/CLI bila ada, dan alternatif yang dipertimbangkan.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - antrean / quota governor / batching
+        - transport Gmail API / fallback
+        - inbound poller / webhook router
+        - ZDR / keamanan / audit
+        - CLI / DX
+        - ops / systemd / observability
+        - dokumentasi / komunitas
+        - lain
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Dampak & kompatibilitas
+      description: Siapa yang diuntungkan, apakah mengubah skema DB/API, dan risiko apa yang perlu diperhatikan?
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: Saya sudah mencari issue/PR yang mirip
+          required: true
+        - label: Usulan ini menghormati batas kuota Google dan jaminan ZDR
+          required: true

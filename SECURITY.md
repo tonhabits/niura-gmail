@@ -1,32 +1,65 @@
-# Security policy
+# Security Policy
 
-## Supported versions
+## Versi yang didukung
 
-| Version | Supported |
+| Versi | Didukung |
 | --- | --- |
-| 0.1.x (pre-release) | Yes |
+| 1.0.x (current) | Ya |
+| < 1.0 | Tidak |
 
-## Reporting a vulnerability
+## Melaporkan kerentanan
 
-Please **do not** open a public issue for security problems. Use GitHub's private vulnerability reporting on this repository (Security → Report a vulnerability) with:
+**Jangan buka issue GitHub publik untuk kerentanan keamanan.**
 
-- affected version / commit,
-- reproduction steps or a proof of concept,
-- impact assessment (confidentiality, integrity, availability),
-- whether ZDR or secret handling is involved.
+Laporkan secara privat lewat:
 
-You can expect an initial response within a few days.
+1. **GitHub Security Advisories** — buka tab *Security → Report a vulnerability* di
+   <https://github.com/tonhabits/niura-gmail/security/advisories/new> (paling disarankan;
+   terenkripsi dan hanya terlihat maintainer).
+2. Jika tidak bisa, hubungi maintainer lewat pesan langsung GitHub (jangan sertakan detail
+   eksploit di issue publik).
 
-## Security design notes
+Sertakan:
 
-- The daemon binds to `127.0.0.1` by default. If you expose it, set `NIURA_API_TOKEN` (every endpoint except `/healthz` requires `Authorization: Bearer <token>`).
-- Secrets (`NIURA_WEBAPP_TOKEN`, `NIURA_API_TOKEN`, future OAuth refresh tokens) should live in environment variables, a `0600` `config.env`, or `0600` token files under `NIURA_HOME` (`0700`). They are redacted from `repr()`, logs, audit entries, and API responses.
-- Spool payloads are `0600`, overwritten with zeros and unlinked after delivery/failure/retry exhaustion.
-- The audit log is `0600` and whitelists metadata fields only (hash, size, status, time, transport, error code).
-- All user-provided text is HTML-escaped before rendering; inline markdown supports only bold, inline code, and `https://` links.
-- Request bodies are capped (4 MiB HTTP, 2 MiB payload).
+- deskripsi kerentanan dan dampaknya;
+- langkah reproduksi atau proof-of-concept minimal (tanpa data pribadi/token nyata);
+- versi/commit yang terdampak dan komponen (`niura-gmaild`, CLI, transport, poller,
+  ops scripts);
+- saran perbaikan bila ada.
 
-## Out of scope
+Kami akan mengonfirmasi penerimaan secepatnya (best effort), bekerja sama secara privat
+sampai perbaikan dirilis, dan memberi kredit bila diinginkan.
 
-- Content present in the recipient Gmail mailbox after delivery (that is the purpose of the gateway).
-- Vulnerabilities in the Google Apps Script web app or Google APIs themselves.
+## Ruang lingkup
+
+Dalam cakupan:
+
+- `niura-gmaild` HTTP API (`127.0.0.1:8790`) — validasi input, injeksi HTML, path
+  traversal pada spool, SSRF, DoS lokal;
+- penanganan kredensial OAuth (`~/.capy/niura/`), refresh token, kebocoran secret ke
+  log/error;
+- jaminan ZDR: konten email tersisa di disk/log setelah terkirim/gagal permanen;
+- antrean SQLite: duplikasi/skrip injeksi, dedupe bypass, replay;
+- systemd unit/ops scripts: privilege, permission file, isolasi filesystem.
+
+Di luar cakupan:
+
+- kerentanan di layanan Google/Gmail API itu sendiri;
+- penyalahgunaan akses fisik/root pada mesin tempat Niura berjalan;
+- social engineering;
+- isi email yang disengaja dikirim oleh pengguna ke alamat lain.
+
+## Praktik keamanan proyek
+
+- Daemon hanya bind ke loopback (`127.0.0.1`), tidak ada endpoint admin tanpa autentikasi
+  yang diekspos ke jaringan.
+- Kredensial hanya di `~/.capy/niura/` (`0700`), file `0600`; tidak pernah ditulis ke
+  repo, issue, log, atau output error.
+- systemd hardening: `NoNewPrivileges=yes`, `ProtectSystem=strict`, `PrivateTmp=yes`,
+  `MemoryMax`, `UMask=0077`, `ReadWritePaths` terbatas.
+- Konten email di-shred setelah terkirim; audit log hanya metadata (hash, ukuran, status,
+  waktu).
+
+## Versi yang sudah diperbaiki
+
+Lihat `CHANGELOG.md` dan riwayat GitHub Security Advisories.

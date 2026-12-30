@@ -1,52 +1,77 @@
 # Contributing to Niura Gmail
 
-Thanks for helping build Niura Gmail! It is a small, dependency-free Python project — contributions are easy to review and test.
+Terima kasih sudah tertarik! Niura Gmail adalah proyek publik Apache-2.0; semua
+kontribusi — kode, dokumentasi, terjemahan, laporan bug — sangat dihargai.
 
-## Ground rules
+## Aturan dasar
 
-- **Python 3.9+ standard library only** for runtime code. No new runtime dependencies; test tooling must stay stdlib (`unittest`).
-- Keep modules small and focused (see `docs/ARCHITECTURE.md`).
-- Never commit secrets, tokens, `*.db`, spool payloads, `audit.log`, or `config.env` (see `.gitignore`).
-- ZDR is a hard invariant: email content may only exist in the temporary spool and must be shredded after delivery or failure. Audit logs are metadata only.
-- Do not weaken or delete existing tests. Add tests for every behaviour change.
-- One logical change per pull request; describe behaviour in the PR body.
+- Ikuti [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Untuk kerentanan keamanan, **jangan** buka issue publik; ikuti [SECURITY.md](SECURITY.md).
+- Jangan pernah menempelkan secret (token OAuth, `client_secret`, isi email pribadi) di
+  issue, PR, commit, log, atau screenshot.
+- Untuk perubahan besar (fitur baru, perubahan skema API/DB), buka issue diskusi dulu
+  agar arahnya selaras.
 
-## Development setup
+## Lingkungan pengembangan
+
+- **Python 3.11+**, hanya **stdlib** (SQLite `sqlite3`, `http.server`, `urllib`, dll.).
+  Proyek ini sengaja tanpa dependensi berat; PR yang menambah dependensi runtime perlu
+  alasan kuat dan persetujuan maintainer.
+- Tanpa Node/Rust/toolchain berat. Cukup clone dan jalankan.
 
 ```bash
-git clone https://github.com/tonhabits/niura-gmail
+git clone https://github.com/tonhabits/niura-gmail.git
 cd niura-gmail
+
+# Tes (unittest stdlib)
 python3 -m unittest discover -s tests -v
+
+# Jalankan daemon lokal
+python3 -m niura_gmaild --listen 127.0.0.1:8790
 ```
 
-Run the daemon with the mock transport (never sends real email):
+## Alur kontribusi
 
-```bash
-NIURA_TRANSPORT=mock NIURA_HOME=$PWD/.devstate python3 bin/niura-gmaild
-python3 bin/niura-gmail-ctl quota
-```
+1. **Fork** repo dan buat branch deskriptif: `feat/batching-digest`,
+   `fix/quota-reset-tz`, `docs/oauth-notes`.
+2. Tulis perubahan sekecil mungkin yang koheren; jangan campur refactor besar dengan
+   fitur.
+3. **Tambahkan tes** untuk perubahan perilaku (unit test stdlib di `tests/`).
+4. Pastikan semua tes lulus dan tidak ada tes lama yang dilemahkan/dihapus.
+5. Update dokumentasi bila perilaku/konfigurasi/API berubah (`README.md`, `docs/`,
+   `CHANGELOG.md`).
+6. Commit dengan pesan jelas (imperatif, mis. `add digest batching for summary lane`).
+7. Buka Pull Request ke `main` dengan deskripsi: apa yang berubah, kenapa, cara
+   verifikasi, dan risiko/kompatibilitas.
 
-## Commit style
+## Gaya kode
 
-Use short imperative subjects, for example:
+- Python: PEP 8, 4 spasi, nama modul `snake_case`, tanpa komentar berlebihan; komentar
+  hanya untuk alasan/non-obvious.
+- Log: jangan pernah mencatat isi email, token, `client_secret`, atau header sensitif.
+  Gunakan kelas error + kode HTTP + hash.
+- File sementara/konten: selalu `0600` di direktori `0700`; shred setelah dipakai.
+- Error handling eksplisit; jangan `except: pass` tanpa alasan.
+- Tes tidak boleh bergantung pada jaringan/Google API nyata (gunakan fake/mock server
+  lokal dan `NIURA_HOME` sementara).
 
-- `Add digest batching under quota pressure`
-- `Fix backoff cap on retryable transport errors`
-- `docs: document /v1/events fields`
+## Pedoman review
 
-## Pull requests
+- Satu PR fokus; maintainer akan meninjau dalam beberapa hari (best effort).
+- Perubahan yang menyentuh kuota/transport/ZDR wajib menyertakan tes dan catatan di PR.
+- Jangan force-push ke branch PR orang lain; jangan menandai komentar review resolved
+  tanpa perbaikan/alasan jelas.
 
-1. Fork or branch from `main` (`feat/...`, `fix/...`, `docs/...`).
-2. Run the full test suite and keep it green.
-3. Fill in the PR template: what changed, how it was verified, ZDR/security impact.
-4. Link related issues.
+## Melaporkan bug
 
-Reviewers prioritise: correctness of queue state transitions, ZDR guarantees, secret hygiene, and test coverage.
+Gunakan template **Bug report** di tab Issues. Sertakan:
 
-## Reporting bugs / proposing features
+- versi/commit Niura, OS, Python version;
+- langkah reproduksi minimal (tanpa secret!);
+- output `GET /healthz` dan `niura-gmail-ctl doctor` bila relevan (redaksi token);
+- perilaku yang diharapkan vs terjadi.
 
-Use the issue templates in `.github/ISSUE_TEMPLATE/`. For security issues, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+## Lisensi kontribusi
 
-## License
-
-By contributing you agree that your contributions are licensed under Apache-2.0.
+Dengan berkontribusi, kamu setuju kontribusimu dilisensikan di bawah Apache-2.0 dan
+bahwa kamu berhak mengirimkannya.

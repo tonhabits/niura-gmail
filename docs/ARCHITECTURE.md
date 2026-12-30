@@ -1,101 +1,156 @@
-# Architecture
+# Arsitektur Niura Gmail
 
-## Components
+Niura Gmail adalah gateway perutean email **Gmail-native** yang berjalan lokal
+(`127.0.0.1:8790`), dibangun dengan **Python stdlib + SQLite** tanpa dependensi berat.
+Tujuan: menggantikan relay pihak ketiga dan kuota Apps Script yang kecil dengan antrean
+berprioritas, batching/digest, pelacakan kuota presisi, dan jaminan **Zero Data Retention
+(ZDR)** mandiri.
+
+## Prinsip desain
+
+1. **Gmail-native** — pengiriman lewat Gmail API (`users.messages.send`), threading native
+   (`threadId`), label native (`users.messages.modify`), balasan owner dibaca dari thread
+   Gmail yang sama.
+2. **Ringan** — Python 3 stdlib + SQLite WAL; satu proses, memori kecil (target < 100 MB),
+   cocok untuk mesin kecil/instabox.
+3. **Tidak kehilangan event** — setiap event punya `dedupe_key` (idempoten), status
+   eksplisit (`queued/sent/failed/deferred`), retry/backoff, dan replay.
+4. **ZDR mandiri** — konten email tidak pernah disimpan permanen; hanya metadata yang
+   tersimpan di audit log (hash, ukuran, status, waktu).
+5. **Jujur soal batas Google** — tidak ada cara legal menembus ±500 kirim/hari (akun
+   consumer) atau 2.000/hari (Workspace). Niura memaksimalkan *event* per *email* lewat
+   digest dan memakai jendela kuota dengan disiplin.
+
+## Komponen
 
 ```
-niura_gmail/
-  config.py     Config loading (env, 0600 config.env, 0600 token files; secrets redacted)
-  db.py         SQLite WAL schema + secure file permissions
-  spool.py      Temporary ZDR payload spool (write / read / shred)
-  audit.py      Metadata-only audit log (whitelisted fields)
-  quota.py      Quota day math + daily send budget
-  render.py     Card + digest HTML/plain renderer
-  transport.py  Apps Script transport, mock, unconfigured + error taxonomy
-  service.py    Queue core: enqueue, schedule, deliver, retry, replay, metrics
-  server.py     HTTP API on ThreadingHTTPServer
-  daemon.py     Daemon: HTTP server + background worker thread
-  cli.py        niura-gmail-ctl
-bin/            Standalone launchers (no install required)
-tests/          stdlib unittest suite (mock transport; no network)
+┌─────────────────────────────────────────────────────────────────────┐
+│  Klien (thread agent, CLI, webhook, script)                         │
+│    POST /v1/send  {sender, kind, title, html, text, options,        │
+│                    priority, dedupe_key}                            │
+└──────────────────────────────┬──────────────────────────────────────┘
+                               ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  niura-gmaild  (HTTP 127.0.0.1:8790, Python stdlib)                 │
+│                                                                     │
+│  ┌─────────────┐   ┌────────────────┐   ┌────────────────────────┐  │
+│  │ API server  │──▶│ Queue (SQLite) │◀──│ Quota governor         │  │
+│  │ /v1/send    │   │ WAL, lanes:    │   │ - hari kuota reset     │  │
+│  │ /v1/status  │   │ request >      │   │   08:00 UTC            │  │
+│  │ /healthz    │   │ daily > summary│   │ - safe cap 480/hari    │  │
+│  │ /metrics    │   │ dedupe_key     │   │ - hitung sukses/gagal  │  │
+│  └─────────────┘   └───────┬────────┘   └───────────┬────────────┘  │
+│                            │                        │               │
+│                    ┌───────▼────────┐               │               │
+│                    │ Dispatcher     │◀──────────────┘               │
+│                    │ - batch/digest │                               │
+│                    │ - prioritas    │                               │
+│                    │ - retry/backoff│                               │
+│                    └───┬────────┬───┘                               │
+│                        │        │                                   │
+│            ┌───────────▼──┐  ┌──▼────────────────┐                  │
+│            │ Transport A  │  │ Transport B       │                  │
+│            │ Gmail API    │  │ Apps Script       │                  │
+│            │ (OAuth)      │  │ fallback          │                  │
+│            └──────┬───────┘  └──────┬────────────┘                  │
+│                   │                 │                               │
+│            ┌──────▼─────────────────▼──────┐                        │
+│            │ Spool konten sementara        │                        │
+│            │ (~/.capy/niura/spool, 0600,   │                        │
+│            │  tmpfs/terenkripsi, di-shred  │                        │
+│            │  setelah terkirim)            │                        │
+│            └───────────────────────────────┘                        │
+│                                                                     │
+│  ┌──────────────────┐   ┌──────────────────────────────────────┐    │
+│  │ Inbound poller   │──▶│ Webhook router (balasan owner →      │    │
+│  │ (Gmail API       │   │ "Pilihan: N" / "Isi sendiri: ..."    │    │
+│  │  label/thread)   │   │ → thread asal)                       │    │
+│  └──────────────────┘   └──────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-## Event state machine
+### `niura-gmaild` (daemon + HTTP API)
 
-```mermaid
-stateDiagram-v2
-    [*] --> queued: POST /v1/send
-    queued --> sent: transport ok
-    queued --> deferred: retryable error / quota
-    queued --> failed: permanent error / max attempts / spool missing
-    deferred --> queued: replay
-    deferred --> sent: due after backoff or quota reset
-    deferred --> deferred: retryable error again
-    deferred --> failed: max attempts reached
-    sent --> sent: dedupe hit returns existing id
-    failed --> queued: replay (only if payload still spooled)
-```
+- `POST /v1/send` — enqueue event. Validasi field, hitung hash konten, simpan metadata
+  antrean; konten hanya hidup di spool sementara sampai terkirim.
+- `GET /v1/status` — ringkasan antrean per lane/status, kuota hari ini, transport aktif.
+- `GET /healthz` — JSON ringan untuk healthcheck systemd (`status`, `uptime`,
+  `queue`, `quota_remaining`, `transport`).
+- `GET /metrics` — metrik Prometheus-style (counter event, kirim, gagal, retry, digest).
 
-Statuses are `queued`, `sent`, `failed`, `deferred`. A dedupe hit never creates a second row; it returns `{id, status, duplicate: true}`.
+### Antrean SQLite WAL
 
-## Scheduler loop
+- Tabel `events`: `id`, `dedupe_key` (unik), `sender`, `kind`, `priority`, `title_hash`,
+  `payload_ref` (menunjuk spool sementara), `status`, `attempts`, `next_attempt_at`,
+  `created_at`, `sent_at`, `error_class`, `transport`, `message_id`, `thread_id`.
+- Lane prioritas: `request` > `daily` (laporan harian) > `summary`.
+- `dedupe_key` mencegah duplikasi saat klien retry.
+- Status: `queued` → `sending` → `sent` | `failed` | `deferred` (menunggu kuota/jendela
+  berikutnya).
 
-1. Snapshot quota for the current quota day.
-2. If the day is exhausted or `remaining <= 0`, defer all due events to the next reset (`08:00 UTC`) and stop.
-3. Fetch due events (`status IN (queued, deferred)` and `next_attempt_at <= now`) ordered by `priority DESC, created_at ASC, rowid ASC`.
-4. Decide batching mode:
-   - pressure mode is latched at the start of a tick when `force_batch` is set or the initial due queue exceeds the initial remaining budget;
-   - otherwise batching applies when `remaining <= NIURA_BATCH_RESERVE`.
-5. Single-card mode sends the head event. Batch mode takes up to `NIURA_BATCH_MAX` events of the same kind (the head's kind, i.e. the highest-priority lane first).
-6. Deliver, then update rows, audit, and shred spools accordingly.
+### Quota governor
 
-## Failure taxonomy
+- Hari kuota dihitung dengan reset **08:00 UTC** (tengah malam Pacific).
+- Batas aman default **480/hari** untuk Gmail API consumer (ruang 20 untuk balasan
+  manual/error), dapat dikonfigurasi untuk Workspace (hingga 2.000).
+- Menghitung pemakaian dari hasil kirim nyata (sukses + gagal yang mungkin terhitung),
+  bukan sekadar perkiraan.
+- Saat sisa kuota menipis: event `summary` ditunda/di-digest; `request` tetap diprioritaskan.
 
-| Exception | Retryable | Behaviour |
-| --- | --- | --- |
-| `QuotaExceededError` | yes (at reset) | Mark day exhausted; defer events to reset without incrementing attempts. |
-| `PermanentTransportError` | no | Fail immediately, shred spool. |
-| `TransportError` (network, HTTP 429/5xx) | yes | Increment attempts; defer with exponential backoff; fail after `NIURA_MAX_ATTEMPTS`. |
-| Unexpected exception | yes | Treated as `unexpected_transport_error`, retryable. |
-| Missing spool file | no | Fail with `spool_missing`. |
+### Batching / digest
 
-Provider quota is detected in `ok:false` payloads, HTTP 4xx bodies, and error text containing `too many`, `quota`, `daily`, `limit`, `rate limit`, `exceeded`, or `häufig`.
+Saat antrean padat atau kuota menipis, beberapa kartu digabung dalam **satu email digest**
+dengan anchor per kartu (`#event-<id>`), sehingga jumlah *event* per hari dapat jauh
+melampaui jumlah *email* per hari. Setiap kartu mempertahankan format HTML kartu
+(pilihan + tombol balas) sehingga alur balasan owner tetap bekerja.
 
-## ZDR lifecycle
+### Transport
 
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant S as niura-gmaild
-    participant D as SQLite (metadata)
-    participant P as Spool 0600
-    participant T as Transport
-    C->>S: POST /v1/send
-    S->>P: write payload (0600)
-    S->>D: insert metadata + sha256 + size
-    S->>T: render + send
-    T-->>S: ok
-    S->>P: zero-fill, fsync, unlink
-    S->>D: status=sent, spool_name=NULL
-    S->>S: audit (metadata only)
-```
+- **A (utama): Gmail API OAuth** — `users.messages.send` dengan `threadId` untuk threading
+  native; label `Niura/Request`, `Niura/Summary`, `Niura/Daily` via `users.messages.modify`.
+  Token di `~/.capy/niura/token.json` (0600), refresh otomatis.
+- **B (fallback): Apps Script web app** — dipakai saat OAuth belum siap atau Gmail API
+  gagal; kompatibel dengan alur `owner-mail.py` yang sudah ada.
 
-`AuditLog.log()` accepts arbitrary keyword arguments but only persists keys in `ALLOWED_FIELDS` (`event_id`, `kind`, `priority`, `sha256`, `size`, `status`, `transport`, `error_code`, `batch_id`, `count`, `reason`, `day`, `used`, `limit`, `http_status`), so content never reaches the audit log even by mistake.
+### Inbound poller
 
-## Digest format
+Polling Gmail API untuk balasan owner (label/thread Niura) → parse `Pilihan: N` dan
+`Isi sendiri: ...` → POST ke webhook router → thread asal. Berjalan via systemd timer
+(`niura-gmail-poll.timer`).
 
-A digest email contains:
+### CLI `niura-gmail-ctl`
 
-- header card with count, sender, and a table of contents linking to `#niura-card-<event_id>`;
-- one card per event, each wrapped in `<div id="niura-card-<event_id>" data-niura-card="<event_id>">`;
-- per-card reply actions whose `mailto:` body includes `Kartu: <event_id>` so the inbound poller can route the owner's reply back to the right thread.
+`enqueue`, `status`, `flush`, `quota`, `replay`, `doctor` — untuk operator dan skrip.
 
-Single-card emails follow the `Capy request` card format exactly (label, sender line, title, LAPORAN body, option cards, `⭐ rekomendasi` marker, automatic "Isi sendiri" card, recommendation line, reply button).
+## Siklus hidup konten (ZDR)
 
-## Security model
+1. **Masuk:** payload `html`/`text` dari `POST /v1/send` ditulis ke spool sementara
+   (`~/.capy/niura/spool`, file 0600) — atau hanya di memori bila muat.
+2. **Antre:** SQLite hanya menyimpan metadata (hash SHA-256 konten, ukuran, lane,
+   status, waktu) + referensi ke spool. Tidak ada isi email di DB.
+3. **Kirim:** dispatcher membaca spool, mengirim via Gmail API/fallback.
+4. **Shred:** setelah terkirim (atau gagal permanen / kedaluwarsa), file spool dihapus
+   dengan overwrite acak + `fsync` + `unlink`; metadata audit diperbarui (`sent_at`,
+   `message_id`, hash). Tidak ada salinan konten tersisa di disk Niura.
+5. **Audit log:** hanya metadata (id, hash, ukuran, status, waktu, transport, error class).
 
-- Bind to loopback by default; `NIURA_API_TOKEN` gates every endpoint but `/healthz`.
-- `hmac.compare_digest` for bearer token comparison.
-- Body size capped at 4 MiB at HTTP and 2 MiB at payload level; request bodies rejected before reading when `Content-Length` exceeds the cap.
-- All user text is HTML-escaped; inline markdown supports only `**bold**`, `` `code` ``, and `[text](https://…)`.
-- State directory `0700`; spool/db/audit/token files `0600`.
-- Secrets are `repr=False` fields and never included in responses, logs, or audit entries.
+Detail dan cara verifikasi: [docs/ZDR.md](ZDR.md).
+
+## Keamanan
+
+- Bind hanya ke `127.0.0.1:8790` (tidak diekspos ke jaringan).
+- systemd hardening: `NoNewPrivileges=yes`, `ProtectSystem=strict`, `PrivateTmp=yes`,
+  `MemoryMax=256M`, `UMask=0077`, `ReadWritePaths=~/.capy/niura`.
+- Kredensial hanya di `~/.capy/niura/` (`0700`), file `0600`.
+- HTML email di-escape; tidak ada eksekusi template dari input pengguna.
+- Secret tidak pernah ditulis ke log/journal; error hanya memuat kelas error dan kode HTTP.
+
+## Operasional di instabox
+
+| Unit systemd user | Fungsi |
+| --- | --- |
+| `niura-gmaild.service` | daemon, `Restart=always`, `RestartSec=2`, `NoNewPrivileges=yes`, `MemoryMax=256M` |
+| `niura-healthcheck.timer` (`*:*:00`) | probe `GET /healthz` tiap menit, catat uptime/downtime ke `~/.capy/autoloop/niura-uptime.json` + log, watchdog restart setelah 2 kegagalan berturut-turut |
+| `niura-gmail-poll.timer` | poller balasan owner (menyusul saat transport Gmail API aktif) |
+
+Deploy/update: `ops/deploy.sh` (clone/sync ke `~/.capy/niura/app`, pasang unit, restart).
