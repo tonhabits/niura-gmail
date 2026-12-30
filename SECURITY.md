@@ -4,8 +4,11 @@
 
 | Versi | Didukung |
 | --- | --- |
-| 1.0.x (current) | Ya |
-| < 1.0 | Tidak |
+| 1.3.x (current, rilis terbaru v1.3.3) | Ya |
+| 1.2.x | Tidak — disarankan upgrade ke 1.3.x (perbaikan poller inbound + orphan spool cleanup) |
+| < 1.2 | Tidak |
+
+Versi yang berjalan bisa dicek dengan `niura-gmaild --version` atau `GET /healthz`; daftar rilis ada di halaman Releases repo ini.
 
 ## Melaporkan kerentanan
 

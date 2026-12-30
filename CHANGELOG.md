@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- `SECURITY.md`: tabel versi didukung diperbarui (1.3.x current; 1.2.x dan lebih lama tidak didukung, sarankan upgrade).
 - `docs/OPERATIONS.md` release verification checklist + README ops links now include `ops/release_smoke.py` (smoke test from downloaded release archives); documented in `docs/OPERATIONS.md`.
 
 ## [1.3.3] - 2026-12-30
