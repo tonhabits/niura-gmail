@@ -309,6 +309,7 @@ def cmd_doctor(args: argparse.Namespace, config: Config, base_url: str) -> int:
 def cmd_poll(args: argparse.Namespace, config: Config, base_url: str) -> int:
     from .gmail_api import GmailApiClient
     from .inbound import InboundPoller
+    from .service import resolve_outbound_event
 
     client = GmailApiClient(Path(config.oauth_token_path).expanduser())
     if not client.configured:
@@ -318,7 +319,18 @@ def cmd_poll(args: argparse.Namespace, config: Config, base_url: str) -> int:
             file=sys.stderr,
         )
         return 2
-    poller = InboundPoller(client, webhook_url=args.webhook or config.router_webhook, query=config.poll_query)
+    db = Database(config.db_path)
+    resolver = lambda message_id=None, thread_id=None, kartu=None: resolve_outbound_event(
+        db, message_id=message_id, thread_id=thread_id, kartu=kartu
+    )
+    audit = AuditLog(config.audit_log, max_bytes=config.audit_max_bytes, backups=config.audit_backups)
+    poller = InboundPoller(
+        client,
+        webhook_url=args.webhook or config.router_webhook,
+        query=config.poll_query,
+        resolver=resolver,
+        audit=audit,
+    )
     result = poller.poll_once()
     _print_json({"ok": result.get("errors", 0) == 0, **result})
     return 0 if result.get("errors", 0) == 0 else 1

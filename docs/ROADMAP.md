@@ -43,9 +43,15 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Digest threading for shared `thread_key`; `/v1/info` feature/limit additions.
 - Dockerfile + docker-compose, Prometheus scrape snippet, Grafana dashboard, Windows Scheduled Task installer.
 
+### v1.3.1 — Inbound reply e2e & insights (2026-12-30)
+
+- Verified owner reply end-to-end: Gmail thread reply → poller parse → `event_id` resolution → router webhook 202 → mark read → metadata-only audit.
+- Default poll query broadened to all unread replies (`is:unread -label:Niura/Sent`); single-line marker matching prevents card templates from being parsed as replies.
+- `inbound.last_poll` in `/v1/status`, inbound audit entries, CLI poll resolver; `docs/INSIGHTS.md` research note.
+
 ## Next
 
-### v1.3 — Community & integrations
+### v1.4 — Inbound hardening & insights follow-up
 
 - Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
 - Multi-recipient / multi-account profiles.

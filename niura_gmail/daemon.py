@@ -63,12 +63,14 @@ class QueueWorker(threading.Thread):
 
 
 class InboundWorker(threading.Thread):
-    def __init__(self, config: Config, stop_event: threading.Event, client: Any = None, resolver: Any = None):
+    def __init__(self, config: Config, stop_event: threading.Event, client: Any = None, resolver: Any = None, audit: Any = None, on_result: Any = None):
         super().__init__(name="niura-inbound-worker", daemon=True)
         self.config = config
         self.stop_event = stop_event
         self.client = client
         self.resolver = resolver
+        self.audit = audit
+        self.on_result = on_result
         if self.client is None:
             from .gmail_api import GmailApiClient
 
@@ -85,10 +87,16 @@ class InboundWorker(threading.Thread):
             webhook_url=self.config.router_webhook,
             query=self.config.poll_query,
             resolver=self.resolver,
+            audit=self.audit,
         )
         while not self.stop_event.is_set():
             try:
                 result = poller.poll_once()
+                if self.on_result is not None:
+                    try:
+                        self.on_result(result)
+                    except Exception:
+                        pass
                 if result.get("forwarded") or result.get("errors"):
                     LOG.info(
                         "inbound checked=%s parsed=%s forwarded=%s errors=%s",
@@ -131,7 +139,13 @@ def run(
     )
     worker = QueueWorker(service, wake_event, stop_event, config.tick_seconds)
     worker.start()
-    inbound = InboundWorker(config, stop_event, resolver=service.resolve_outbound_ref)
+    inbound = InboundWorker(
+        config,
+        stop_event,
+        resolver=service.resolve_outbound_ref,
+        audit=service.audit,
+        on_result=service.record_inbound_result,
+    )
     inbound.start()
 
     def _request_stop(signum: int, frame: Any) -> None:

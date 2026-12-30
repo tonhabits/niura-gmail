@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .gmail_api import GmailApiClient, extract_text_from_message
 
-DEFAULT_QUERY = "(label:Niura/Request OR label:Niura/Summary OR label:Niura/Daily) is:unread -label:Niura/Sent"
+DEFAULT_QUERY = "is:unread -label:Niura/Sent"
 REPLY_QUERY = "label:Niura/Request is:unread"
 
 
@@ -43,16 +43,16 @@ def parse_reply(text: str) -> Optional[Dict[str, Any]]:
     card: Optional[str] = None
     extra: Optional[str] = None
 
-    m_card = re.search(r"^\s*Kartu\s*:\s*(\S+)", body, re.IGNORECASE | re.MULTILINE)
+    m_card = re.search(r"^[ \t]*Kartu[ \t]*:[ \t]*(\S+)", body, re.IGNORECASE | re.MULTILINE)
     if m_card:
         card = m_card.group(1).strip()
-    m_choice = re.search(r"^\s*Pilihan\s*:\s*(\d+)\b", body, re.IGNORECASE | re.MULTILINE)
+    m_choice = re.search(r"^[ \t]*Pilihan[ \t]*:[ \t]*(\d+)\b", body, re.IGNORECASE | re.MULTILINE)
     if m_choice:
         choice = int(m_choice.group(1))
-    m_custom = re.search(r"^\s*Isi sendiri\s*:\s*(.*)$", body, re.IGNORECASE | re.MULTILINE)
+    m_custom = re.search(r"^[ \t]*Isi sendiri[ \t]*:[ \t]*(.*)$", body, re.IGNORECASE | re.MULTILINE)
     if m_custom:
         custom = m_custom.group(1).strip()
-    m_extra = re.search(r"^\s*Tambahan opsional\s*:\s*(.*)$", body, re.IGNORECASE | re.MULTILINE)
+    m_extra = re.search(r"^[ \t]*Tambahan opsional[ \t]*:[ \t]*(.*)$", body, re.IGNORECASE | re.MULTILINE)
     if m_extra:
         extra = m_extra.group(1).strip()
     if choice is None and not custom:
@@ -122,6 +122,7 @@ class InboundPoller:
         poster: Any = post_json,
         max_per_poll: int = 20,
         resolver: Any = None,
+        audit: Any = None,
     ):
         self.client = client
         self.webhook_url = webhook_url
@@ -129,6 +130,7 @@ class InboundPoller:
         self.poster = poster
         self.max_per_poll = max_per_poll
         self.resolver = resolver
+        self.audit = audit
 
     def _headers(self, message: Dict[str, Any]) -> Dict[str, str]:
         out: Dict[str, str] = {}
@@ -202,9 +204,11 @@ class InboundPoller:
                     if 200 <= status < 300:
                         result["forwarded"] += 1
                         item["forwarded"] = True
+                        self._audit("inbound", event_id=event_id, kind="reply", status="forwarded", http_status=status, transport="router_webhook")
                         self._mark_read(mid)
                     else:
                         item["webhook_detail"] = detail[:120]
+                        self._audit("inbound", event_id=event_id, kind="reply", status="error", http_status=status, transport="router_webhook")
                 except Exception as exc:
                     item["webhook_error"] = type(exc).__name__
                     result["errors"] += 1
@@ -212,6 +216,18 @@ class InboundPoller:
                 item["webhook_error"] = "webhook_not_configured"
             result["items"].append(item)
         return result
+
+    def _audit(self, action: str, **fields: Any) -> None:
+        if self.audit is None:
+            return
+        try:
+            log = getattr(self.audit, "log", None)
+            if callable(log):
+                log(action, **fields)
+            elif callable(self.audit):
+                self.audit(action, **fields)
+        except Exception:
+            pass
 
     def _mark_read(self, message_id: str) -> None:
         try:

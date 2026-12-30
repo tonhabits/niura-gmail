@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-30
+
+### Added
+
+- `docs/INSIGHTS.md`: riset ringan tren Gmail API/MCP & kebutuhan ZDR, dipetakan ke kandidat fitur roadmap.
+- Audit metadata-only untuk balasan inbound (`action=inbound`, `status=forwarded|error`, `http_status`, `event_id`; tanpa isi email).
+- `GET /v1/status` → `inbound.last_poll` (checked/parsed/forwarded/skipped/errors + last_item) untuk observabilitas poller.
+- `niura-gmail-ctl poll` kini me-resolve `event_id` dari `outbound_refs` dan menulis audit seperti worker daemon.
+
+### Fixed
+
+- Poller inbound memeriksa semua balasan unread (default query `is:unread -label:Niura/Sent`), termasuk balasan ke kartu yang dikirim `owner-mail.py` tanpa label `Niura/*`.
+- Marker balasan (`Pilihan: N`, `Isi sendiri: ...`, `Kartu: ...`, `Tambahan opsional: ...`) hanya cocok dalam satu baris sehingga template kartu (`Pilihan:` diikuti daftar bernomor) tidak lagi salah ter-parse sebagai balasan owner.
+- Verifikasi live end-to-end: balasan owner di thread Gmail nyata ter-parse (pilihan 1), `event_id` ter-resolve, forward ke router webhook 202, pesan ditandai read, audit metadata-only; kartu sendiri di-skip.
+
 ### Added
 
 - `ops/load_test.py`: HTTP-level load test (burst 100, 1.500 event/hari, skenario consumer/force-batch/Workspace) + ZDR marker check.

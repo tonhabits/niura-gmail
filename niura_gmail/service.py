@@ -85,6 +85,43 @@ def _require_str(value: Any, name: str, max_len: int, required: bool = False) ->
     return value
 
 
+def resolve_outbound_event(
+    db: Database,
+    message_id: Optional[str] = None,
+    thread_id: Optional[str] = None,
+    kartu: Optional[str] = None,
+) -> Optional[str]:
+    with db.connect() as conn:
+        if kartu:
+            row = conn.execute("SELECT id FROM events WHERE id = ?", (kartu,)).fetchone()
+            if row is not None:
+                return str(row["id"])
+            row = conn.execute(
+                "SELECT event_id FROM outbound_refs WHERE message_id = ? OR message_id LIKE ? "
+                "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (kartu, kartu + ":%"),
+            ).fetchone()
+            if row is not None:
+                return str(row["event_id"])
+        if message_id:
+            row = conn.execute(
+                "SELECT event_id FROM outbound_refs WHERE message_id = ? OR message_id LIKE ? "
+                "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (message_id, message_id + ":%"),
+            ).fetchone()
+            if row is not None:
+                return str(row["event_id"])
+        if thread_id:
+            row = conn.execute(
+                "SELECT event_id FROM outbound_refs WHERE thread_id = ? "
+                "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (thread_id,),
+            ).fetchone()
+            if row is not None:
+                return str(row["event_id"])
+    return None
+
+
 class NiuraService:
     def __init__(self, config: Config, transport: Any = None, clock: Any = None):
         self.config = config
@@ -105,6 +142,7 @@ class NiuraService:
         self._last_tick: Optional[float] = None
         self._last_result: Optional[Dict[str, Any]] = None
         self._last_orphan_sweep: Optional[float] = None
+        self._inbound_last: Optional[Dict[str, Any]] = None
         self._transport_error: Optional[str] = None
         if transport is not None:
             self._transport = transport
@@ -764,41 +802,43 @@ class NiuraService:
             return None
         return str(row["thread_id"])
 
+    def record_inbound_result(self, result: Dict[str, Any], now: Optional[float] = None) -> None:
+        now = float(self.clock()) if now is None else float(now)
+        last_item: Optional[Dict[str, Any]] = None
+        for item in result.get("items") or []:
+            if item.get("forwarded"):
+                last_item = {
+                    "message_id": item.get("message_id"),
+                    "event_id": item.get("event_id"),
+                    "forwarded": True,
+                    "webhook_status": item.get("webhook_status"),
+                }
+        if last_item is None and result.get("items"):
+            item = result["items"][-1]
+            last_item = {
+                "message_id": item.get("message_id"),
+                "event_id": item.get("event_id"),
+                "forwarded": bool(item.get("forwarded")),
+                "webhook_status": item.get("webhook_status"),
+            }
+        self._inbound_last = {
+            "at": _iso(now),
+            "checked": int(result.get("checked", 0)),
+            "parsed": int(result.get("parsed", 0)),
+            "forwarded": int(result.get("forwarded", 0)),
+            "skipped": int(result.get("skipped", 0)),
+            "errors": int(result.get("errors", 0)),
+            "last_item": last_item,
+        }
+
     def resolve_outbound_ref(
         self,
         message_id: Optional[str] = None,
         thread_id: Optional[str] = None,
         kartu: Optional[str] = None,
     ) -> Optional[str]:
-        with self.db.connect() as conn:
-            if kartu:
-                row = conn.execute("SELECT id FROM events WHERE id = ?", (kartu,)).fetchone()
-                if row is not None:
-                    return str(row["id"])
-                row = conn.execute(
-                    "SELECT event_id FROM outbound_refs WHERE message_id = ? OR message_id LIKE ? "
-                    "ORDER BY created_at DESC, rowid DESC LIMIT 1",
-                    (kartu, kartu + ":%"),
-                ).fetchone()
-                if row is not None:
-                    return str(row["event_id"])
-            if message_id:
-                row = conn.execute(
-                    "SELECT event_id FROM outbound_refs WHERE message_id = ? OR message_id LIKE ? "
-                    "ORDER BY created_at DESC, rowid DESC LIMIT 1",
-                    (message_id, message_id + ":%"),
-                ).fetchone()
-                if row is not None:
-                    return str(row["event_id"])
-            if thread_id:
-                row = conn.execute(
-                    "SELECT event_id FROM outbound_refs WHERE thread_id = ? "
-                    "ORDER BY created_at DESC, rowid DESC LIMIT 1",
-                    (thread_id,),
-                ).fetchone()
-                if row is not None:
-                    return str(row["event_id"])
-        return None
+        return resolve_outbound_event(self.db, message_id=message_id, thread_id=thread_id, kartu=kartu)
+
 
     def purge_spool(self, now: Optional[float] = None) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
@@ -948,7 +988,10 @@ class NiuraService:
                 "zdr_orphan_cleanup": True,
                 "digest_threads": True,
             },
-            "inbound": {"router_configured": bool(self.config.router_webhook)},
+            "inbound": {
+                "router_configured": bool(self.config.router_webhook),
+                "last_poll": self._inbound_last,
+            },
             "oauth_configured": bool(getattr(self.config, "oauth_token_path", "") and Path(self.config.oauth_token_path).expanduser().is_file()),
         }
 
@@ -1066,6 +1109,7 @@ class NiuraService:
             and not self._transport_error,
             "inbound": {
                 "router_configured": bool(self.config.router_webhook),
+                "last_poll": self._inbound_last,
             },
             "queue": {
                 "by_status": by_status,
