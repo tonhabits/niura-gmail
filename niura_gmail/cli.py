@@ -1,0 +1,381 @@
+"""niura-gmail-ctl: CLI for enqueue, status, flush, quota, replay, doctor."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import stat
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import __version__
+from .audit import AuditLog
+from .config import Config
+from .db import Database
+from .service import NiuraService, ValidationError
+from .spool import Spool
+from .transport import load_transport
+
+
+def _connect_host(host: str) -> str:
+    if host in ("0.0.0.0", "::", ""):
+        return "127.0.0.1"
+    return host
+
+
+def _base_url(config: Config, url_override: Optional[str]) -> str:
+    if url_override:
+        return url_override.rstrip("/")
+    env_url = os.environ.get("NIURA_URL", "").strip()
+    if env_url:
+        return env_url.rstrip("/")
+    return "http://%s:%d" % (_connect_host(config.host), config.port)
+
+
+def _http_request(
+    config: Config,
+    base_url: str,
+    method: str,
+    path: str,
+    payload: Optional[Dict[str, Any]] = None,
+    timeout: float = 90.0,
+) -> Tuple[int, Dict[str, Any]]:
+    url = base_url + path
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    if config.api_token:
+        headers["Authorization"] = "Bearer " + config.api_token
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read().decode("utf-8", "replace")
+            code = resp.status
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "replace")
+        try:
+            parsed = json.loads(body)
+        except ValueError:
+            parsed = {"ok": False, "error": "http_%d" % exc.code, "message": body[:200]}
+        return exc.code, parsed
+    try:
+        parsed = json.loads(body)
+    except ValueError:
+        return code, {"ok": True, "raw": body}
+    if not isinstance(parsed, dict):
+        return code, {"ok": True, "result": parsed}
+    return code, parsed
+
+
+def _print_json(obj: Any) -> None:
+    print(json.dumps(obj, ensure_ascii=False, indent=2))
+
+
+def _read_text_arg(path_or_inline: Optional[str], body: Optional[str] = None) -> str:
+    if body:
+        return body
+    if not path_or_inline:
+        return ""
+    if path_or_inline == "-":
+        return sys.stdin.read()
+    return Path(path_or_inline).read_text(encoding="utf-8")
+
+
+def build_payload_from_args(args: argparse.Namespace) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {
+        "sender": args.sender,
+        "kind": args.kind,
+        "title": args.title or "",
+    }
+    if args.subject:
+        payload["subject"] = args.subject
+    context = _read_text_arg(args.body_file, args.body)
+    if context:
+        payload["context"] = context
+    if args.options_json:
+        try:
+            payload["options"] = json.loads(Path(args.options_json).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValidationError("cannot read options-json: %s" % type(exc).__name__)
+    elif args.options_file:
+        options: List[str] = []
+        for line in Path(args.options_file).read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line:
+                options.append(re.sub(r"^\d+\.\s*", "", line))
+        payload["options"] = options
+    if args.recommendation:
+        payload["recommendation"] = args.recommendation
+    if args.extra_file:
+        payload["extra"] = Path(args.extra_file).read_text(encoding="utf-8")
+    if args.priority is not None:
+        payload["priority"] = args.priority
+    if args.dedupe_key:
+        payload["dedupe_key"] = args.dedupe_key
+    return payload
+
+
+def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    try:
+        payload = build_payload_from_args(args)
+    except (OSError, ValidationError) as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 2
+    if args.direct:
+        service = NiuraService(config)
+        try:
+            result = service.enqueue(payload)
+        except ValidationError as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 2
+        _print_json({"ok": True, **result})
+        return 0
+    code, result = _http_request(config, base_url, "POST", "/v1/send", payload)
+    _print_json(result)
+    return 0 if code < 400 else 1
+
+
+def cmd_status(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    if args.direct:
+        _print_json({"ok": True, **NiuraService(config).status()})
+        return 0
+    code, result = _http_request(config, base_url, "GET", "/v1/status")
+    _print_json(result)
+    return 0 if code < 400 else 1
+
+
+def cmd_quota(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    if args.direct:
+        service = NiuraService(config)
+        _print_json(service.quota.snapshot(service.clock()).to_dict())
+        return 0
+    code, result = _http_request(config, base_url, "GET", "/v1/quota")
+    if code < 400:
+        _print_json(result.get("quota", result))
+        return 0
+    _print_json(result)
+    return 1
+
+
+def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    if args.direct:
+        service = NiuraService(config)
+        result = service.process_once(max_batches=args.max_batches)
+        _print_json({"ok": True, **result})
+        return 0
+    body: Dict[str, Any] = {}
+    if args.max_batches is not None:
+        body["max_batches"] = args.max_batches
+    code, result = _http_request(config, base_url, "POST", "/v1/flush", body, timeout=120.0)
+    _print_json(result)
+    return 0 if code < 400 else 1
+
+
+def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    ids = args.id or None
+    statuses = args.status or None
+    if args.direct:
+        service = NiuraService(config)
+        result = service.replay(ids=ids, statuses=statuses)
+        _print_json({"ok": True, **result})
+        return 0
+    body = {"ids": ids, "statuses": statuses}
+    code, result = _http_request(config, base_url, "POST", "/v1/replay", body)
+    _print_json(result)
+    return 0 if code < 400 else 1
+
+
+def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
+    checks: List[Dict[str, str]] = []
+
+    def add(name: str, status: str, detail: str) -> None:
+        checks.append({"name": name, "status": status, "detail": detail})
+
+    if sys.version_info >= (3, 9):
+        add("python", "ok", "%d.%d.%d" % sys.version_info[:3])
+    else:
+        add("python", "fail", "%d.%d.%d (need >= 3.9)" % sys.version_info[:3])
+
+    try:
+        config.home.mkdir(parents=True, exist_ok=True)
+        mode = stat.S_IMODE(os.stat(str(config.home)).st_mode)
+        if not os.access(str(config.home), os.W_OK):
+            add("home_dir", "fail", "not writable: %s" % config.home)
+        elif mode & 0o077:
+            add("home_dir", "warn", "%s mode=%04o (expected 0700)" % (config.home, mode))
+        else:
+            add("home_dir", "ok", "%s mode=%04o" % (config.home, mode))
+    except OSError as exc:
+        add("home_dir", "fail", type(exc).__name__)
+
+    if config.config_env and config.config_env.exists():
+        mode = stat.S_IMODE(os.stat(str(config.config_env)).st_mode)
+        if mode & 0o077:
+            add("config_env", "warn", "mode=%04o (expected 0600)" % mode)
+        else:
+            add("config_env", "ok", "mode=%04o" % mode)
+    else:
+        add("config_env", "info", "not present (env vars / token files only)")
+
+    try:
+        db = Database(config.db_path)
+        with db.connect() as conn:
+            count = int(conn.execute("SELECT COUNT(*) FROM events").fetchone()[0])
+        add("database", "ok", "sqlite WAL, %d events" % count)
+    except Exception as exc:
+        add("database", "fail", type(exc).__name__)
+
+    try:
+        spool = Spool(config.spool_dir)
+        mode = stat.S_IMODE(os.stat(str(spool.dir)).st_mode)
+        files = spool.count()
+        add(
+            "spool_dir",
+            "ok" if mode == 0o700 else "warn",
+            "%s mode=%04o files=%d" % (spool.dir, mode, files),
+        )
+    except Exception as exc:
+        add("spool_dir", "fail", type(exc).__name__)
+
+    try:
+        audit = AuditLog(config.audit_log)
+        mode = stat.S_IMODE(os.stat(str(audit.path)).st_mode)
+        add(
+            "audit_log",
+            "ok" if mode == 0o600 else "warn",
+            "%s mode=%04o" % (audit.path, mode),
+        )
+    except Exception as exc:
+        add("audit_log", "fail", type(exc).__name__)
+
+    try:
+        transport = load_transport(config)
+        name = getattr(transport, "name", "unknown")
+        if name in ("apps_script", "gmail_api"):
+            add("transport", "ok", name)
+        elif name == "mock":
+            add("transport", "warn", "mock transport does not deliver real email")
+        else:
+            add(
+                "transport",
+                "warn",
+                "no transport configured (set NIURA_WEBAPP_URL + NIURA_WEBAPP_TOKEN "
+                "in env or ~/.capy/niura/config.env)",
+            )
+    except Exception as exc:
+        add("transport", "fail", type(exc).__name__)
+
+    try:
+        code, result = _http_request(config, base_url, "GET", "/healthz", timeout=1.5)
+        if code == 200 and result.get("ok"):
+            add("daemon", "ok", "%s (v%s)" % (base_url, result.get("version", "?")))
+        else:
+            add("daemon", "warn", "unhealthy response http_%d" % code)
+    except (urllib.error.URLError, OSError, TimeoutError):
+        add("daemon", "warn", "not reachable at %s (not running)" % base_url)
+
+    try:
+        usage = shutil.disk_usage(str(config.home))
+        free_mb = usage.free // (1024 * 1024)
+        add("disk", "ok" if free_mb >= 200 else "warn", "%d MiB free" % free_mb)
+    except OSError as exc:
+        add("disk", "warn", type(exc).__name__)
+
+    ok = all(c["status"] != "fail" for c in checks)
+    return {"ok": ok, "checks": checks}
+
+
+def cmd_doctor(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    report = run_doctor(config, base_url)
+    if args.json:
+        _print_json(report)
+    else:
+        for check in report["checks"]:
+            print("[%s] %s: %s" % (check["status"], check["name"], check["detail"]))
+        print("doctor: %s" % ("OK" if report["ok"] else "FAILED"))
+    return 0 if report["ok"] else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="niura-gmail-ctl",
+        description="Control CLI for the Niura Gmail gateway",
+    )
+    parser.add_argument("--url", default=None, help="daemon base URL (default from NIURA_URL or config)")
+    parser.add_argument("--home", default=None, help="NIURA_HOME override")
+    parser.add_argument("--version", action="version", version="niura-gmail-ctl " + __version__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_enq = sub.add_parser("enqueue", help="enqueue an email card event")
+    p_enq.add_argument("--sender", default="Capy Agent")
+    p_enq.add_argument("--kind", default="summary", choices=["request", "summary", "report"])
+    p_enq.add_argument("--title", default="")
+    p_enq.add_argument("--subject", default="")
+    p_enq.add_argument("--body-file", "--report-file", dest="body_file", default=None)
+    p_enq.add_argument("--body", default="")
+    p_enq.add_argument("--options-json", default=None)
+    p_enq.add_argument("--options-file", default=None)
+    p_enq.add_argument("--recommendation", default="")
+    p_enq.add_argument("--extra-file", default=None)
+    p_enq.add_argument("--priority", type=int, default=None)
+    p_enq.add_argument("--dedupe-key", default=None)
+    p_enq.add_argument("--direct", action="store_true", help="write directly to local SQLite/spool")
+
+    p_status = sub.add_parser("status", help="show queue, quota and transport status")
+    p_status.add_argument("--direct", action="store_true")
+
+    p_flush = sub.add_parser("flush", help="process due queue events now")
+    p_flush.add_argument("--max-batches", type=int, default=None)
+    p_flush.add_argument("--direct", action="store_true")
+
+    p_quota = sub.add_parser("quota", help="show quota usage for the current quota day")
+    p_quota.add_argument("--direct", action="store_true")
+
+    p_replay = sub.add_parser("replay", help="requeue failed/deferred events that still have payloads")
+    p_replay.add_argument("--id", action="append", default=None, help="event id (repeatable)")
+    p_replay.add_argument("--status", action="append", default=None, help="status filter (repeatable)")
+    p_replay.add_argument("--direct", action="store_true")
+
+    p_doctor = sub.add_parser("doctor", help="run configuration and health checks")
+    p_doctor.add_argument("--json", action="store_true")
+
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        config = Config.load(home=args.home)
+    except ValueError as exc:
+        print("config error: %s" % exc, file=sys.stderr)
+        return 2
+    base_url = _base_url(config, args.url)
+
+    handlers = {
+        "enqueue": cmd_enqueue,
+        "status": cmd_status,
+        "flush": cmd_flush,
+        "quota": cmd_quota,
+        "replay": cmd_replay,
+        "doctor": cmd_doctor,
+    }
+    try:
+        return handlers[args.command](args, config, base_url)
+    except (urllib.error.URLError, OSError) as exc:
+        print(
+            "error: daemon unreachable at %s (%s); start niura-gmaild or use --direct"
+            % (base_url, type(exc).__name__),
+            file=sys.stderr,
+        )
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile all modules
+        run: python -m compileall -q niura_gmail tests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Smoke start daemon (mock transport)
+        env:
+          NIURA_TRANSPORT: mock
+          NIURA_HOME: ${{ runner.temp }}/niura-smoke
+          NIURA_PORT: "18790"
+        run: |
+          python bin/niura-gmaild > "${{ runner.temp }}/daemon.log" 2>&1 &
+          DAEMON_PID=$!
+          for i in $(seq 1 30); do
+            if python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:18790/healthz',timeout=1).read().decode())" 2>/dev/null | grep -q '"ok": true'; then
+              break
+            fi
+            sleep 0.5
+          done
+          python bin/niura-gmail-ctl --url http://127.0.0.1:18790 enqueue --kind request --title "Smoke" --body "Smoke report" --dedupe-key smoke-1
+          python bin/niura-gmail-ctl --url http://127.0.0.1:18790 flush
+          python bin/niura-gmail-ctl --url http://127.0.0.1:18790 status
+          kill $DAEMON_PID
+          wait $DAEMON_PID || true
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Byte-compile and import check
+        run: |
+          python -m compileall -q niura_gmail tests
+          python -c "import niura_gmail, niura_gmail.cli, niura_gmail.daemon, niura_gmail.server, niura_gmail.service"

@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime state (never commit spool payloads, databases, tokens or logs)
+*.db
+*.db-wal
+*.db-shm
+spool/
+audit.log
+config.env
+webapp_token
+api_token
+oauth.json

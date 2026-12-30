@@ -1,0 +1,129 @@
+# API reference
+
+Base URL: `http://127.0.0.1:8790` (configurable via `NIURA_HOST`/`NIURA_PORT`).
+Auth: `Authorization: Bearer <NIURA_API_TOKEN>` on every endpoint except `GET /healthz` (when a token is configured).
+
+All JSON responses include `"ok": true|false`. Errors use `{"ok": false, "error": "<code>", "message": "<detail>"}`.
+
+## POST /v1/send
+
+Enqueue a card. `202 Accepted` when created, `200 OK` on a dedupe hit.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `sender` | string (required, ≤200) | Shown as the "from name". |
+| `kind` | `request` \| `summary` \| `report` | Required. Sets the default priority. |
+| `title` | string ≤300 | Part of the default subject. |
+| `subject` | string ≤400 | Overrides the default subject. |
+| `context` / `body` | string | Markdown-ish report body (LAPORAN). |
+| `html` | string | Raw HTML body (overrides rendering when no options/recommendation/extra). |
+| `text` | string | Raw plain-text body. |
+| `options` | list of string or `{title, detail, recommend, tag}` | Option cards (≤10). |
+| `recommendation` | string ≤4000 | Recommendation line. |
+| `extra` | string | Extra markdown appended at the bottom. |
+| `priority` | int 0–1000 | Defaults: request 30, report 20, summary 10. |
+| `dedupe_key` | string ≤200 | Idempotency key; empty string is treated as absent. |
+
+Response:
+
+```json
+{"ok": true, "id": "evt_1a2b3c4d5e6f7a8b", "status": "queued", "dedupe_key": "turn-1", "duplicate": false, "priority": 30}
+```
+
+Validation failures return `400 {"ok": false, "error": "validation_error", "message": "..."}`.
+Payloads over 2 MiB return `400`; HTTP bodies over 4 MiB return `413 {"error": "payload_too_large"}`.
+
+## POST /v1/flush
+
+Process due events immediately. Body `{"max_batches": 10}` is optional (`max_batches >= 1`).
+
+Response:
+
+```json
+{"ok": true, "sent_emails": 1, "sent_events": 3, "digest_emails": 1, "deferred": 0, "failed": 0, "batches": 1, "transport": "apps_script"}
+```
+
+## POST /v1/replay
+
+Requeue non-sent events whose spool payload still exists.
+
+Body: `{"ids": ["evt_…"]}` and/or `{"statuses": ["failed", "deferred"]}` (default: both).
+
+Response:
+
+```json
+{"ok": true, "replayed": ["evt_…"], "skipped": [{"id": "evt_…", "reason": "payload_shredded"}]}
+```
+
+Skip reasons: `already_sent`, `payload_shredded`.
+
+## GET /v1/status
+
+```json
+{
+  "ok": true,
+  "service": "niura-gmaild",
+  "version": "0.1.0",
+  "uptime_s": 12.5,
+  "transport": "apps_script",
+  "transport_ready": true,
+  "queue": {
+    "by_status": {"queued": 0, "sent": 12, "failed": 0, "deferred": 0},
+    "by_kind": {"request": {"queued": 0, "sent": 4, "failed": 0, "deferred": 0}, "...": {}},
+    "pending": 0,
+    "total": 12
+  },
+  "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0},
+  "batch": {"max": 8, "reserve": 60, "force": false},
+  "worker": {"last_tick": "2026-12-30T00:00:05Z", "last_result": {"sent_emails": 1, "...": 0}},
+  "spool_files": 0,
+  "time": "2026-12-30T00:00:05Z"
+}
+```
+
+## GET /v1/events
+
+Query: `status` (optional), `limit` (1–500, default 100). Returns metadata only — never subject/body/options.
+
+```json
+{"ok": true, "count": 1, "events": [{"id": "evt_…", "dedupe_key": null, "kind": "request", "priority": 30, "status": "sent", "payload_sha256": "…", "payload_size": 412, "payload_available": false, "attempts": 1, "created_at": "…", "updated_at": "…", "next_attempt_at": null, "sent_at": "…", "transport": "apps_script", "last_error": null, "batch_id": null}]}
+```
+
+## GET /v1/quota
+
+```json
+{"ok": true, "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0}}
+```
+
+## GET /healthz
+
+Always unauthenticated. `200`:
+
+```json
+{"ok": true, "service": "niura-gmaild", "version": "0.1.0", "uptime_s": 12.5, "transport": "apps_script", "pending": 0, "failed": 0, "quota_remaining": 468, "quota_day": "2026-12-30"}
+```
+
+`503 {"ok": false, "service": "niura-gmaild", "error": "unavailable"}` when storage access fails.
+
+## GET /metrics
+
+Prometheus text format:
+
+- `niura_queue_events{kind,status}`
+- `niura_events_total`
+- `niura_quota_used`, `niura_quota_limit`, `niura_quota_remaining`, `niura_quota_exhausted`
+- `niura_spool_files`, `niura_uptime_seconds`
+- `niura_http_requests_total{method,endpoint,code}`
+
+## Error codes
+
+| HTTP | `error` | Meaning |
+| --- | --- | --- |
+| 400 | `validation_error` | Invalid payload/query. |
+| 400 | `invalid_json` | Body is not a JSON object. |
+| 400 | `invalid_content_length` | Non-numeric `Content-Length`. |
+| 401 | `unauthorized` | Missing/invalid bearer token. |
+| 404 | `not_found` | Unknown route. |
+| 413 | `payload_too_large` | `Content-Length` over 4 MiB. |
+| 500 | `internal_error` | Unexpected server fault. |
+| 503 | `unavailable` | `/healthz` storage failure. |

@@ -1,0 +1,177 @@
+"""Configuration loading for niura-gmaild.
+
+Secrets (web app token, API token) are read from the environment, a 0600
+config.env file in NIURA_HOME, or a dedicated 0600 token file. They are never
+included in repr(), logs, audit entries or API responses.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, Mapping, Optional
+
+
+def parse_env_file(path: Path) -> Dict[str, str]:
+    values: Dict[str, str] = {}
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                key = key.strip()
+                if key:
+                    values[key] = val.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return values
+
+
+def _read_token_file(path: Path) -> str:
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
+
+
+def _as_int(value: object, default: int) -> int:
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_float(value: object, default: float) -> float:
+    try:
+        return float(str(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_bool(value: object, default: bool = False) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+@dataclass
+class Config:
+    home: Path
+    db_path: Path
+    spool_dir: Path
+    audit_log: Path
+    host: str = "127.0.0.1"
+    port: int = 8790
+    daily_limit: int = 480
+    reset_utc_hour: int = 8
+    batch_max: int = 8
+    batch_reserve: int = 60
+    max_attempts: int = 5
+    backoff_base: int = 30
+    backoff_max: int = 3600
+    tick_seconds: float = 5.0
+    transport: str = "auto"
+    webapp_url: str = field(default="", repr=False)
+    webapp_token: str = field(default="", repr=False)
+    api_token: str = field(default="", repr=False)
+    force_batch: bool = False
+    mail_env: Optional[Path] = None
+    config_env: Optional[Path] = None
+
+    @property
+    def apps_script_configured(self) -> bool:
+        return bool(self.webapp_url and self.webapp_token)
+
+    def validate(self) -> None:
+        if not (0 <= self.reset_utc_hour <= 23):
+            raise ValueError("NIURA_RESET_UTC_HOUR must be 0..23")
+        if self.daily_limit < 1:
+            raise ValueError("NIURA_DAILY_LIMIT must be >= 1")
+        if self.batch_max < 1:
+            raise ValueError("NIURA_BATCH_MAX must be >= 1")
+        if self.batch_reserve < 0:
+            raise ValueError("NIURA_BATCH_RESERVE must be >= 0")
+        if self.max_attempts < 1:
+            raise ValueError("NIURA_MAX_ATTEMPTS must be >= 1")
+        if self.backoff_base < 0 or self.backoff_max < 0:
+            raise ValueError("backoff values must be >= 0")
+        if self.tick_seconds <= 0:
+            raise ValueError("NIURA_TICK_SECONDS must be > 0")
+        if not (0 < self.port < 65536):
+            raise ValueError("NIURA_PORT must be 1..65535")
+
+    @classmethod
+    def load(
+        cls,
+        home: Optional[Path] = None,
+        env: Optional[Mapping[str, str]] = None,
+    ) -> "Config":
+        env = os.environ if env is None else env
+        raw_home = str(home) if home is not None else (env.get("NIURA_HOME") or "~/.capy/niura")
+        home_path = Path(os.path.expanduser(raw_home))
+        config_env = home_path / "config.env"
+        file_vals = parse_env_file(config_env)
+
+        def get(key: str, default: str = "") -> str:
+            val = env.get(key)
+            if val is not None and str(val).strip() != "":
+                return str(val).strip()
+            if key in file_vals and file_vals[key] != "":
+                return file_vals[key]
+            return default
+
+        mail_env_raw = get("NIURA_MAIL_ENV", "~/.capy/mail.env")
+        mail_env = Path(os.path.expanduser(mail_env_raw)) if mail_env_raw else None
+        mail_vals = parse_env_file(mail_env) if mail_env else {}
+
+        def get_mail(primary: str, legacy: str) -> str:
+            val = get(primary)
+            if val:
+                return val
+            val = get(legacy)
+            if val:
+                return val
+            return mail_vals.get(legacy, "")
+
+        webapp_url = get_mail("NIURA_WEBAPP_URL", "GMAIL_WEBAPP_URL")
+        webapp_token = get_mail("NIURA_WEBAPP_TOKEN", "GMAIL_WEBAPP_TOKEN")
+        if not webapp_token:
+            webapp_token = _read_token_file(home_path / "webapp_token")
+        api_token = get("NIURA_API_TOKEN")
+        if not api_token:
+            api_token = _read_token_file(home_path / "api_token")
+
+        db_path = Path(os.path.expanduser(get("NIURA_DB", str(home_path / "queue.db"))))
+        spool_dir = Path(os.path.expanduser(get("NIURA_SPOOL_DIR", str(home_path / "spool"))))
+        audit_log = Path(os.path.expanduser(get("NIURA_AUDIT_LOG", str(home_path / "audit.log"))))
+
+        cfg = cls(
+            home=home_path,
+            db_path=db_path,
+            spool_dir=spool_dir,
+            audit_log=audit_log,
+            host=get("NIURA_HOST", "127.0.0.1"),
+            port=_as_int(get("NIURA_PORT", "8790"), 8790),
+            daily_limit=_as_int(get("NIURA_DAILY_LIMIT", "480"), 480),
+            reset_utc_hour=_as_int(get("NIURA_RESET_UTC_HOUR", "8"), 8),
+            batch_max=_as_int(get("NIURA_BATCH_MAX", "8"), 8),
+            batch_reserve=_as_int(get("NIURA_BATCH_RESERVE", "60"), 60),
+            max_attempts=_as_int(get("NIURA_MAX_ATTEMPTS", "5"), 5),
+            backoff_base=_as_int(get("NIURA_BACKOFF_BASE", "30"), 30),
+            backoff_max=_as_int(get("NIURA_BACKOFF_MAX", "3600"), 3600),
+            tick_seconds=_as_float(get("NIURA_TICK_SECONDS", "5"), 5.0),
+            transport=get("NIURA_TRANSPORT", "auto").lower(),
+            webapp_url=webapp_url,
+            webapp_token=webapp_token,
+            api_token=api_token,
+            force_batch=_as_bool(get("NIURA_FORCE_BATCH", ""), False),
+            mail_env=mail_env,
+            config_env=config_env if config_env.exists() else None,
+        )
+        cfg.validate()
+        return cfg
