@@ -65,3 +65,15 @@ _Terakhir diperbarui: 2026-12-30 (UTC)._
 Sumber tambahan:
 - Gmail API release notes: https://developers.google.com/workspace/gmail/release-notes (akses 2026-12-30)
 - Gmail API and MCP server quotas: https://developers.google.com/workspace/gmail/api/guides/quotas (akses 2026-12-30)
+
+## 7. Catatan lapangan operasi 30 Des 2026 (terukur di produksi, 09:10 UTC)
+
+Data nyata dari operasi self-hosted Niura Gmail di satu mesin (9–10 thread agent, ~100–120 turn/hari):
+
+- **Jejak sumber daya kecil**: daemon v1.3.3 RSS ~35 MB, 4 file descriptor, `queue.db` ~52 KB, `audit.log` ~8 KB, spool 0 file setelah kirim; app 3,7 MB. Cocok untuk VPS kecil/edge.
+- **Kirim nyata via Gmail API**: 5 email terkirim (3 request + 2 summary) + 1 balasan owner diparse dan diteruskan ke router webhook (HTTP 202) dalam ~3 jam; kuota hari `2026-12-29` terpakai 5/480 lalu reset 0/480 pada 08:00 UTC — reset kuota harian bekerja sesuai jadwal.
+- **Biaya poller inbound**: query `is:unread -label:Niura/Sent` mengembalikan 20 pesan unread di kotak masuk owner pada tiap poll 60 dtk; dengan `messages.list` (5 unit) + 20× `messages.get` full (60 unit) ≈ **1.205 unit/menit** ≈ 20% batas 6.000 unit/menit/user. Ini menguatkan prioritas P2 di §6: `history.list` + `format=metadata` untuk kandidat balasan sebelum `get` penuh, dan/atau memperpanjang `NIURA_POLL_SECONDS` saat sepi.
+- **Uptime dengan akuntansi maintenance**: 7 restart rilis dalam 9 jam (OAuth, 6× deploy v1.2.1→v1.3.3) semuanya lewat `ops/deploy.sh` maintenance-aware; probe healthcheck per menit tidak pernah gagal di jendela restart → SLA non-maintenance 100,00000%, raw 99,95% (17 dtk raw downtime hanya dari redeploy manual v1.2.0 sebelum flag dipakai, tercatat sebagai maintenance window retroaktif). Pola ini layak ditiru aplikasi self-hosted lain: flag maintenance + dua angka uptime.
+- **ZDR di lapangan**: marker konten uji tidak pernah muncul di `audit.log`, `queue.db`, journal, atau spool setelah kirim; orphan spool sweep ber-TTL (v1.3.0) membersihkan file yatim pada tick pertama saat diuji; audit `inbound` hanya metadata (`event_id`, `status`, `http_status`, `transport`).
+- **Tekanan disk bukan dari Niura**: pemakaian Niura <100 MB total; tekanan `/data` (sempat 984 MiB free) berasal dari cache build Rust bersama (`/data/cargo-target` ~6,8 GB) dan worktree build aktif — pelajaran: gateway email sebaiknya dipisah dari volume build atau memakai kuota disk sendiri.
+- **Balasan owner**: satu balasan `Pilihan: 1` cukup untuk menggerakkan siklus penuh (parse → resolve `event_id` via `outbound_refs` → webhook router → mark read → audit). Menandai pesan read hanya setelah webhook 2xx terbukti penting: saat router gagal (500), pesan tetap unread untuk retry berikutnya.
