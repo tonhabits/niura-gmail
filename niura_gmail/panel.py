@@ -44,6 +44,7 @@ PANEL_HTML = """<!DOCTYPE html>
     <button class="primary" onclick="refresh()">Refresh</button>
     <button onclick="action('/v1/flush', {max_batches: 10})">Flush queue</button>
     <button onclick="action('/v1/replay', {statuses: ['failed','deferred']})">Replay failed/deferred</button>
+    <button onclick="action('/v1/spool/cleanup', {})">Cleanup orphan spool</button>
     <button onclick="purgeSpool()">Purge spool (ZDR)</button>
     <span id="msg" class="muted"></span>
   </div>

@@ -429,7 +429,7 @@ def _safe_extract(archive: Path, dest: Path) -> None:
 
 
 TREE_IGNORE = ("__pycache__", ".git", ".pytest_cache", "dist", "build", ".staging")
-RELEASE_DIRS = ("niura_gmail", "bin", "docs", "tools", "ops", "examples")
+RELEASE_DIRS = ("niura_gmail", "bin", "docs", "tools", "ops", "examples", "packaging")
 RELEASE_FILES = (
     "README.md",
     "CHANGELOG.md",
@@ -439,6 +439,8 @@ RELEASE_FILES = (
     "LICENSE",
     "pyproject.toml",
     ".gitignore",
+    "Dockerfile",
+    "docker-compose.yml",
 )
 
 
@@ -654,6 +656,17 @@ def cmd_spool(args: argparse.Namespace, config: Config) -> int:
         svc = NiuraService(config)
         _print({"ok": True, **svc.purge_spool()})
         return 0
+    if args.spool_action == "cleanup":
+        body = {}
+        if getattr(args, "grace", None) is not None:
+            body["grace_seconds"] = args.grace
+        result = _http(config, "POST", "/v1/spool/cleanup", body, timeout=30.0)
+        if result is not None and result.get("ok"):
+            _print(result)
+            return 0
+        svc = NiuraService(config)
+        _print({"ok": True, **svc.cleanup_orphans(grace_seconds=getattr(args, "grace", None))})
+        return 0
     result = _http(config, "GET", "/v1/spool", timeout=3.0)
     if result is not None and result.get("ok"):
         _print(result)
@@ -735,6 +748,8 @@ def build_parser() -> argparse.ArgumentParser:
     spool_sub = p_spool.add_subparsers(dest="spool_action", required=True)
     spool_sub.add_parser("status", help="show spool files/bytes and limits")
     spool_sub.add_parser("purge", help="shred all pending spool payloads")
+    p_sc = spool_sub.add_parser("cleanup", help="shred orphaned spool files older than grace")
+    p_sc.add_argument("--grace", type=float, default=None, help="grace seconds (default config)")
 
     sub.add_parser("labels", help="show Niura/* Gmail label status")
     return parser

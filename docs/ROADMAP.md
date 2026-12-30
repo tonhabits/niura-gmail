@@ -37,6 +37,12 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - `GET /v1/info` runtime summary, `niura_transport_info` + `niura_spool_oldest_file_seconds` metrics, OAuth `token_uri` support.
 - Release archives include latest ops docs/scripts (maintenance-aware deploy, LimitCORE unit fix).
 
+### v1.3.0 — ZDR orphan cleanup & distribution (2026-12-30)
+
+- Automatic orphan spool sweep + `POST /v1/spool/cleanup` + `niura-gmail spool cleanup` + panel button.
+- Digest threading for shared `thread_key`; `/v1/info` feature/limit additions.
+- Dockerfile + docker-compose, Prometheus scrape snippet, Grafana dashboard, Windows Scheduled Task installer.
+
 ## Next
 
 ### v1.3 — Community & integrations

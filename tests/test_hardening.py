@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import stat
 import threading
 import unittest
@@ -46,6 +47,79 @@ class CapacityTests(TempDirTestCase):
         svc.process_once()
         svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "b", "context": "x"})
         self.assertEqual(svc.spool.count(), 1)
+
+
+class OrphanCleanupTests(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        self.transport = MockTransport()
+        self.config = make_config(self.tmpdir, NIURA_ORPHAN_GRACE_SECONDS="10", NIURA_ORPHAN_SWEEP_SECONDS="0")
+        self.clock = FakeClock(time.time())
+        self.svc = NiuraService(self.config, transport=self.transport, clock=self.clock)
+
+    def test_orphan_removed_referenced_kept(self):
+        kept = self.svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "real", "context": "x"})
+        self.svc.spool.write("evt_orphan", {"secret": "orphan"})
+        self.assertEqual(self.svc.spool.count(), 2)
+        self.clock.advance(20)
+        out = self.svc.cleanup_orphans()
+        self.assertEqual(out["orphaned_removed"], 1)
+        self.assertGreater(out["bytes_freed"], 0)
+        self.assertEqual(out["spool_files"], 1)
+        self.assertTrue(self.svc.spool.exists(kept["id"] + ".json"))
+        self.assertFalse(self.svc.spool.exists("evt_orphan.json"))
+        audit = Path(self.config.audit_log).read_text(encoding="utf-8")
+        self.assertIn("orphan_cleanup", audit)
+
+    def test_orphan_within_grace_kept(self):
+        self.svc.spool.write("evt_fresh", {"x": 1})
+        self.clock.advance(1)
+        out = self.svc.cleanup_orphans()
+        self.assertEqual(out["orphaned_removed"], 0)
+        self.assertEqual(self.svc.spool.count(), 1)
+        self.clock.advance(30)
+        out2 = self.svc.cleanup_orphans()
+        self.assertEqual(out2["orphaned_removed"], 1)
+
+    def test_grace_override_zero(self):
+        self.svc.spool.write("evt_now", {"x": 1})
+        out = self.svc.cleanup_orphans(grace_seconds=0)
+        self.assertEqual(out["orphaned_removed"], 1)
+
+    def test_automatic_sweep_on_tick(self):
+        cfg = make_config(self.tmpdir, NIURA_ORPHAN_GRACE_SECONDS="0", NIURA_ORPHAN_SWEEP_SECONDS="60")
+        svc = NiuraService(cfg, transport=self.transport, clock=self.clock)
+        svc.spool.write("evt_auto", {"x": 1})
+        svc.process_once()
+        self.assertEqual(svc.spool.count(), 0)
+
+    def test_cleanup_api(self):
+        import threading as _threading
+        import urllib.request as _urllib
+
+        from niura_gmail.server import make_server
+
+        self.svc.spool.write("evt_api_orphan", {"x": 1})
+        server = make_server(self.config, self.svc, port=0)
+        base = "http://127.0.0.1:%d" % server.server_address[1]
+        thread = _threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        thread.start()
+        try:
+            req = _urllib.Request(
+                base + "/v1/spool/cleanup",
+                data=b'{"grace_seconds": 0}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with _urllib.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["orphaned_removed"], 1)
+            self.assertEqual(data["spool_files"], 0)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
 
 class AuditRotationTests(TempDirTestCase):

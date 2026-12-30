@@ -39,6 +39,7 @@ niura-gmail versions rollback
 niura-gmail versions remove 1.1.0
 
 niura-gmail spool status
+niura-gmail spool cleanup [--grace N]   # shred orphaned spool files older than grace
 niura-gmail spool purge       # shred all pending payloads (ZDR)
 
 niura-gmail labels            # Niura/Request, Niura/Summary, Niura/Daily presence
@@ -121,7 +122,12 @@ Access tokens are cached in memory only and never written to disk or logs.
   `event_id` in the forwarded router payload.
 - **ZDR spool control**: `GET /v1/spool`, `POST /v1/spool/purge`,
   `niura-gmail spool status|purge` show limits and shred pending payloads
-  (events become `failed` with `last_error=spool_purged`).
+  (events become `failed` with `last_error=spool_purged`). Orphaned spool
+  files (crash leftovers not referenced by any event) are swept automatically
+  on worker ticks after `NIURA_ORPHAN_GRACE_SECONDS` (300 s) and can be
+  cleaned on demand with `niura-gmail spool cleanup` / `POST /v1/spool/cleanup`.
+- **Digest threads**: when every card in a digest shares the same `thread_key`,
+  the digest is posted to that Gmail thread (`threadId`).
 
 ## Local panel
 

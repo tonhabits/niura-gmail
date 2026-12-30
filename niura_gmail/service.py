@@ -104,6 +104,7 @@ class NiuraService:
         self._started_at = float(self.clock())
         self._last_tick: Optional[float] = None
         self._last_result: Optional[Dict[str, Any]] = None
+        self._last_orphan_sweep: Optional[float] = None
         self._transport_error: Optional[str] = None
         if transport is not None:
             self._transport = transport
@@ -501,6 +502,7 @@ class NiuraService:
         batch_mode_label = "summary"
         resolved_thread_id = None
         draft_mode = False
+        shared_thread_key = None
         if not is_digest:
             first_payload = loaded[0][1]
             batch_mode_label = str(first_payload.get("kind") or "summary")
@@ -508,6 +510,13 @@ class NiuraService:
             if thread_key:
                 resolved_thread_id = self._lookup_thread_id(thread_key)
             draft_mode = bool(first_payload.get("draft")) and hasattr(self._transport, "create_draft")
+        else:
+            keys = {str(p.get("thread_key") or "").strip() for _, p in loaded}
+            if len(keys) == 1:
+                only_key = next(iter(keys))
+                if only_key:
+                    shared_thread_key = only_key
+                    resolved_thread_id = self._lookup_thread_id(only_key)
         try:
             if draft_mode:
                 transport_info = self._transport.create_draft(
@@ -527,7 +536,9 @@ class NiuraService:
                     sender=sender,
                     kind=batch_mode_label,
                     thread_id=resolved_thread_id,
-                    thread_key=(str(loaded[0][1].get("thread_key") or "").strip() or None) if not is_digest else None,
+                    thread_key=shared_thread_key
+                    if is_digest
+                    else (str(loaded[0][1].get("thread_key") or "").strip() or None),
                     draft=bool(not is_digest and loaded[0][1].get("draft")),
                     now=now,
                 )
@@ -621,6 +632,18 @@ class NiuraService:
     ) -> Dict[str, Any]:
         with self._process_lock:
             now = float(self.clock()) if now is None else float(now)
+            if (
+                self.config.orphan_sweep_seconds > 0
+                and (
+                    self._last_orphan_sweep is None
+                    or now - self._last_orphan_sweep >= self.config.orphan_sweep_seconds
+                )
+            ):
+                self._last_orphan_sweep = now
+                try:
+                    self.cleanup_orphans(now=now)
+                except Exception:
+                    pass
             result: Dict[str, Any] = {
                 "sent_emails": 0,
                 "sent_events": 0,
@@ -852,6 +875,35 @@ class NiuraService:
             "error": None if self.transport_name in ("apps_script", "mock") else "transport_unconfigured",
         }
 
+    def cleanup_orphans(
+        self, now: Optional[float] = None, grace_seconds: Optional[float] = None
+    ) -> Dict[str, Any]:
+        now = float(self.clock()) if now is None else float(now)
+        grace = self.config.orphan_grace_seconds if grace_seconds is None else float(grace_seconds)
+        with self._db_lock:
+            with self.db.connect() as conn:
+                referenced = {
+                    row["spool_name"]
+                    for row in conn.execute("SELECT spool_name FROM events WHERE spool_name IS NOT NULL").fetchall()
+                }
+            removed = 0
+            bytes_freed = 0
+            for name, size, mtime in self.spool.entries():
+                if name in referenced:
+                    continue
+                if grace > 0 and (now - mtime) < grace:
+                    continue
+                if self.spool.shred(name):
+                    removed += 1
+                    bytes_freed += size
+                    self.audit.log(
+                        "shred",
+                        size=size,
+                        status="orphan",
+                        reason="orphan_cleanup",
+                    )
+        return {"orphaned_removed": removed, "bytes_freed": bytes_freed, "spool_files": self.spool.count()}
+
     def spool_status(self) -> Dict[str, Any]:
         return {
             "files": self.spool.count(),
@@ -880,6 +932,8 @@ class NiuraService:
                 "audit_max_bytes": self.config.audit_max_bytes,
                 "audit_backups": self.config.audit_backups,
                 "stall_seconds": self.config.stall_seconds,
+                "orphan_grace_seconds": self.config.orphan_grace_seconds,
+                "orphan_sweep_seconds": self.config.orphan_sweep_seconds,
             },
             "features": {
                 "gmail_api": True,
@@ -891,6 +945,8 @@ class NiuraService:
                 "panel": True,
                 "deterministic_ids": True,
                 "zdr_spool_purge": True,
+                "zdr_orphan_cleanup": True,
+                "digest_threads": True,
             },
             "inbound": {"router_configured": bool(self.config.router_webhook)},
             "oauth_configured": bool(getattr(self.config, "oauth_token_path", "") and Path(self.config.oauth_token_path).expanduser().is_file()),

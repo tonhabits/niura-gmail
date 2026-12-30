@@ -229,6 +229,14 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.svc.process_once(max_batches=max_batches)
                 self._send_json(200, {"ok": True, **result})
                 return
+            if endpoint == "/v1/spool/cleanup":
+                grace = body.get("grace_seconds")
+                if grace is not None:
+                    if isinstance(grace, bool) or not isinstance(grace, (int, float)) or grace < 0:
+                        raise ValidationError("grace_seconds must be a non-negative number")
+                result = self.svc.cleanup_orphans(grace_seconds=grace)
+                self._send_json(200, {"ok": True, **result})
+                return
             if endpoint == "/v1/spool/purge":
                 result = self.svc.purge_spool()
                 self._send_json(200, {"ok": True, **result})
