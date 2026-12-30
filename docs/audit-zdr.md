@@ -104,3 +104,22 @@ aturan "kredensial hanya di `~/.capy/niura/` (0600)").
 - **Hardening baru v1.1.0+:** batas spool (`NIURA_MAX_SPOOL_FILES=5000`, `NIURA_MAX_SPOOL_BYTES=128 MiB`, HTTP `429 spool_full`), rotasi `audit.log` (`.1..3` 0600), `LimitCORE=0`, `NIURA_OAUTH_TOKEN=~/.capy/niura/token.json`, `EnvironmentFile=-~/.capy/niura/router.env`.
 - **Ketahanan:** `ops/resilience_test.py` PASS (kill -9 saat antrean 15 event → 15/15 terkirim; 429 spool + restart; rotasi audit; deferred lintas restart).
 - **Belum teruji dengan email nyata:** pengiriman Gmail API nyata menunggu token OAuth owner; setelah token masuk jalankan `ops/oauth_e2e.py --check --send` (marker unik + cek label + cek ZDR).
+
+## Uji kirim nyata OAuth Gmail API (30 Des 2026 01:32 UTC)
+
+Token OAuth owner masuk ke `~/.capy/niura/token.json` (0600, `client_secret.json` 0600);
+daemon v1.2.0 otomatis memakai transport `gmail_api`.
+
+- `ops/oauth_e2e.py --check`: **PASS** — akun `opensukini16575@gmail.com`, scope
+  `gmail.modify` + `gmail.send`, token mode 600, daemon `transport=gmail_api`.
+- `ops/oauth_e2e.py --send`: **PASS** — event `evt_f491a4f3ffa632d5` (`dedupe_key`
+  oauth-e2e, marker `OAUTH-E2E-B905103D`) → `status=sent`, `transport=gmail_api`,
+  flush `sent_emails=1, failed=0, deferred=0` (4,3 dtk total).
+- **Gmail:** pesan ditemukan di akun owner (`id=1a2c4941fa026112`) dengan label
+  `Niura/Summary` (Label_1), `INBOX`, `UNREAD`, `SENT` — label native Gmail bekerja.
+- **ZDR nyata:** marker `OAUTH-E2E-B905103D` **tidak ada** di `audit.log`, `queue.db`
+  (termasuk WAL/SHM), maupun `spool/`; audit hanya mencatat metadata
+  (`enqueue` → `sent` transport `gmail_api` → `shred` reason `sent`, sha256 + size 299).
+  Spool 0 file setelah kirim.
+- Satu-satunya salinan konten email ada di akun Gmail owner (tujuan pengiriman) —
+  sesuai definisi ZDR Niura.
