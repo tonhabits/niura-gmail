@@ -178,6 +178,9 @@ class Handler(BaseHTTPRequestHandler):
             if endpoint == "/v1/status":
                 self._send_json(200, {"ok": True, **self.svc.status()})
                 return
+            if endpoint == "/v1/info":
+                self._send_json(200, {"ok": True, **self.svc.info()})
+                return
             if endpoint == "/v1/alerts":
                 self._send_json(200, {"ok": True, "alerts": self.svc.alerts()})
                 return

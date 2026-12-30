@@ -97,6 +97,14 @@ Query: `status` (optional), `limit` (1–500, default 100). Returns metadata onl
 {"ok": true, "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0}}
 ```
 
+## GET /v1/info
+
+Safe runtime summary (no secrets): version, transport, limits (quota, batch, retries, spool, audit, stall), feature flags, inbound/oauth configured booleans.
+
+```json
+{"ok": true, "service": "niura-gmaild", "version": "1.2.1", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": false}, "oauth_configured": true}
+```
+
 ## GET /v1/alerts
 
 ```json

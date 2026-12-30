@@ -55,11 +55,14 @@ def load_oauth_token(path: Path) -> Dict[str, str]:
     for key in ("client_id", "client_secret", "refresh_token"):
         if not str(data.get(key) or "").strip():
             raise ValueError("token file missing %s" % key)
-    return {
+    result = {
         "client_id": str(data["client_id"]),
         "client_secret": str(data["client_secret"]),
         "refresh_token": str(data["refresh_token"]),
     }
+    if data.get("token_uri"):
+        result["token_uri"] = str(data["token_uri"])
+    return result
 
 
 def build_mailme(
@@ -227,8 +230,9 @@ class GmailApiClient:
                 "grant_type": "refresh_token",
             }
         ).encode("utf-8")
+        token_uri = str(token.get("token_uri") or OAUTH_TOKEN_URL)
         req = urllib.request.Request(
-            OAUTH_TOKEN_URL,
+            token_uri,
             data=form,
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             method="POST",

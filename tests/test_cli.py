@@ -249,7 +249,8 @@ class LauncherScriptTests(unittest.TestCase):
                 timeout=15,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertIn("1.2.0", proc.stdout + proc.stderr)
+            from niura_gmail import __version__ as pkg_version
+            self.assertIn(pkg_version, proc.stdout + proc.stderr)
 
 
 if __name__ == "__main__":

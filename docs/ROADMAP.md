@@ -31,6 +31,12 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Local HTML panel at `/panel` with alerts, labels, spool controls, flush/replay/purge.
 - Docs: `docs/APP.md`, `docs/USER-GUIDE.md`, updated API/README/CHANGELOG; 163 unit tests; verified by `ops/determinism_test.py`, `ops/app_lifecycle_test.py`, `ops/verify_release.py`.
 
+### v1.2.1 — Packaging & observability polish (2026-12-30)
+
+- Real end-to-end Gmail API send verified via daemon (event sent, `Niura/Summary` label applied, ZDR spool empty, audit metadata-only).
+- `GET /v1/info` runtime summary, `niura_transport_info` + `niura_spool_oldest_file_seconds` metrics, OAuth `token_uri` support.
+- Release archives include latest ops docs/scripts (maintenance-aware deploy, LimitCORE unit fix).
+
 ## Next
 
 ### v1.3 — Community & integrations

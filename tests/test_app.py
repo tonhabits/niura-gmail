@@ -11,6 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from niura_gmail import __version__ as pkg_version
 from niura_gmail import app as app_mod
 from niura_gmail import oauth
 from niura_gmail.config import Config
@@ -339,7 +340,7 @@ class AppDaemonLifecycleTests(AppCliTestBase):
             started = True
             pid = res["pid"]
             self.assertGreater(pid, 0)
-            self.assertEqual(res["version"], "1.2.0")
+            self.assertEqual(res["version"], pkg_version)
             self.assertTrue((self.home / "run" / "niura-gmaild.pid").is_file())
             self.assertEqual(stat.S_IMODE(os.stat(self.home / "run" / "niura-gmaild.pid").st_mode), 0o600)
 
