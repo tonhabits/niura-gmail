@@ -134,6 +134,26 @@ class ConfigTests(TempDirTestCase):
         with self.assertRaises(ValueError):
             Config.load(home=home, env={"NIURA_HOME": str(home), "NIURA_PORT": "99999"})
 
+    def test_listen_env_parsed_as_host_port(self):
+        home = Path(self.tmpdir) / "niura"
+        home.mkdir()
+        cfg = Config.load(
+            home=home,
+            env={"NIURA_HOME": str(home), "NIURA_MAIL_ENV": str(home / "none"), "NIURA_LISTEN": "127.0.0.1:8795"},
+        )
+        self.assertEqual(cfg.host, "127.0.0.1")
+        self.assertEqual(cfg.port, 8795)
+        cfg2 = Config.load(
+            home=home,
+            env={
+                "NIURA_HOME": str(home),
+                "NIURA_MAIL_ENV": str(home / "none"),
+                "NIURA_LISTEN": "127.0.0.1:8795",
+                "NIURA_PORT": "18888",
+            },
+        )
+        self.assertEqual(cfg2.port, 18888)
+
     def test_parse_env_file(self):
         p = Path(self.tmpdir) / "x.env"
         p.write_text('# comment\nA=1\nB="two"\nC=\'three\'\ninvalid\n', encoding="utf-8")

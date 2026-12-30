@@ -150,13 +150,19 @@ class Config:
         spool_dir = Path(os.path.expanduser(get("NIURA_SPOOL_DIR", str(home_path / "spool"))))
         audit_log = Path(os.path.expanduser(get("NIURA_AUDIT_LOG", str(home_path / "audit.log"))))
 
+        listen = get("NIURA_LISTEN")
+        listen_host = ""
+        listen_port = ""
+        if listen and ":" in listen:
+            listen_host, _, listen_port = listen.rpartition(":")
+
         cfg = cls(
             home=home_path,
             db_path=db_path,
             spool_dir=spool_dir,
             audit_log=audit_log,
-            host=get("NIURA_HOST", "127.0.0.1"),
-            port=_as_int(get("NIURA_PORT", "8790"), 8790),
+            host=get("NIURA_HOST", listen_host or "127.0.0.1"),
+            port=_as_int(get("NIURA_PORT", listen_port or "8790"), 8790),
             daily_limit=_as_int(get("NIURA_DAILY_LIMIT", "480"), 480),
             reset_utc_hour=_as_int(get("NIURA_RESET_UTC_HOUR", "8"), 8),
             batch_max=_as_int(get("NIURA_BATCH_MAX", "8"), 8),
