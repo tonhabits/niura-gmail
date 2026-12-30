@@ -13,11 +13,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-### Added
-
 - `docs/INSIGHTS.md` §7: catatan lapangan operasi 30 Des 2026 (jejak sumber daya, kirim Gmail API nyata, biaya poller inbound ~1.205 unit/mnt, uptime dengan maintenance accounting, ZDR, tekanan disk dari build cache, alur balasan owner).
 - `SECURITY.md`: tabel versi didukung diperbarui (1.3.x current; 1.2.x dan lebih lama tidak didukung, sarankan upgrade).
 - `docs/OPERATIONS.md` release verification checklist + README ops links now include `ops/release_smoke.py` (smoke test from downloaded release archives); documented in `docs/OPERATIONS.md`.
+
 ## [1.3.3] - 2026-12-30
 
 ### Added
