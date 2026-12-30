@@ -43,6 +43,14 @@ CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT
 );
+CREATE TABLE IF NOT EXISTS outbound_refs (
+    message_id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL,
+    thread_id TEXT,
+    kind TEXT,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_outbound_thread ON outbound_refs (thread_id);
 """
 
 
@@ -71,6 +79,14 @@ class Database:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.executescript(SCHEMA)
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(events)").fetchall()}
+            for column, ddl in (
+                ("thread_id", "ALTER TABLE events ADD COLUMN thread_id TEXT"),
+                ("thread_key", "ALTER TABLE events ADD COLUMN thread_key TEXT"),
+                ("draft", "ALTER TABLE events ADD COLUMN draft INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if column not in cols:
+                    conn.execute(ddl)
             conn.commit()
         finally:
             conn.close()

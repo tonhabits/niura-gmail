@@ -73,6 +73,7 @@ def build_router_payload(
     message_id: str = "",
     thread_id: str = "",
     received_at: Optional[str] = None,
+    event_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     return {
         "source": "niura-gmail",
@@ -84,6 +85,7 @@ def build_router_payload(
         "isi_sendiri": parsed.get("isi_sendiri"),
         "kartu": parsed.get("kartu"),
         "tambahan": parsed.get("tambahan"),
+        "event_id": event_id,
         "message_id": message_id,
         "thread_id": thread_id,
         "received_at": received_at
@@ -119,12 +121,14 @@ class InboundPoller:
         query: str = "",
         poster: Any = post_json,
         max_per_poll: int = 20,
+        resolver: Any = None,
     ):
         self.client = client
         self.webhook_url = webhook_url
         self.query = query or DEFAULT_QUERY
         self.poster = poster
         self.max_per_poll = max_per_poll
+        self.resolver = resolver
 
     def _headers(self, message: Dict[str, Any]) -> Dict[str, str]:
         out: Dict[str, str] = {}
@@ -164,20 +168,31 @@ class InboundPoller:
                 result["skipped"] += 1
                 continue
             result["parsed"] += 1
+            thread_id = str(message.get("threadId") or "")
+            event_id = None
+            if self.resolver is not None:
+                try:
+                    event_id = self.resolver(
+                        message_id=mid, thread_id=thread_id, kartu=parsed.get("kartu")
+                    )
+                except Exception:
+                    event_id = None
             payload = build_router_payload(
                 sender=headers.get("from", ""),
                 subject=headers.get("subject", ""),
                 body=body,
                 parsed=parsed,
                 message_id=mid,
-                thread_id=str(message.get("threadId") or ""),
+                thread_id=thread_id,
                 received_at=_iso_from_ms(message.get("internalDate")),
+                event_id=event_id,
             )
             item = {
                 "message_id": mid,
                 "pilihan": parsed.get("pilihan"),
                 "isi_sendiri": parsed.get("isi_sendiri"),
                 "kartu": parsed.get("kartu"),
+                "event_id": event_id,
                 "forwarded": False,
             }
             if self.webhook_url:

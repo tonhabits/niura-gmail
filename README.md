@@ -11,6 +11,26 @@
 - **Pluggable transports.** Apps Script web-app fallback ships in Phase 1; Gmail API OAuth (`users.messages.send` with native threading + labels) lands in Phase 2.
 - **Licensed Apache-2.0.** Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Deterministic app (`niura-gmail`)
+
+`niura-gmail` is a self-managing deterministic app on top of the daemon:
+
+```bash
+./bin/niura-gmail start                       # background daemon + pidfile/log
+./bin/niura-gmail status                      # daemon, transport, quota, queue, alerts
+./bin/niura-gmail panel --start               # local HTML panel at http://127.0.0.1:8790/panel
+./bin/niura-gmail oauth start --client-json client.json   # native Desktop OAuth -> token.json (0600)
+./bin/niura-gmail labels                      # Niura/Request, Niura/Summary, Niura/Daily
+./bin/niura-gmail versions list|install|switch|reinstall|rollback
+./bin/niura-gmail spool status|purge          # ZDR spool control
+./bin/niura-gmail stop
+```
+
+- **Deterministic**: no RNG; event IDs = SHA-256 of canonical payload + dedupe key, batch IDs = hash of event IDs, MIME Message-ID/boundary = content hash, stable ordering, audit timestamps from injected clock, reproducible builds (`SOURCE_DATE_EPOCH`).
+- **Native Gmail services**: labels `Niura/*`, threads via `thread_key`, drafts (`--draft`), reply routing via `outbound_refs` + inbound poller.
+- **Self-managing versions**: installed copies under `$NIURA_HOME/versions/<ver>/` with `current` pointer; data (queue, spool, audit, token) stays in `$NIURA_HOME` root.
+- Docs: [docs/APP.md](docs/APP.md), [docs/USER-GUIDE.md](docs/USER-GUIDE.md), [docs/DETERMINISM.md](docs/DETERMINISM.md).
+
 ## Quick start
 
 ```bash
@@ -63,6 +83,11 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `GET /v1/quota` | Current quota day snapshot. |
 | `GET /healthz` | Liveness probe (never requires auth; `503` if storage fails). |
 | `GET /metrics` | Prometheus text exposition. |
+| `GET /v1/alerts` | Active alert codes (`quota_exhausted`, `transport_unconfigured`, `queue_stalled`, `spool_high`, `recent_failures`). |
+| `GET /v1/labels` | `Niura/Request`, `Niura/Summary`, `Niura/Daily` presence. |
+| `GET /v1/spool` | ZDR spool files, bytes, limits. |
+| `POST /v1/spool/purge` | Shred all pending spool payloads (events → `failed`, `spool_purged`). |
+| `GET /panel` | Self-contained local HTML panel. |
 
 Set `NIURA_API_TOKEN` to require `Authorization: Bearer <token>` on every endpoint except `/healthz`.
 
@@ -79,11 +104,13 @@ Set `NIURA_API_TOKEN` to require `Authorization: Bearer <token>` on every endpoi
     {"title": "Load test", "detail": "Simulate 1,000 events/day"}
   ],
   "recommendation": "Option 1",
-  "dedupe_key": "turn-2026-12-30"
+  "dedupe_key": "turn-2026-12-30",
+  "thread_key": "niura-gmail-core",
+  "draft": false
 }
 ```
 
-`kind` is one of `request`, `summary`, `report`. `priority` (0–1000) defaults to 30 / 10 / 20 respectively. Raw HTML is also accepted via `html` + `text`; the card renderer stays compatible with the `Capy request` style (label, LAPORAN body, option cards, automatic "Isi sendiri" card, reply button).
+`kind` is one of `request`, `summary`, `report`. `priority` (0–1000) defaults to 30 / 10 / 20 respectively. `thread_key` reuses the Gmail thread of the last message sent with that key; `draft: true` creates a Gmail draft instead of sending (no quota consumed). Raw HTML is also accepted via `html` + `text`; the card renderer stays compatible with the `Capy request` style (label, LAPORAN body, option cards, automatic "Isi sendiri" card, reply button).
 
 ## Architecture
 
@@ -109,7 +136,7 @@ flowchart LR
 - **Retry** uses exponential backoff (`NIURA_BACKOFF_BASE * 2^(attempts-1)`, capped at `NIURA_BACKOFF_MAX`) up to `NIURA_MAX_ATTEMPTS`; permanent errors (`4xx`, invalid payload) fail immediately.
 - **Batching** triggers when `force_batch`, when remaining budget ≤ `NIURA_BATCH_RESERVE`, or when the due queue is larger than the remaining budget. Cards of the same kind are merged up to `NIURA_BATCH_MAX` per digest with per-card anchors (`#niura-card-<id>`) and a table of contents.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design, [docs/INTERNALS.md](docs/INTERNALS.md) for the implemented state machine, [docs/API.md](docs/API.md) for field-level reference, and [docs/ZDR.md](docs/ZDR.md) + [docs/oauth-setup.md](docs/oauth-setup.md) for ZDR and OAuth onboarding.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design, [docs/APP.md](docs/APP.md) for the deterministic app, [docs/USER-GUIDE.md](docs/USER-GUIDE.md) for end-user steps, [docs/INTERNALS.md](docs/INTERNALS.md) for the state machine, [docs/API.md](docs/API.md) for field-level reference, and [docs/ZDR.md](docs/ZDR.md) + [docs/oauth-setup.md](docs/oauth-setup.md) for ZDR and OAuth onboarding.
 
 ## CLI
 

@@ -38,8 +38,9 @@ def _utc_iso(ts: float) -> str:
 
 
 class AuditLog:
-    def __init__(self, path: Path, max_bytes: int = 0, backups: int = 3):
+    def __init__(self, path: Path, max_bytes: int = 0, backups: int = 3, clock=None):
         self.path = Path(path)
+        self._clock = clock
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.max_bytes = max(0, int(max_bytes))
         self.backups = max(0, int(backups))
@@ -54,8 +55,9 @@ class AuditLog:
             os.close(fd)
 
     def log(self, action: str, **fields: Any) -> None:
+        ts = self._clock() if self._clock is not None else None
         entry: Dict[str, Any] = {
-            "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "ts": _utc_iso(ts) if ts is not None else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "action": action,
         }
         for key, value in fields.items():

@@ -23,9 +23,17 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Observability metrics: pending gauge, oldest pending age, spool bytes, last tick / last sent timestamps, daemon start time.
 - Operations docs, roadmap, integration examples, `tools/switch_owner_mail.py` safe adapter switcher (never edits `owner-mail.py`).
 
+### v1.2.0 — Deterministic app (2026-12-30)
+
+- `bin/niura-gmail` (alias `bin/niura-gmail-app`): `start|stop|restart|status|panel|daemon`, native OAuth (`oauth start|status|logout`), version manager (`versions list|install|switch|reinstall|rollback|remove`), ZDR spool control (`spool status|purge`), labels, delegated queue commands.
+- Determinism: SHA-256 event/batch IDs, deterministic MIME (Date/Message-ID/boundary/base64), audit timestamps from injected clock, stable ordering, no RNG in app code, reproducible release builds via `SOURCE_DATE_EPOCH` (gzip/tar/zip fixed metadata).
+- Gmail extras: `Niura/*` label listing, threads via `thread_key`, drafts (`draft: true`), outbound reply routing refs (`outbound_refs` + poller `event_id`).
+- Local HTML panel at `/panel` with alerts, labels, spool controls, flush/replay/purge.
+- Docs: `docs/APP.md`, `docs/USER-GUIDE.md`, updated API/README/CHANGELOG; 163 unit tests; verified by `ops/determinism_test.py`, `ops/app_lifecycle_test.py`, `ops/verify_release.py`.
+
 ## Next
 
-### v1.2 — Community & integrations
+### v1.3 — Community & integrations
 
 - Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
 - Multi-recipient / multi-account profiles.

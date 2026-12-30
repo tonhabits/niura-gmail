@@ -11,6 +11,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from . import __version__
 from .config import Config
+from .panel import panel_html
 from .service import CapacityError, NiuraService, ValidationError
 
 LOG = logging.getLogger("niura_gmail.server")
@@ -160,6 +161,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         endpoint = self._endpoint()
         try:
+            if endpoint in ("/", "/panel"):
+                self._send_text(200, panel_html(), "text/html; charset=utf-8")
+                return
             if endpoint == "/healthz":
                 try:
                     payload = self.svc.healthz()
@@ -176,6 +180,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if endpoint == "/v1/alerts":
                 self._send_json(200, {"ok": True, "alerts": self.svc.alerts()})
+                return
+            if endpoint == "/v1/labels":
+                self._send_json(200, {"ok": True, **self.svc.labels()})
+                return
+            if endpoint == "/v1/spool":
+                self._send_json(200, {"ok": True, **self.svc.spool_status()})
                 return
             if endpoint == "/v1/quota":
                 self._send_json(200, {"ok": True, "quota": self.svc.quota.snapshot(self.svc.clock()).to_dict()})
@@ -214,6 +224,10 @@ class Handler(BaseHTTPRequestHandler):
                     if isinstance(max_batches, bool) or not isinstance(max_batches, int) or max_batches < 1:
                         raise ValidationError("max_batches must be a positive integer")
                 result = self.svc.process_once(max_batches=max_batches)
+                self._send_json(200, {"ok": True, **result})
+                return
+            if endpoint == "/v1/spool/purge":
+                result = self.svc.purge_spool()
                 self._send_json(200, {"ok": True, **result})
                 return
             if endpoint == "/v1/replay":

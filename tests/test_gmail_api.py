@@ -91,8 +91,11 @@ class HelperTests(TempDirTestCase):
         msg = message_from_bytes(base64.urlsafe_b64decode(padded))
         self.assertEqual(msg["Subject"], "Pilih langkah")
         self.assertEqual(msg["To"], "opensukini16575@gmail.com")
-        self.assertIn("Capy Agent", msg["From"])
-        self.assertIn("me@example.com", msg["From"])
+        from email.header import decode_header, make_header
+
+        decoded_from = str(make_header(decode_header(msg["From"])))
+        self.assertIn("Capy Agent", decoded_from)
+        self.assertIn("me@example.com", decoded_from)
         self.assertTrue(msg["Message-ID"])
         self.assertTrue(msg.get_content_type().startswith("multipart/alternative"))
         parts = {p.get_content_type(): p.get_payload(decode=True).decode() for p in msg.get_payload()}

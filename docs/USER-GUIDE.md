@@ -1,0 +1,204 @@
+# Niura Gmail — User Guide
+
+A practical guide for running Niura Gmail as your own Gmail-native email
+gateway: install the app, connect Gmail, start the daemon, send cards, read
+owner decisions, and manage versions.
+
+## 1. Download & install
+
+Download the release for your platform from GitHub Releases:
+
+- Linux: `niura-gmail-<version>-linux-x86_64.tar.gz` (+ `.sha256`)
+- Windows: `niura-gmail-<version>-windows-x86_64.zip` (+ `.sha256`)
+
+```bash
+# Linux
+sha256sum -c niura-gmail-1.2.0-linux-x86_64.tar.gz.sha256
+tar xzf niura-gmail-1.2.0-linux-x86_64.tar.gz
+cd niura-gmail-1.2.0
+./bin/niura-gmail --version
+```
+
+```powershell
+# Windows (PowerShell)
+Get-FileHash .\niura-gmail-1.2.0-windows-x86_64.zip -Algorithm SHA256
+Expand-Archive .\niura-gmail-1.2.0-windows-x86_64.zip -DestinationPath .
+cd .\niura-gmail-1.2.0
+python .\bin\niura-gmail --version
+```
+
+Requirements: Python 3.10+ (stdlib only, no pip dependencies). State lives in
+`NIURA_HOME` (default `~/.capy/niura` on POSIX; set `NIURA_HOME` on Windows to
+any folder you like).
+
+## 2. Connect Gmail (native OAuth)
+
+You need a Google Cloud project with the Gmail API enabled and a Desktop OAuth
+client JSON (`client_secret_*.json`). See `docs/oauth-setup.md` for the exact
+clicks.
+
+```bash
+./bin/niura-gmail oauth start --client-json /path/to/client_secret.json
+# browser opens -> approve -> token written to $NIURA_HOME/token.json (0600)
+./bin/niura-gmail oauth status --remote
+```
+
+Headless machine? Add `--manual`, open the printed URL on any browser, then
+paste the redirected `http://127.0.0.1:8791/?code=...&state=...` URL back.
+
+The token file contains `{client_id, client_secret, refresh_token, ...}` and is
+read by the daemon automatically (`NIURA_OAUTH_TOKEN` overrides the path).
+Without a token, Niura falls back to the Apps Script web app when
+`NIURA_WEBAPP_URL` + `NIURA_WEBAPP_TOKEN` are configured.
+
+## 3. Start the app
+
+```bash
+./bin/niura-gmail start
+./bin/niura-gmail status
+```
+
+Open the local panel at <http://127.0.0.1:8790/panel> to see transport health,
+quota, queue, alerts, Gmail labels, ZDR spool, and recent metadata.
+
+Stop/restart:
+
+```bash
+./bin/niura-gmail stop
+./bin/niura-gmail restart
+```
+
+Logs: `$NIURA_HOME/logs/daemon.log` (0600); pid: `$NIURA_HOME/run/niura-gmaild.pid`.
+
+## 4. Send cards
+
+### From the CLI
+
+```bash
+./bin/niura-gmail enqueue \
+  --sender "Capy Agent · my-thread" \
+  --kind request \
+  --title "Pick the next step" \
+  --body-file report.md \
+  --options-json options.json \
+  --recommendation "Option 1" \
+  --dedupe-key turn-2026-12-30
+```
+
+`kind`: `request` (priority 30), `report` (20), `summary` (10).
+`options.json` is a list of `{title, detail, recommend}` objects (or strings).
+`--thread-key my-thread` keeps follow-ups in the same Gmail thread.
+`--draft` creates a Gmail draft instead of sending.
+
+### From your own script
+
+```python
+import json, urllib.request
+payload = {
+    "sender": "Capy Agent · my-thread", "kind": "request",
+    "title": "Pick the next step", "context": "### Report\n- done",
+    "options": [{"title": "A", "detail": "do A", "recommend": True}],
+    "dedupe_key": "turn-42",
+}
+req = urllib.request.Request("http://127.0.0.1:8790/v1/send",
+    data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}, method="POST")
+print(urllib.request.urlopen(req).read().decode())
+```
+
+More recipes: `examples/README.md`.
+
+## 5. How sending, quota and digests work
+
+- The daemon sends queued events automatically (every `NIURA_TICK_SECONDS`,
+  default 5 s). `niura-gmail flush` forces a tick.
+- Daily budget defaults to 480 emails (reset 08:00 UTC). Events beyond the
+  budget are deferred to the next reset without losing data or burning
+  retries.
+- When the queue exceeds the remaining budget (or remaining budget ≤
+  `NIURA_BATCH_RESERVE`, default 60), cards of the same kind are merged into
+  one digest email with a table of contents and `#niura-card-<id>` anchors —
+  many events per email, so traffic scales without exceeding Google's limit.
+- Retryable failures back off exponentially (30 s … 3600 s, 5 attempts);
+  permanent errors fail immediately. `niura-gmail replay` requeues
+  failed/deferred events whose spool payload still exists.
+- ZDR: payloads live only in `$NIURA_HOME/spool` (0600) and are zero-filled
+  and deleted after send/fail. The audit log and database keep metadata only.
+
+## 6. Owner replies
+
+Replies to card emails can contain:
+
+```
+Pilihan: 2
+Tambahan opsional: go fast
+```
+
+or
+
+```
+Isi sendiri: build the Windows release first
+```
+
+The inbound poller (`niura-gmail poll`, also a daemon background thread) reads
+unread `Niura/*` mail, parses the decision (plus optional `Kartu: evt_...`),
+and POSTs JSON to `NIURA_ROUTER_WEBHOOK`. Mails are marked read only after the
+webhook returns 2xx. See `docs/INBOUND.md`.
+
+## 7. Versions (install / switch / reinstall / rollback)
+
+```bash
+./bin/niura-gmail versions list
+./bin/niura-gmail versions install --archive niura-gmail-1.2.0-linux-x86_64.tar.gz
+./bin/niura-gmail versions install --archive niura-gmail-1.2.1-linux-x86_64.tar.gz
+./bin/niura-gmail versions switch 1.2.1
+./bin/niura-gmail versions rollback
+./bin/niura-gmail versions reinstall --archive niura-gmail-1.2.1-linux-x86_64.tar.gz
+```
+
+Installed versions live under `$NIURA_HOME/versions/<version>/`; the active
+one is pointed to by `$NIURA_HOME/versions/current`. Your queue, spool,
+audit log, token and config remain in the root of `$NIURA_HOME` and are never
+touched by install/switch/reinstall/rollback.
+
+## 8. ZDR spool control
+
+```bash
+./bin/niura-gmail spool status    # files, bytes, limits
+./bin/niura-gmail spool purge     # shred all pending payloads (confirm in panel)
+```
+
+Purge zero-fills and deletes every pending spool file, marks those events
+`failed` with `last_error=spool_purged`, and reports counts.
+
+## 9. Alerts & monitoring
+
+`GET /v1/alerts` and the panel show active alerts:
+`quota_exhausted`, `transport_unconfigured`, `queue_stalled`, `spool_high`,
+`recent_failures`. Metrics: `GET /metrics` (`niura_queue_events`,
+`niura_quota_*`, `niura_spool_*`, `niura_alert_state`, latency/timestamps).
+`niura-gmail doctor` checks permissions, storage, transport, daemon and disk.
+Full playbook: `docs/OPERATIONS.md`.
+
+## 10. Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `transport: unconfigured` | Run `oauth start` or configure `NIURA_WEBAPP_URL` + `NIURA_WEBAPP_TOKEN`; check `niura-gmail doctor`. |
+| `queue_stalled` alert | Check daemon log and network; `niura-gmail flush`; verify OAuth token with `oauth status --remote`. |
+| `429 spool_full` | Queue is not draining (transport/quota). Fix delivery or raise `NIURA_MAX_SPOOL_FILES` / `NIURA_MAX_SPOOL_BYTES`. |
+| `oauth_state_mismatch` | Restart `oauth start` and complete consent within 5 minutes (state is time-bucketed). |
+| `oauth_no_refresh_token` | Revoke access at myaccount.google.com/permissions and run `oauth start` again (`prompt=consent`). |
+| Version switch fails | `versions list` to see installed versions; archives must match `niura-gmail-<version>-*`. |
+
+## 11. Uninstall
+
+```bash
+./bin/niura-gmail stop
+# optional: shred pending payloads first
+./bin/niura-gmail spool purge
+rm -rf "$NIURA_HOME"
+```
+
+## 12. License
+
+Apache-2.0. Contributions welcome — see `CONTRIBUTING.md`.
