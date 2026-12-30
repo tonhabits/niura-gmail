@@ -88,6 +88,7 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `GET /v1/labels` | `Niura/Request`, `Niura/Summary`, `Niura/Daily` presence. |
 | `GET /v1/spool` | ZDR spool files, bytes, limits. |
 | `POST /v1/spool/purge` | Shred all pending spool payloads (events → `failed`, `spool_purged`). |
+| `POST /v1/spool/cleanup` | Shred unreferenced orphan spool files older than grace (also automatic on ticks). |
 | `GET /panel` | Self-contained local HTML panel. |
 
 Set `NIURA_API_TOKEN` to require `Authorization: Bearer <token>` on every endpoint except `/healthz`.
@@ -203,6 +204,17 @@ What ZDR does **not** cover: the delivered email itself lives in the recipient G
 
 - [x] Phase 1 — queue, quota governor, digest batching, Apps Script fallback, ZDR spool, CLI, tests, docs.
 - [x] Phase 2 — Gmail API OAuth transport (`users.messages.send`, `threadId`, labels `Niura/Request`, `Niura/Summary`, `Niura/Daily`), inbound reply poller (`niura-gmail-ctl poll` → router webhook), owner-mail adapter (`bin/owner-mail-niura`), load test (`tools/loadtest.py`), release tooling + v1.0.0 assets (Linux + Windows).
+
+### Docker & monitoring
+
+```bash
+docker compose up -d --build     # non-root, read-only rootfs, 256m, healthcheck
+```
+
+- Prometheus scrape snippet: `examples/prometheus-scrape.yml`
+- Grafana dashboard: `examples/grafana-dashboard.json`
+- Windows Scheduled Task installer: `packaging/windows/install-task.ps1`
+- ZDR orphan spool files are swept automatically (`NIURA_ORPHAN_GRACE_SECONDS`=300, `NIURA_ORPHAN_SWEEP_SECONDS`=60) and via `niura-gmail spool cleanup`.
 
 ### Inbound replies & adapter
 

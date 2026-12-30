@@ -89,6 +89,8 @@ class Config:
     audit_max_bytes: int = 1024 * 1024
     audit_backups: int = 3
     stall_seconds: float = 600.0
+    orphan_grace_seconds: float = 300.0
+    orphan_sweep_seconds: float = 60.0
     mail_env: Optional[Path] = None
     config_env: Optional[Path] = None
 
@@ -121,6 +123,8 @@ class Config:
             raise ValueError("NIURA_AUDIT_MAX_BYTES must be >= 1024 and backups >= 0")
         if self.stall_seconds <= 0:
             raise ValueError("NIURA_STALL_SECONDS must be > 0")
+        if self.orphan_grace_seconds < 0 or self.orphan_sweep_seconds < 0:
+            raise ValueError("orphan cleanup settings must be >= 0")
         if not (0 < self.port < 65536):
             raise ValueError("NIURA_PORT must be 1..65535")
 
@@ -204,6 +208,8 @@ class Config:
             audit_max_bytes=_as_int(get("NIURA_AUDIT_MAX_BYTES", str(1024 * 1024)), 1024 * 1024),
             audit_backups=_as_int(get("NIURA_AUDIT_BACKUPS", "3"), 3),
             stall_seconds=_as_float(get("NIURA_STALL_SECONDS", "600"), 600.0),
+            orphan_grace_seconds=_as_float(get("NIURA_ORPHAN_GRACE_SECONDS", "300"), 300.0),
+            orphan_sweep_seconds=_as_float(get("NIURA_ORPHAN_SWEEP_SECONDS", "60"), 60.0),
             mail_env=mail_env,
             config_env=config_env if config_env.exists() else None,
         )

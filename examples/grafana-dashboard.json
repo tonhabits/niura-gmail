@@ -1,0 +1,90 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "none", "min": 0}, "overrides": []},
+      "gridPos": {"h": 7, "w": 8, "x": 0, "y": 0},
+      "id": 1,
+      "title": "Queue events by status",
+      "type": "timeseries",
+      "targets": [{"expr": "sum by (status) (niura_queue_events)", "legendFormat": "{{status}}", "refId": "A"}]
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "none", "min": 0}, "overrides": []},
+      "gridPos": {"h": 7, "w": 8, "x": 8, "y": 0},
+      "id": 2,
+      "title": "Quota used / limit / remaining",
+      "type": "timeseries",
+      "targets": [
+        {"expr": "niura_quota_used", "legendFormat": "used", "refId": "A"},
+        {"expr": "niura_quota_limit", "legendFormat": "limit", "refId": "B"},
+        {"expr": "niura_quota_remaining", "legendFormat": "remaining", "refId": "C"}
+      ]
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "none", "min": 0, "max": 1}, "overrides": []},
+      "gridPos": {"h": 7, "w": 8, "x": 16, "y": 0},
+      "id": 3,
+      "title": "Active alerts",
+      "type": "timeseries",
+      "targets": [{"expr": "niura_alert_state", "legendFormat": "{{code}}", "refId": "A"}]
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "none", "min": 0}, "overrides": []},
+      "gridPos": {"h": 7, "w": 8, "x": 0, "y": 7},
+      "id": 4,
+      "title": "Pending queue & oldest pending age",
+      "type": "timeseries",
+      "targets": [
+        {"expr": "niura_queue_pending", "legendFormat": "pending", "refId": "A"},
+        {"expr": "niura_queue_oldest_pending_seconds", "legendFormat": "oldest (s)", "refId": "B"}
+      ]
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "bytes", "min": 0}, "overrides": []},
+      "gridPos": {"h": 7, "w": 8, "x": 8, "y": 7},
+      "id": 5,
+      "title": "ZDR spool bytes & files",
+      "type": "timeseries",
+      "targets": [
+        {"expr": "niura_spool_bytes", "legendFormat": "bytes", "refId": "A"},
+        {"expr": "niura_spool_files", "legendFormat": "files", "refId": "B"}
+      ]
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}, "overrides": []},
+      "gridPos": {"h": 7, "w": 8, "x": 16, "y": 7},
+      "id": 6,
+      "title": "Uptime & last tick age",
+      "type": "timeseries",
+      "targets": [
+        {"expr": "niura_uptime_seconds", "legendFormat": "uptime", "refId": "A"},
+        {"expr": "time() - niura_last_tick_timestamp_seconds", "legendFormat": "tick age", "refId": "B"}
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["niura-gmail"],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "query": "prometheus",
+        "type": "datasource"
+      }
+    ]
+  },
+  "time": {"from": "now-6h", "to": "now"},
+  "title": "Niura Gmail",
+  "uid": "niura-gmail",
+  "version": 1
+}

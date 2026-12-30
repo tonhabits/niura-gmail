@@ -1,0 +1,32 @@
+services:
+  niura-gmail:
+    build: .
+    image: niura-gmail:1.3.0
+    container_name: niura-gmail
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8790:8790"
+    environment:
+      NIURA_HOME: /data/niura
+      NIURA_HOST: 0.0.0.0
+      NIURA_PORT: "8790"
+      NIURA_DAILY_LIMIT: "480"
+      NIURA_RESET_UTC_HOUR: "8"
+      NIURA_OAUTH_TOKEN: /data/niura/token.json
+    volumes:
+      - niura-data:/data/niura
+    # Optional: provide config.env / token.json / router.env as read-only secrets:
+    # - ./secrets/config.env:/data/niura/config.env:ro
+    # - ./secrets/token.json:/data/niura/token.json:ro
+    # - ./secrets/router.env:/data/niura/router.env:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+
+volumes:
+  niura-data:

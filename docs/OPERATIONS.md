@@ -45,6 +45,37 @@ Daemon logs alert transitions (`alerts raised` / `alerts cleared`) without conte
 - When the next line would exceed the limit, `audit.log` rotates to `audit.log.1`, older backups shift up to `.N`, and a fresh 0600 file is opened. If `NIURA_AUDIT_BACKUPS=0` the file is truncated in place.
 - Rotation never touches the spool; only metadata lives in the audit log.
 
+## Orphan spool cleanup
+
+Spool files are normally shredded on send/fail, but a crash between spool write
+and DB insert can leave an unreferenced file. The daemon sweeps orphans every
+`NIURA_ORPHAN_SWEEP_SECONDS` (default 60 s, 0 disables) on worker ticks,
+shredding files older than `NIURA_ORPHAN_GRACE_SECONDS` (default 300 s) and
+auditing `shred` with `reason=orphan_cleanup`. Manual run:
+
+```bash
+niura-gmail spool cleanup            # uses grace from config
+niura-gmail spool cleanup --grace 0  # immediate
+curl -sS -X POST http://127.0.0.1:8790/v1/spool/cleanup -H 'Content-Type: application/json' -d '{"grace_seconds": 60}'
+```
+
+## Docker
+
+```bash
+docker compose up -d --build
+# state lives in the niura-data volume at /data/niura; put 0600 config.env /
+# token.json / router.env there (or mount as read-only secrets).
+```
+
+The image runs as non-root (uid 10001), read-only rootfs, 256 MiB memory limit,
+healthcheck against `/healthz`. Expose only to loopback (`127.0.0.1:8790`).
+
+## Monitoring examples
+
+- `examples/prometheus-scrape.yml` — scrape snippet for `/metrics`.
+- `examples/grafana-dashboard.json` — dashboard for queue, quota, alerts, pending/oldest age, spool, uptime.
+- `packaging/windows/install-task.ps1` — Windows Scheduled Task installer (logon trigger, restart on failure).
+
 ## ZDR verification
 
 ```bash

@@ -94,6 +94,20 @@ class Spool:
         except OSError:
             return 0
 
+    def entries(self) -> list:
+        out = []
+        try:
+            for p in sorted(self.dir.iterdir(), key=lambda x: x.name):
+                if p.is_file() and not p.name.startswith("."):
+                    try:
+                        st = p.stat()
+                    except OSError:
+                        continue
+                    out.append((p.name, st.st_size, st.st_mtime))
+        except OSError:
+            return []
+        return out
+
     def files(self) -> list:
         try:
             return sorted(p.name for p in self.dir.iterdir() if p.is_file() and not p.name.startswith("."))

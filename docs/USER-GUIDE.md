@@ -165,6 +165,7 @@ touched by install/switch/reinstall/rollback.
 ```bash
 ./bin/niura-gmail spool status    # files, bytes, limits
 ./bin/niura-gmail spool purge     # shred all pending payloads (confirm in panel)
+./bin/niura-gmail spool cleanup   # shred orphaned spool files older than grace
 ```
 
 Purge zero-fills and deletes every pending spool file, marks those events
@@ -178,6 +179,19 @@ Purge zero-fills and deletes every pending spool file, marks those events
 `niura_quota_*`, `niura_spool_*`, `niura_alert_state`, latency/timestamps).
 `niura-gmail doctor` checks permissions, storage, transport, daemon and disk.
 Full playbook: `docs/OPERATIONS.md`.
+
+## 9b. Docker & Windows Task Scheduler
+
+```bash
+# Docker (Linux/macOS)
+docker compose up -d --build
+# put token.json / config.env / router.env (0600) into the niura-data volume
+```
+
+```powershell
+# Windows: run the daemon as a Scheduled Task at logon
+.\packaging\windows\install-task.ps1 -AppDir C:\niura-gmail-1.3.0 -HomeDir $env:USERPROFILE\.capy\niura
+```
 
 ## 10. Troubleshooting
 

@@ -111,6 +111,31 @@ class ServiceGmailExtrasTests(TempDirTestCase):
         self.assertEqual(self.svc.resolve_outbound_ref(thread_id=t1), second["id"])
         self.assertIsNone(self.svc.resolve_outbound_ref(message_id="nope", thread_id="nope"))
 
+    def test_digest_reuses_thread_for_shared_thread_key(self):
+        cfg = make_config(
+            self.tmpdir,
+            NIURA_FORCE_BATCH="true",
+            NIURA_BATCH_MAX="2",
+            NIURA_DAILY_LIMIT="10",
+        )
+        transport = MockTransport()
+        svc = NiuraService(cfg, transport=transport, clock=self.clock)
+        for i in range(4):
+            svc.enqueue(
+                {
+                    "sender": "Capy Agent",
+                    "kind": "summary",
+                    "title": "T%d" % i,
+                    "context": "x",
+                    "thread_key": "shared-thread",
+                }
+            )
+        result = svc.process_once()
+        self.assertEqual(result["digest_emails"], 2)
+        self.assertEqual(len(transport.sent), 2)
+        self.assertEqual(transport.sent[0]["thread_id"], transport.sent[1]["thread_id"])
+        self.assertIsNotNone(transport.sent[0]["thread_id"])
+
     def test_draft_does_not_consume_quota_or_send(self):
         res = self.svc.enqueue(
             {"sender": "Capy Agent", "kind": "request", "title": "Draft", "context": "x", "draft": True}
@@ -202,6 +227,7 @@ class ExtrasApiTests(TempDirTestCase):
         self.assertIn("Niura Gmail", html)
         self.assertIn("/v1/status", html)
         self.assertIn("/v1/spool/purge", html)
+        self.assertIn("/v1/spool/cleanup", html)
         code2, html2 = self._get("/")
         self.assertEqual(code2, 200)
         self.assertEqual(html, html2)

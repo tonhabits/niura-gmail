@@ -125,6 +125,14 @@ Alert codes: `quota_exhausted` (info), `transport_unconfigured` (warning), `queu
 {"ok": true, "files": 0, "bytes": 0, "max_files": 5000, "max_bytes": 134217728}
 ```
 
+## POST /v1/spool/cleanup
+
+Shreds unreferenced spool files older than the grace period (default `NIURA_ORPHAN_GRACE_SECONDS`, 300 s). Body `{"grace_seconds": 0}` overrides grace for this call.
+
+```json
+{"ok": true, "orphaned_removed": 1, "bytes_freed": 412, "spool_files": 0}
+```
+
 ## POST /v1/spool/purge
 
 Shreds all pending spool payloads; queued/deferred events become `failed` with `last_error: "spool_purged"`.
