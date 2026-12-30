@@ -7,14 +7,16 @@ Access tokens are cached in memory and never written to disk or logs.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from email.message import EmailMessage
-from email.utils import formatdate, make_msgid
+from email.header import Header
+from datetime import datetime, timezone
+from email.utils import format_datetime, formataddr
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -68,22 +70,59 @@ def build_mailme(
     to: str = TO_OWNER,
     from_email: str = "",
     thread_id: Optional[str] = None,
+    timestamp: Optional[float] = None,
 ) -> str:
-    """Return a base64url RFC 2822 message for Gmail ``messages.send``."""
-    msg = EmailMessage()
-    msg["To"] = to
-    if from_email:
-        msg["From"] = "%s <%s>" % (sender, from_email)
-    else:
-        msg["From"] = sender
-    msg["Subject"] = subject
-    msg["Date"] = formatdate(localtime=False)
-    msg["Message-ID"] = make_msgid(domain="niura-gmail.local")
-    msg["X-Niura-Gateway"] = "niura-gmaild/" + __version__
-    msg.set_content(text or "")
+    """Return a base64url RFC 2822 message for Gmail ``messages.send``.
+
+    Fully deterministic: Date, Message-ID, MIME boundary and base64 bodies are
+    derived from the inputs and the supplied timestamp (no nondeterministic
+    Message-ID or MIME boundary), so identical inputs produce byte-identical
+    MIME output.
+    """
+    ts = int(timestamp) if timestamp is not None else int(time.time())
+    material = "|".join(
+        [sender, to, from_email, subject, html, text, thread_id or "", str(ts)]
+    )
+    digest = hashlib.sha256(material.encode("utf-8")).hexdigest()
+    boundary = "niura-" + digest[:24]
+    from_value = formataddr((str(Header(sender, "utf-8")), from_email)) if from_email else formataddr((str(Header(sender, "utf-8")), ""))
+    headers = [
+        "From: %s" % from_value,
+        "To: %s" % to,
+        "Subject: %s" % (subject if all(ord(c) < 128 for c in subject) else Header(subject, "utf-8").encode()),
+        "Date: %s" % format_datetime(datetime.fromtimestamp(ts, tz=timezone.utc)),
+        "Message-ID: <niura-%s@niura-gmail.local>" % digest[:32],
+        "X-Niura-Gateway: niura-gmaild/" + __version__,
+        "MIME-Version: 1.0",
+    ]
+    text_b64 = base64.encodebytes((text or "").encode("utf-8")).decode("ascii")
     if html:
-        msg.add_alternative(html, subtype="html")
-    raw = msg.as_bytes()
+        html_b64 = base64.encodebytes(html.encode("utf-8")).decode("ascii")
+        lines = headers + [
+            'Content-Type: multipart/alternative; boundary="%s"' % boundary,
+            "",
+            "--" + boundary,
+            'Content-Type: text/plain; charset="utf-8"',
+            "Content-Transfer-Encoding: base64",
+            "",
+            text_b64.rstrip("\n"),
+            "--" + boundary,
+            'Content-Type: text/html; charset="utf-8"',
+            "Content-Transfer-Encoding: base64",
+            "",
+            html_b64.rstrip("\n"),
+            "--" + boundary + "--",
+            "",
+        ]
+    else:
+        lines = headers + [
+            'Content-Type: text/plain; charset="utf-8"',
+            "Content-Transfer-Encoding: base64",
+            "",
+            text_b64.rstrip("\n"),
+            "",
+        ]
+    raw = "\r\n".join(lines).encode("utf-8")
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
@@ -284,8 +323,10 @@ class GmailApiClient:
         kind: str = "summary",
         thread_id: Optional[str] = None,
         to: str = TO_OWNER,
+        now: Optional[float] = None,
     ) -> Dict[str, Any]:
         prof = self.profile()
+        ts = self._now() if now is None else now
         raw = build_mailme(
             sender=sender,
             subject=subject,
@@ -294,6 +335,7 @@ class GmailApiClient:
             to=to,
             from_email=prof.get("emailAddress", ""),
             thread_id=thread_id,
+            timestamp=ts,
         )
         body: Dict[str, Any] = {"raw": raw}
         if thread_id:
@@ -306,6 +348,62 @@ class GmailApiClient:
         if message_id:
             self._api("POST", "/messages/%s/modify" % message_id, {"addLabelIds": [label_id]})
         return {"id": message_id, "threadId": thread, "label": label_name}
+
+    def create_draft(
+        self,
+        sender: str,
+        subject: str,
+        html: str,
+        text: str,
+        kind: str = "summary",
+        thread_id: Optional[str] = None,
+        to: str = TO_OWNER,
+        now: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        prof = self.profile()
+        ts = self._now() if now is None else now
+        raw = build_mailme(
+            sender=sender,
+            subject=subject,
+            html=html,
+            text=text,
+            to=to,
+            from_email=prof.get("emailAddress", ""),
+            thread_id=thread_id,
+            timestamp=ts,
+        )
+        message: Dict[str, Any] = {"raw": raw}
+        if thread_id:
+            message["threadId"] = thread_id
+        created = self._api("POST", "/drafts", {"message": message})
+        msg = created.get("message") or {}
+        message_id = str(msg.get("id") or "")
+        thread = str(msg.get("threadId") or thread_id or "")
+        label_name = LABEL_NAMES.get(kind, LABEL_NAMES["summary"])
+        label_id = self.ensure_label(label_name)
+        if message_id:
+            try:
+                self._api("POST", "/messages/%s/modify" % message_id, {"addLabelIds": [label_id]})
+            except GmailApiError:
+                pass
+        return {
+            "id": message_id,
+            "threadId": thread,
+            "label": label_name,
+            "draftId": str(created.get("id") or ""),
+            "draft": True,
+        }
+
+    def list_labels(self) -> List[Dict[str, str]]:
+        labels = self._api("GET", "/labels").get("labels") or []
+        out: List[Dict[str, str]] = []
+        for label in labels:
+            name = str(label.get("name") or "")
+            lid = str(label.get("id") or "")
+            if lid:
+                self._label_cache[name] = lid
+            out.append({"id": lid, "name": name})
+        return sorted(out, key=lambda x: (x["name"], x["id"]))
 
     def list_messages(self, query: str, max_results: int = 20) -> List[Dict[str, str]]:
         res = self._api(
@@ -352,6 +450,43 @@ class GmailApiTransport:
             return QuotaExceededError(text[:160])
         return PermanentTransportError("http_%d" % exc.status, code="http_%d" % exc.status)
 
+    def create_draft(
+        self,
+        subject: str,
+        html: str,
+        text: str,
+        sender: str,
+        kind: str = "summary",
+        thread_id: Optional[str] = None,
+        now: Optional[float] = None,
+        **_: Any,
+    ) -> Dict[str, Any]:
+        try:
+            result = self.client.create_draft(
+                sender=sender,
+                subject=subject,
+                html=html,
+                text=text,
+                kind=kind,
+                thread_id=thread_id,
+                to=self.to,
+                now=now,
+            )
+        except GmailApiError as exc:
+            raise self._map_error(exc)
+        except ValueError:
+            raise PermanentTransportError("oauth_token_invalid", code="oauth_token_invalid")
+        except OSError:
+            raise TransportError("network_error", code="network_error", retryable=True)
+        return {
+            "transport": self.name,
+            "message_id": result.get("id"),
+            "thread_id": result.get("threadId"),
+            "label": result.get("label"),
+            "draft_id": result.get("draftId"),
+            "draft": True,
+        }
+
     def send(
         self,
         subject: str,
@@ -360,18 +495,33 @@ class GmailApiTransport:
         sender: str,
         kind: str = "summary",
         thread_id: Optional[str] = None,
+        draft: bool = False,
+        now: Optional[float] = None,
         **_: Any,
     ) -> Dict[str, Any]:
         try:
-            result = self.client.send_message(
-                sender=sender,
-                subject=subject,
-                html=html,
-                text=text,
-                kind=kind,
-                thread_id=thread_id,
-                to=self.to,
-            )
+            if draft:
+                result = self.client.create_draft(
+                    sender=sender,
+                    subject=subject,
+                    html=html,
+                    text=text,
+                    kind=kind,
+                    thread_id=thread_id,
+                    to=self.to,
+                    now=now,
+                )
+            else:
+                result = self.client.send_message(
+                    sender=sender,
+                    subject=subject,
+                    html=html,
+                    text=text,
+                    kind=kind,
+                    thread_id=thread_id,
+                    to=self.to,
+                    now=now,
+                )
         except GmailApiError as exc:
             raise self._map_error(exc)
         except ValueError:
@@ -384,6 +534,7 @@ class GmailApiTransport:
             "message_id": result.get("id"),
             "thread_id": result.get("threadId"),
             "label": result.get("label"),
+            "draft": bool(result.get("draft")),
         }
 
 

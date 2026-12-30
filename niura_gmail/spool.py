@@ -18,7 +18,7 @@ class Spool:
             pass
 
     def write(self, event_id: str, payload: Dict[str, Any]) -> Tuple[str, int, str]:
-        data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        data = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
         name = "%s.json" % event_id
         target = self.dir / name
         tmp = self.dir / (".%s.tmp" % event_id)

@@ -3,10 +3,10 @@ digest batching, retry/backoff and ZDR spool lifecycle.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import time
-import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -48,12 +48,26 @@ def _iso(ts: Optional[float]) -> Optional[str]:
     return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def canonical_json(obj: Any) -> str:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def deterministic_event_base(payload: Dict[str, Any], dedupe_key: Optional[str]) -> str:
+    material = canonical_json(payload) + "|" + (dedupe_key or "")
+    return "evt_" + hashlib.sha256(material.encode("utf-8")).hexdigest()[:16]
+
+
+def deterministic_batch_id(events: Sequence[Dict[str, Any]]) -> str:
+    material = "|".join(str(ev["id"]) for ev in events)
+    return "bat_" + hashlib.sha256(material.encode("utf-8")).hexdigest()[:12]
+
+
 def new_event_id() -> str:
-    return "evt_" + uuid.uuid4().hex[:16]
+    return "evt_" + hashlib.sha256(b"").hexdigest()[:16]
 
 
 def new_batch_id() -> str:
-    return "bat_" + uuid.uuid4().hex[:12]
+    return "bat_" + hashlib.sha256(b"").hexdigest()[:12]
 
 
 def _require_str(value: Any, name: str, max_len: int, required: bool = False) -> str:
@@ -74,15 +88,16 @@ class NiuraService:
     def __init__(self, config: Config, transport: Any = None, clock: Any = None):
         self.config = config
         self.config.validate()
+        self.clock = clock or time.time
         self.db = Database(config.db_path)
         self.spool = Spool(config.spool_dir)
         self.audit = AuditLog(
             config.audit_log,
             max_bytes=config.audit_max_bytes,
             backups=config.audit_backups,
+            clock=self.clock,
         )
         self.quota = QuotaGovernor(self.db, config.daily_limit, config.reset_utc_hour)
-        self.clock = clock or time.time
         self._db_lock = threading.RLock()
         self._process_lock = threading.Lock()
         self._started_at = float(self.clock())
@@ -119,6 +134,11 @@ class NiuraService:
         text_body = _require_str(data.get("text"), "text", MAX_PAYLOAD_BYTES)
         recommendation = _require_str(data.get("recommendation"), "recommendation", 4000)
         extra = _require_str(data.get("extra"), "extra", MAX_PAYLOAD_BYTES)
+        thread_key = _require_str(data.get("thread_key"), "thread_key", 200).strip()
+        draft_raw = data.get("draft", False)
+        if not isinstance(draft_raw, bool):
+            raise ValidationError("draft must be a boolean")
+        draft = draft_raw
         if not (title or html_body or context or text_body):
             raise ValidationError("title or context/html/text is required")
 
@@ -167,6 +187,8 @@ class NiuraService:
             "options": options,
             "recommendation": recommendation,
             "extra": extra,
+            "thread_key": thread_key,
+            "draft": draft,
         }
         size = len(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
         if size > MAX_PAYLOAD_BYTES:
@@ -186,23 +208,47 @@ class NiuraService:
                         "dedupe_key": dedupe_key,
                         "duplicate": True,
                     }
+            base_id = deterministic_event_base(payload, dedupe_key)
+            event_id = base_id
+            with self.db.connect() as conn:
+                existing_ids = {
+                    row["id"]
+                    for row in conn.execute(
+                        "SELECT id FROM events WHERE id = ? OR id LIKE ?", (base_id, base_id + "-%")
+                    ).fetchall()
+                }
+            suffix = 2
+            while event_id in existing_ids:
+                event_id = "%s-%d" % (base_id, suffix)
+                suffix += 1
             incoming_bytes = len(
-                json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
             )
             if (
                 self.spool.count() >= self.config.max_spool_files
                 or self.spool.total_bytes() + incoming_bytes > self.config.max_spool_bytes
             ):
                 raise CapacityError("spool limit reached")
-            event_id = new_event_id()
             sha256, size, spool_name = self.spool.write(event_id, payload)
             try:
                 with self.db.connect() as conn:
                     conn.execute(
                         "INSERT INTO events (id, dedupe_key, kind, priority, status, payload_sha256, "
-                        "payload_size, spool_name, created_at, updated_at, attempts) "
-                        "VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, 0)",
-                        (event_id, dedupe_key, payload["kind"], priority, sha256, size, spool_name, now, now),
+                        "payload_size, spool_name, created_at, updated_at, attempts, thread_key, draft) "
+                        "VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, 0, ?, ?)",
+                        (
+                            event_id,
+                            dedupe_key,
+                            payload["kind"],
+                            priority,
+                            sha256,
+                            size,
+                            spool_name,
+                            now,
+                            now,
+                            payload.get("thread_key") or None,
+                            1 if payload.get("draft") else 0,
+                        ),
                     )
             except Exception as exc:
                 self.spool.shred(spool_name)
@@ -251,6 +297,8 @@ class NiuraService:
         return [dict(r) for r in rows]
 
     def _next_batch_group(self, due: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        if due[0].get("draft"):
+            return [due[0]]
         kind = due[0]["kind"]
         same_kind = [ev for ev in due if ev["kind"] == kind]
         return list(same_kind[: self.config.batch_max])
@@ -266,6 +314,7 @@ class NiuraService:
             "batch_id",
             "spool_name",
             "updated_at",
+            "thread_id",
         }
         keys = [k for k in fields if k in allowed]
         sql = "UPDATE events SET %s WHERE id = ?" % ", ".join("%s = ?" % k for k in keys)
@@ -431,7 +480,7 @@ class NiuraService:
             return {"outcome": "failed", "failed": failed}
 
         is_digest = len(loaded) > 1
-        batch_id = new_batch_id() if is_digest else None
+        batch_id = deterministic_batch_id([ev for ev, _ in loaded]) if is_digest else None
         try:
             if is_digest:
                 subject, html_body, plain = render_digest(
@@ -449,16 +498,38 @@ class NiuraService:
             return {"outcome": "failed", "failed": failed}
 
         batch_mode_label = "summary"
+        resolved_thread_id = None
+        draft_mode = False
         if not is_digest:
-            batch_mode_label = str(loaded[0][1].get("kind") or "summary")
+            first_payload = loaded[0][1]
+            batch_mode_label = str(first_payload.get("kind") or "summary")
+            thread_key = str(first_payload.get("thread_key") or "").strip()
+            if thread_key:
+                resolved_thread_id = self._lookup_thread_id(thread_key)
+            draft_mode = bool(first_payload.get("draft")) and hasattr(self._transport, "create_draft")
         try:
-            self._transport.send(
-                subject=subject,
-                html=html_body,
-                text=plain,
-                sender=sender,
-                kind=batch_mode_label,
-            )
+            if draft_mode:
+                transport_info = self._transport.create_draft(
+                    subject=subject,
+                    html=html_body,
+                    text=plain,
+                    sender=sender,
+                    kind=batch_mode_label,
+                    thread_id=resolved_thread_id,
+                    now=now,
+                )
+            else:
+                transport_info = self._transport.send(
+                    subject=subject,
+                    html=html_body,
+                    text=plain,
+                    sender=sender,
+                    kind=batch_mode_label,
+                    thread_id=resolved_thread_id,
+                    thread_key=(str(loaded[0][1].get("thread_key") or "").strip() or None) if not is_digest else None,
+                    draft=bool(not is_digest and loaded[0][1].get("draft")),
+                    now=now,
+                )
         except QuotaExceededError:
             self.quota.mark_exhausted(now)
             until = next_reset(now, self.config.reset_utc_hour)
@@ -484,7 +555,12 @@ class NiuraService:
                 loaded, now, "unexpected_transport_error", batch_id, failed
             )
 
-        self.quota.record_sent(now, 1)
+        info = transport_info if isinstance(transport_info, dict) else {}
+        thread_id = str(info.get("thread_id") or resolved_thread_id or "")
+        message_id = str(info.get("message_id") or "")
+        is_draft = bool(info.get("draft")) or draft_mode
+        self.quota.record_sent(now, 0 if is_draft else 1)
+        audit_transport = self.transport_name + (":draft" if is_draft else "")
         for ev, _ in loaded:
             self._update_event(
                 ev["id"],
@@ -498,8 +574,18 @@ class NiuraService:
                     "last_error": None,
                     "batch_id": batch_id,
                     "spool_name": None,
+                    "thread_id": thread_id or None,
                 },
             )
+            if message_id:
+                ref_key = message_id if len(loaded) == 1 else "%s:%s" % (message_id, ev["id"])
+                with self._db_lock:
+                    with self.db.connect() as conn:
+                        conn.execute(
+                            "INSERT OR REPLACE INTO outbound_refs (message_id, event_id, thread_id, kind, created_at) "
+                            "VALUES (?, ?, ?, ?, ?)",
+                            (ref_key, ev["id"], thread_id or None, ev["kind"], now),
+                        )
             self.audit.log(
                 "sent",
                 event_id=ev["id"],
@@ -508,7 +594,7 @@ class NiuraService:
                 sha256=ev["payload_sha256"],
                 size=ev["payload_size"],
                 status="sent",
-                transport=self.transport_name,
+                transport=audit_transport,
                 batch_id=batch_id,
             )
             if ev.get("spool_name") and self.spool.shred(ev["spool_name"]):
@@ -643,6 +729,136 @@ class NiuraService:
                 )
         return {"replayed": replayed, "skipped": skipped}
 
+    def _lookup_thread_id(self, thread_key: str) -> Optional[str]:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT thread_id FROM events WHERE thread_key = ? AND thread_id IS NOT NULL "
+                "AND thread_id != '' ORDER BY sent_at DESC, rowid DESC LIMIT 1",
+                (thread_key,),
+            ).fetchone()
+        if row is None or not row["thread_id"]:
+            return None
+        return str(row["thread_id"])
+
+    def resolve_outbound_ref(
+        self,
+        message_id: Optional[str] = None,
+        thread_id: Optional[str] = None,
+        kartu: Optional[str] = None,
+    ) -> Optional[str]:
+        with self.db.connect() as conn:
+            if kartu:
+                row = conn.execute("SELECT id FROM events WHERE id = ?", (kartu,)).fetchone()
+                if row is not None:
+                    return str(row["id"])
+                row = conn.execute(
+                    "SELECT event_id FROM outbound_refs WHERE message_id = ? OR message_id LIKE ? "
+                    "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                    (kartu, kartu + ":%"),
+                ).fetchone()
+                if row is not None:
+                    return str(row["event_id"])
+            if message_id:
+                row = conn.execute(
+                    "SELECT event_id FROM outbound_refs WHERE message_id = ? OR message_id LIKE ? "
+                    "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                    (message_id, message_id + ":%"),
+                ).fetchone()
+                if row is not None:
+                    return str(row["event_id"])
+            if thread_id:
+                row = conn.execute(
+                    "SELECT event_id FROM outbound_refs WHERE thread_id = ? "
+                    "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                    (thread_id,),
+                ).fetchone()
+                if row is not None:
+                    return str(row["event_id"])
+        return None
+
+    def purge_spool(self, now: Optional[float] = None) -> Dict[str, Any]:
+        now = float(self.clock()) if now is None else float(now)
+        with self._db_lock:
+            with self.db.connect() as conn:
+                rows = conn.execute(
+                    "SELECT id, kind, priority, status, payload_sha256, payload_size, spool_name "
+                    "FROM events WHERE spool_name IS NOT NULL AND status IN ('queued', 'deferred')"
+                ).fetchall()
+            purged = 0
+            for row in rows:
+                if row["spool_name"] and self.spool.shred(row["spool_name"]):
+                    purged += 1
+                self._update_event(
+                    row["id"],
+                    {
+                        "status": "failed",
+                        "updated_at": now,
+                        "next_attempt_at": None,
+                        "last_error": "spool_purged",
+                        "spool_name": None,
+                    },
+                )
+                self.audit.log(
+                    "failed",
+                    event_id=row["id"],
+                    kind=row["kind"],
+                    priority=row["priority"],
+                    sha256=row["payload_sha256"],
+                    size=row["payload_size"],
+                    status="failed",
+                    transport=self.transport_name,
+                    error_code="spool_purged",
+                )
+                self.audit.log(
+                    "shred",
+                    event_id=row["id"],
+                    sha256=row["payload_sha256"],
+                    size=row["payload_size"],
+                    status="failed",
+                    reason="spool_purged",
+                )
+            referenced = set()
+            with self.db.connect() as conn:
+                for row in conn.execute("SELECT spool_name FROM events WHERE spool_name IS NOT NULL").fetchall():
+                    referenced.add(row["spool_name"])
+            orphans = 0
+            for name in self.spool.files():
+                if name not in referenced:
+                    if self.spool.shred(name):
+                        orphans += 1
+                        self.audit.log("shred", size=0, status="orphan", reason="spool_purged")
+        return {"purged_events": len(rows), "purged_files": purged, "orphan_files": orphans, "spool_files": self.spool.count()}
+
+    def labels(self) -> Dict[str, Any]:
+        from .gmail_api import LABEL_NAMES
+
+        names = list(LABEL_NAMES.values())
+        client = getattr(self._transport, "client", None)
+        if client is not None and hasattr(client, "list_labels"):
+            try:
+                remote = client.list_labels()
+                present = {str(l.get("name")) for l in remote if str(l.get("name", "")).startswith("Niura/")}
+                return {
+                    "transport": self.transport_name,
+                    "labels": [{"name": n, "present": n in present} for n in names],
+                    "remote": remote,
+                }
+            except Exception as exc:
+                return {"transport": self.transport_name, "labels": [{"name": n, "present": False} for n in names], "error": type(exc).__name__}
+        return {
+            "transport": self.transport_name,
+            "labels": [{"name": n, "present": self.transport_name in ("apps_script", "mock")} for n in names],
+            "error": None if self.transport_name in ("apps_script", "mock") else "transport_unconfigured",
+        }
+
+    def spool_status(self) -> Dict[str, Any]:
+        return {
+            "files": self.spool.count(),
+            "bytes": self.spool.total_bytes(),
+            "max_files": self.config.max_spool_files,
+            "max_bytes": self.config.max_spool_bytes,
+        }
+
     def _queue_counts(self) -> Tuple[Dict[str, int], Dict[str, Dict[str, int]], int]:
         by_status = {s: 0 for s in VALID_STATUSES}
         by_kind = {k: {s: 0 for s in VALID_STATUSES} for k in VALID_KINDS}
@@ -776,6 +992,7 @@ class NiuraService:
             },
             "spool_files": self.spool.count(),
             "spool_bytes": self.spool.total_bytes(),
+            "spool_limits": {"max_files": self.config.max_spool_files, "max_bytes": self.config.max_spool_bytes},
             "alerts": self.alerts(now),
             "oldest_pending_at": _iso(oldest),
             "last_sent_at": _iso(self._last_sent_at()),
@@ -875,13 +1092,13 @@ class NiuraService:
         sql = (
             "SELECT id, dedupe_key, kind, priority, status, payload_sha256, payload_size, "
             "spool_name, created_at, updated_at, attempts, next_attempt_at, sent_at, transport, "
-            "last_error, batch_id FROM events"
+            "last_error, batch_id, thread_id, thread_key, draft FROM events"
         )
         params: List[Any] = []
         if status is not None:
             sql += " WHERE status = ?"
             params.append(status)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+        sql += " ORDER BY created_at DESC, rowid DESC LIMIT ?"
         params.append(limit_i)
         with self.db.connect() as conn:
             rows = conn.execute(sql, params).fetchall()
@@ -905,6 +1122,9 @@ class NiuraService:
                     "transport": row["transport"],
                     "last_error": row["last_error"],
                     "batch_id": row["batch_id"],
+                    "thread_id": row["thread_id"],
+                    "thread_key": row["thread_key"],
+                    "draft": bool(row["draft"]),
                 }
             )
         return {"events": items, "count": len(items)}

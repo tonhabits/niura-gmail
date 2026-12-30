@@ -1,0 +1,162 @@
+# Niura Gmail App
+
+`niura-gmail` is the deterministic, self-managing application layer on top of
+`niura-gmaild`. One binary/launcher manages the daemon, native Gmail OAuth,
+versions, labels, the ZDR spool, and the local panel.
+
+## Entrypoints
+
+| Launcher | Purpose |
+| --- | --- |
+| `bin/niura-gmail` | Main app CLI (start/stop/status/panel/oauth/versions/spool/labels + delegated queue commands) |
+| `bin/niura-gmail-app` | Alias of `bin/niura-gmail` |
+| `bin/niura-gmaild` | Daemon only (used by `start`, systemd, or `niura-gmail daemon`) |
+| `bin/niura-gmail-ctl` | Low-level queue CLI (enqueue/status/flush/quota/replay/poll/doctor) |
+| `bin/owner-mail-niura` | Drop-in `owner-mail.py` flag adapter |
+
+Installed via `pip install .` the entrypoints are `niura-gmail`,
+`niura-gmaild`, and `niura-gmail-ctl`.
+
+## App commands
+
+```bash
+niura-gmail start [--host H] [--port P] [--transport T] [--wait S]
+niura-gmail stop
+niura-gmail restart
+niura-gmail status            # daemon pid, health, transport, quota, queue, alerts, panel URL
+niura-gmail panel [--start]   # print http://127.0.0.1:8790/panel (optionally start daemon)
+niura-gmail daemon            # run in foreground (for systemd or debugging)
+
+niura-gmail oauth start --client-json client.json [--port 8791] [--manual] [--no-browser]
+niura-gmail oauth status [--remote]
+niura-gmail oauth logout
+
+niura-gmail versions list
+niura-gmail versions install --archive niura-gmail-1.2.0-linux-x86_64.tar.gz [--activate]
+niura-gmail versions reinstall --archive ...
+niura-gmail versions switch 1.2.0
+niura-gmail versions rollback
+niura-gmail versions remove 1.1.0
+
+niura-gmail spool status
+niura-gmail spool purge       # shred all pending payloads (ZDR)
+
+niura-gmail labels            # Niura/Request, Niura/Summary, Niura/Daily presence
+niura-gmail enqueue ...       # delegated to niura-gmail-ctl (also mail/flush/quota/replay/poll/doctor)
+```
+
+Global flags: `--home DIR` (override `NIURA_HOME`), `--version`.
+
+## State layout
+
+```
+$NIURA_HOME/                     (0700)
+  queue.db, queue.db-wal, ...    SQLite queue metadata (0600)
+  spool/                         temporary ZDR payloads (0700/0600), shredded after send/fail
+  audit.log[.1..N]               metadata-only audit log (0600), size-rotated
+  token.json                     OAuth token (0600, override NIURA_OAUTH_TOKEN)
+  config.env                     optional key=value config (0600)
+  run/niura-gmaild.pid           background daemon pid (0600)
+  logs/daemon.log                background daemon log (0600)
+  versions/
+    <version>/                   installed app copies (release manifest + version.json)
+    current -> <version>         active version symlink (POSIX) + current.json fallback
+    history.json                 switch history for rollback
+```
+
+Data (`queue.db`, `spool/`, `audit.log`, `token.json`, `config.env`) always
+lives at the root of `NIURA_HOME`, so installing, switching, reinstalling or
+rolling back versions never touches queue contents, spooled payloads, tokens,
+or settings.
+
+### Version safety
+
+- `install` accepts a release archive (`.tar.gz` / `.zip`) or a local directory
+  (copied with the same manifest as release builds). Unsafe archive members
+  (absolute paths, `..`) are rejected (`unsafe_archive`).
+- Installing a version that already exists with identical content is a no-op
+  (`already_installed: true`); differing content returns `version_exists` — use
+  `reinstall`.
+- The first installed version becomes `current`; later installs require
+  `--activate` or an explicit `switch`.
+- `rollback` returns to the previous installed version from `history.json`.
+
+## Native Gmail OAuth
+
+`niura-gmail oauth start --client-json PATH` runs the Google Desktop-app
+consent flow:
+
+1. Reads `client_id` / `client_secret` from a Google OAuth client JSON
+   (`installed` or `web` section, or flat keys).
+2. Builds an authorization URL for scopes
+   `https://www.googleapis.com/auth/gmail.send` and
+   `https://www.googleapis.com/auth/gmail.modify`, with a deterministic `state`
+   (SHA-256 of `client_id|redirect_uri|5-minute time bucket`, no RNG).
+3. Listens on `http://127.0.0.1:8791/` for the redirect (or `--manual` to paste
+   the redirect URL / code on headless machines).
+4. Exchanges the code at `https://oauth2.googleapis.com/token` and writes
+   `$NIURA_HOME/token.json` (`0600`) with `{client_id, client_secret,
+   refresh_token, token_uri, scopes, obtained_at}` — the same format
+   `~/.capy/bin/gmail_oauth.py` produces, and readable by the daemon via
+   `NIURA_OAUTH_TOKEN`.
+5. `oauth status [--remote]` checks token presence/permissions and optionally
+   calls the Gmail profile endpoint. `oauth logout` removes the token file.
+
+Access tokens are cached in memory only and never written to disk or logs.
+
+## Gmail services beyond sending
+
+- **Labels**: each message is labelled `Niura/Request`, `Niura/Summary`, or
+  `Niura/Daily` (`users.messages.modify`; labels are created on first use).
+  `GET /v1/labels` / `niura-gmail labels` reports presence.
+- **Threads**: send with `thread_key` to reuse the Gmail `threadId` of the
+  previous message for that key; the resolved `thread_id` is stored as
+  metadata and returned by `GET /v1/events`.
+- **Drafts**: send with `draft: true` (CLI `--draft`) to create a Gmail draft
+  (`users.drafts.create`) instead of sending; drafts are labelled, do not
+  consume send quota, and are audited as `gmail_api:draft`.
+- **Reply routing**: outbound `message_id`/`thread_id` are recorded in the
+  `outbound_refs` metadata table; the inbound poller resolves the originating
+  event by `Kartu: <event_id>`, reply `message_id`, or `thread_id` and includes
+  `event_id` in the forwarded router payload.
+- **ZDR spool control**: `GET /v1/spool`, `POST /v1/spool/purge`,
+  `niura-gmail spool status|purge` show limits and shred pending payloads
+  (events become `failed` with `last_error=spool_purged`).
+
+## Local panel
+
+`GET http://127.0.0.1:8790/panel` (also `/`) serves a self-contained static
+HTML panel with no external assets:
+
+- health/transport/version/uptime, quota usage and reset time, queue counts,
+  alerts, `Niura/*` label presence, ZDR spool files/bytes/limits, recent events
+  (metadata only);
+- actions: refresh, flush queue (`POST /v1/flush`), replay failed/deferred
+  (`POST /v1/replay`), purge spool (`POST /v1/spool/purge` with confirm);
+- optional API token field (stored in browser `localStorage`) when
+  `NIURA_API_TOKEN` is enabled.
+
+## Determinism contract
+
+Niura Gmail is deterministic by construction (verified by
+`ops/determinism_test.py` and `tests/test_determinism.py`):
+
+- **No RNG** in app code: no `uuid`, `random`, `secrets`, `os.urandom`, or
+  randomized `Message-ID`/MIME boundaries.
+- **Event IDs** = `evt_` + first 16 hex of `sha256(canonical_json(payload) +
+  "|" + dedupe_key)`; identical content without a dedupe key gets a stable
+  `-2`, `-3`, … suffix. Canonical JSON uses sorted keys and compact separators.
+- **Batch IDs** = `bat_` + first 12 hex of `sha256("|".join(event_ids))`.
+- **Ordering** is stable: due order `priority DESC, created_at ASC, rowid ASC`;
+  event listing `created_at DESC, rowid DESC`; labels sorted by `(name, id)`.
+- **Email MIME** is deterministic: `Date` from the service clock, `Message-ID`
+  = `<niura-<sha256[:32]>@niura-gmail.local>`, boundary =
+  `niura-<sha256[:24]>`, base64 bodies with fixed line wrapping.
+- **Audit timestamps** come from the injected service clock, so identical runs
+  with a fixed clock produce byte-identical `audit.log`.
+- **Reproducible builds**: `tools/build_release.py --source-date-epoch N`
+  (fallback `SOURCE_DATE_EPOCH`, default `315532800`) produces byte-identical
+  Linux `.tar.gz` + Windows `.zip` + `.sha256`; gzip header mtime = epoch and
+  empty filename, tar USTAR with uid/gid 0 and empty names, zip fixed
+  `date_time` and `external_attr`, sorted entries, fixed modes.
+- **JSON output** from the app uses `sort_keys=True` for stable byte output.

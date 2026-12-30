@@ -63,11 +63,12 @@ class QueueWorker(threading.Thread):
 
 
 class InboundWorker(threading.Thread):
-    def __init__(self, config: Config, stop_event: threading.Event, client: Any = None):
+    def __init__(self, config: Config, stop_event: threading.Event, client: Any = None, resolver: Any = None):
         super().__init__(name="niura-inbound-worker", daemon=True)
         self.config = config
         self.stop_event = stop_event
         self.client = client
+        self.resolver = resolver
         if self.client is None:
             from .gmail_api import GmailApiClient
 
@@ -83,6 +84,7 @@ class InboundWorker(threading.Thread):
             self.client,
             webhook_url=self.config.router_webhook,
             query=self.config.poll_query,
+            resolver=self.resolver,
         )
         while not self.stop_event.is_set():
             try:
@@ -129,7 +131,7 @@ def run(
     )
     worker = QueueWorker(service, wake_event, stop_event, config.tick_seconds)
     worker.start()
-    inbound = InboundWorker(config, stop_event)
+    inbound = InboundWorker(config, stop_event, resolver=service.resolve_outbound_ref)
     inbound.start()
 
     def _request_stop(signum: int, frame: Any) -> None:

@@ -23,6 +23,8 @@ Enqueue a card. `202 Accepted` when created, `200 OK` on a dedupe hit.
 | `extra` | string | Extra markdown appended at the bottom. |
 | `priority` | int 0–1000 | Defaults: request 30, report 20, summary 10. |
 | `dedupe_key` | string ≤200 | Idempotency key; empty string is treated as absent. |
+| `thread_key` | string ≤200 | Reuse the Gmail `threadId` of the last message sent with this key. |
+| `draft` | bool | Create a Gmail draft (`users.drafts.create`) instead of sending; no quota consumed. |
 
 Response:
 
@@ -95,6 +97,38 @@ Query: `status` (optional), `limit` (1–500, default 100). Returns metadata onl
 {"ok": true, "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0}}
 ```
 
+## GET /v1/alerts
+
+```json
+{"ok": true, "alerts": [{"code": "queue_stalled", "severity": "critical", "message": "3 pending events older than 600s"}]}
+```
+
+Alert codes: `quota_exhausted` (info), `transport_unconfigured` (warning), `queue_stalled` (critical), `spool_high` (warning), `recent_failures` (warning).
+
+## GET /v1/labels
+
+```json
+{"ok": true, "transport": "gmail_api", "labels": [{"name": "Niura/Request", "present": true}, {"name": "Niura/Summary", "present": true}, {"name": "Niura/Daily", "present": true}]}
+```
+
+## GET /v1/spool
+
+```json
+{"ok": true, "files": 0, "bytes": 0, "max_files": 5000, "max_bytes": 134217728}
+```
+
+## POST /v1/spool/purge
+
+Shreds all pending spool payloads; queued/deferred events become `failed` with `last_error: "spool_purged"`.
+
+```json
+{"ok": true, "purged_events": 2, "purged_files": 2, "orphan_files": 0, "spool_files": 0}
+```
+
+## GET /panel
+
+Self-contained static HTML panel (no external assets). `/` serves the same page.
+
 ## GET /healthz
 
 Always unauthenticated. `200`:
@@ -114,6 +148,7 @@ Prometheus text format:
 - `niura_quota_used`, `niura_quota_limit`, `niura_quota_remaining`, `niura_quota_exhausted`
 - `niura_spool_files`, `niura_uptime_seconds`
 - `niura_http_requests_total{method,endpoint,code}`
+- `niura_daemon_start_time_seconds`, `niura_queue_pending`, `niura_queue_oldest_pending_seconds`, `niura_spool_bytes`, `niura_last_tick_timestamp_seconds`, `niura_last_sent_timestamp_seconds`, `niura_alert_state{code}`
 
 ## Error codes
 
@@ -125,5 +160,6 @@ Prometheus text format:
 | 401 | `unauthorized` | Missing/invalid bearer token. |
 | 404 | `not_found` | Unknown route. |
 | 413 | `payload_too_large` | `Content-Length` over 4 MiB. |
+| 429 | `spool_full` | ZDR spool file/byte limit reached; retry after delivery drains. |
 | 500 | `internal_error` | Unexpected server fault. |
 | 503 | `unavailable` | `/healthz` storage failure. |

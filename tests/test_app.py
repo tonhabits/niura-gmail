@@ -1,0 +1,380 @@
+import io
+import json
+import os
+import socket
+import stat
+import sys
+import time
+import unittest
+import urllib.request
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from niura_gmail import app as app_mod
+from niura_gmail import oauth
+from niura_gmail.config import Config
+from niura_gmail.service import NiuraService
+from niura_gmail.transport import MockTransport
+
+from _helpers import TempDirTestCase
+from test_gmail_api import FakeResponse
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TOOLS = REPO_ROOT / "tools"
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+import build_release  # noqa: E402
+
+
+def free_port() -> int:
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+class OAuthTests(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client_json = Path(self.tmpdir) / "client.json"
+        self.client_json.write_text(
+            json.dumps(
+                {
+                    "installed": {
+                        "client_id": "cid-123",
+                        "client_secret": "csec-456",
+                        "auth_uri": oauth.AUTH_URI,
+                        "token_uri": oauth.TOKEN_URI,
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.token_path = Path(self.tmpdir) / "token.json"
+
+    def test_deterministic_state_and_auth_url(self):
+        s1 = oauth.deterministic_state("cid-123", "http://127.0.0.1:8791/", now=1767225600)
+        s2 = oauth.deterministic_state("cid-123", "http://127.0.0.1:8791/", now=1767225600)
+        s3 = oauth.deterministic_state("cid-123", "http://127.0.0.1:8791/", now=1767225600 + 300)
+        self.assertEqual(s1, s2)
+        self.assertNotEqual(s1, s3)
+        self.assertEqual(len(s1), 16)
+        client = oauth.load_client_json(self.client_json)
+        url = oauth.build_auth_url(client, "http://127.0.0.1:8791/", s1)
+        self.assertIn("accounts.google.com/o/oauth2/v2/auth", url)
+        self.assertIn("client_id=cid-123", url)
+        self.assertIn("state=" + s1, url)
+        self.assertIn("access_type=offline", url)
+        self.assertIn("prompt=consent", url)
+        self.assertNotIn("csec-456", url)
+
+    def test_load_client_json_validation(self):
+        bad = Path(self.tmpdir) / "bad.json"
+        bad.write_text(json.dumps({"installed": {"client_id": "x"}}), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            oauth.load_client_json(bad)
+
+    def test_parse_redirect_input(self):
+        code, state = oauth.parse_redirect_input("http://127.0.0.1:8791/?code=abc&state=xyz")
+        self.assertEqual((code, state), ("abc", "xyz"))
+        code2, state2 = oauth.parse_redirect_input("code=abc&state=xyz")
+        self.assertEqual((code2, state2), ("abc", "xyz"))
+        code3, state3 = oauth.parse_redirect_input("bare-code")
+        self.assertEqual((code3, state3), ("bare-code", None))
+        self.assertEqual(oauth.parse_redirect_input(""), (None, None))
+
+    def test_exchange_code_writes_private_token(self):
+        calls = []
+
+        def fake_urlopen(req, timeout=None):
+            calls.append(req.full_url)
+            return FakeResponse(
+                200,
+                {"refresh_token": "rt-new", "scope": oauth.SCOPES, "access_token": "at", "expires_in": 3600},
+            )
+
+        client = oauth.load_client_json(self.client_json)
+        token = oauth.exchange_code(client, "code1", "http://127.0.0.1:8791/", urlopen=fake_urlopen, now=1767225600)
+        self.assertEqual(token["refresh_token"], "rt-new")
+        self.assertEqual(token["client_id"], "cid-123")
+        self.assertEqual(token["obtained_at"], 1767225600)
+        self.assertEqual(calls, [oauth.TOKEN_URI])
+        oauth.write_token(self.token_path, token)
+        self.assertEqual(stat.S_IMODE(os.stat(self.token_path).st_mode), 0o600)
+        st = oauth.token_status(self.token_path)
+        self.assertTrue(st["ok"])
+        self.assertEqual(st["mode"], "0o600")
+        self.assertTrue(st["fields_present"])
+
+    def test_exchange_code_error_and_missing_refresh(self):
+        client = oauth.load_client_json(self.client_json)
+        with self.assertRaises(RuntimeError):
+            oauth.exchange_code(
+                client, "c", "http://127.0.0.1:8791/", urlopen=lambda req, timeout=None: FakeResponse(400, {"error": "bad"})
+            )
+        with self.assertRaises(RuntimeError):
+            oauth.exchange_code(
+                client, "c", "http://127.0.0.1:8791/", urlopen=lambda req, timeout=None: FakeResponse(200, {"access_token": "a"})
+            )
+
+    def test_manual_consent_flow(self):
+        now = 1767225600
+        state = oauth.deterministic_state("cid-123", "http://127.0.0.1:8791/", now=now)
+        prompts = []
+        printed = []
+
+        def fake_input(prompt):
+            prompts.append(prompt)
+            return "http://127.0.0.1:8791/?code=manual-code&state=" + state
+
+        def fake_urlopen(req, timeout=None):
+            body = req.data.decode()
+            self.assertIn("code=manual-code", body)
+            return FakeResponse(200, {"refresh_token": "rt-manual", "scope": oauth.SCOPES})
+
+        result = oauth.run_consent(
+            self.client_json,
+            self.token_path,
+            port=8791,
+            manual=True,
+            urlopen=fake_urlopen,
+            now=now,
+            input_fn=fake_input,
+            print_fn=printed.append,
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["mode"], "manual")
+        self.assertEqual(len(prompts), 1)
+        self.assertTrue(any("accounts.google.com" in line for line in printed))
+        self.assertEqual(json.loads(self.token_path.read_text())["refresh_token"], "rt-manual")
+        self.assertEqual(stat.S_IMODE(os.stat(self.token_path).st_mode), 0o600)
+
+    def test_manual_state_mismatch_rejected(self):
+        with self.assertRaises(RuntimeError):
+            oauth.run_consent(
+                self.client_json,
+                self.token_path,
+                manual=True,
+                now=1767225600,
+                input_fn=lambda p: "http://127.0.0.1:8791/?code=x&state=wrong",
+                print_fn=lambda s: None,
+                urlopen=lambda req, timeout=None: FakeResponse(200, {"refresh_token": "rt"}),
+            )
+        self.assertFalse(self.token_path.exists())
+
+    def test_token_status_missing_and_logout(self):
+        st = oauth.token_status(Path(self.tmpdir) / "nope.json")
+        self.assertFalse(st["ok"])
+        self.assertEqual(st["error"], "token_missing")
+        oauth.write_token(self.token_path, {"client_id": "a", "client_secret": "b", "refresh_token": "c"})
+        out = oauth.logout(self.token_path)
+        self.assertTrue(out["removed"])
+        self.assertFalse(self.token_path.exists())
+
+
+class AppCliTestBase(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        self.home = Path(self.tmpdir) / "niura"
+        self.env = {
+            "NIURA_HOME": str(self.home),
+            "NIURA_MAIL_ENV": str(Path(self.tmpdir) / "absent.env"),
+            "NIURA_TRANSPORT": "mock",
+            "NIURA_PORT": str(free_port()),
+            "NIURA_HOST": "127.0.0.1",
+            "NIURA_OAUTH_TOKEN": str(Path(self.tmpdir) / "absent-token.json"),
+        }
+        self._patch = mock.patch.dict(os.environ, self.env, clear=False)
+        self._patch.start()
+
+    def tearDown(self):
+        self._patch.stop()
+        super().tearDown()
+
+    def run_app(self, argv):
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = app_mod.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+
+class VersionsTests(AppCliTestBase):
+    def _archive(self, version, out_name):
+        out_dir = Path(self.tmpdir) / out_name
+        built = build_release.build(version=version, out_dir=out_dir, epoch=1767225600)
+        return built[0], built[1]
+
+    def test_install_switch_reinstall_rollback_and_data_safe(self):
+        tar1, zip1 = self._archive("1.2.0", "d1")
+        tar2, _ = self._archive("1.2.1", "d2")
+        self.home.mkdir(parents=True, exist_ok=True)
+        data_file = self.home / "queue.db"
+        data_file.write_bytes(b"user-data-must-survive")
+
+        code, out, err = self.run_app(["--home", str(self.home), "versions", "install", "--archive", str(tar1)])
+        self.assertEqual(code, 0, err)
+        res = json.loads(out)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["version"], "1.2.0")
+        self.assertEqual(res["current"], "1.2.0")
+        self.assertTrue((self.home / "versions" / "1.2.0" / "niura_gmail" / "app.py").is_file())
+
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "install", "--archive", str(zip1)])
+        self.assertEqual(code, 0)
+        self.assertTrue(json.loads(out)["already_installed"])
+
+        import tarfile as _tarfile
+
+        modified = Path(self.tmpdir) / "modified-1.2.0.tar.gz"
+        with _tarfile.open(modified, "w:gz") as tf:
+            info = _tarfile.TarInfo(name="niura-gmail-1.2.0/niura_gmail/__init__.py")
+            data = b'__version__ = "1.2.0"\n# modified\n'
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "install", "--archive", str(modified)])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out)["error"], "version_exists")
+
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "install", "--archive", str(tar2)])
+        self.assertEqual(code, 0)
+        res2 = json.loads(out)
+        self.assertEqual(res2["current"], "1.2.0")
+        self.assertFalse(res2["switched"])
+
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "list"])
+        listing = json.loads(out)
+        self.assertEqual([v["version"] for v in listing["versions"]], ["1.2.0", "1.2.1"])
+        self.assertEqual(listing["current"], "1.2.0")
+
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "switch", "1.2.1"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["current"], "1.2.1")
+
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "rollback"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["current"], "1.2.0")
+
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "reinstall", "--archive", str(tar1)])
+        self.assertEqual(code, 0)
+        self.assertTrue(json.loads(out)["replaced"])
+
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "remove", "1.2.0"])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out)["error"], "cannot_remove_current")
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "remove", "1.2.1"])
+        self.assertEqual(code, 0)
+        self.assertEqual(data_file.read_bytes(), b"user-data-must-survive")
+
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "switch", "9.9.9"])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out)["error"], "version_not_installed")
+
+    def test_install_missing_archive_and_unsafe_archive(self):
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "install", "--archive", str(Path(self.tmpdir) / "none.tar.gz")])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out)["error"], "archive_not_found")
+        import tarfile
+
+        evil = Path(self.tmpdir) / "evil.tar.gz"
+        with tarfile.open(evil, "w:gz") as tf:
+            info = tarfile.TarInfo(name="../../escape.txt")
+            data = b"x"
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+        code, out, _ = self.run_app(["--home", str(self.home), "versions", "install", "--archive", str(evil)])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out)["error"], "unsafe_archive")
+        self.assertFalse((Path(self.tmpdir).parent / "escape.txt").exists())
+
+
+class AppSpoolLabelsTests(AppCliTestBase):
+    def test_spool_status_purge_and_labels_direct(self):
+        cfg = Config.load(home=self.home)
+        svc = NiuraService(cfg, transport=MockTransport())
+        svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "A", "context": "x"})
+        code, out, _ = self.run_app(["--home", str(self.home), "spool", "status"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["files"], 1)
+        code, out, _ = self.run_app(["--home", str(self.home), "labels"])
+        self.assertEqual(code, 0)
+        labels = json.loads(out)["labels"]
+        self.assertEqual([l["name"] for l in labels], ["Niura/Request", "Niura/Summary", "Niura/Daily"])
+        code, out, _ = self.run_app(["--home", str(self.home), "spool", "purge"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["purged_events"], 1)
+        code, out, _ = self.run_app(["--home", str(self.home), "spool", "status"])
+        self.assertEqual(json.loads(out)["files"], 0)
+
+    def test_oauth_status_and_logout_via_app(self):
+        token_path = Path(self.tmpdir) / "app-token.json"
+        oauth.write_token(token_path, {"client_id": "a", "client_secret": "b", "refresh_token": "c"})
+        env = dict(self.env)
+        env["NIURA_OAUTH_TOKEN"] = str(token_path)
+        with mock.patch.dict(os.environ, env, clear=False):
+            code, out, _ = self.run_app(["--home", str(self.home), "oauth", "status"])
+            self.assertEqual(code, 0)
+            st = json.loads(out)
+            self.assertTrue(st["ok"])
+            self.assertEqual(st["mode"], "0o600")
+            code, out, _ = self.run_app(["--home", str(self.home), "oauth", "logout"])
+            self.assertEqual(code, 0)
+            self.assertTrue(json.loads(out)["removed"])
+            code, out, _ = self.run_app(["--home", str(self.home), "oauth", "status"])
+            self.assertEqual(code, 1)
+            self.assertEqual(json.loads(out)["error"], "token_missing")
+
+
+class AppDaemonLifecycleTests(AppCliTestBase):
+    def test_start_status_panel_stop(self):
+        started = False
+        try:
+            code, out, err = self.run_app(["--home", str(self.home), "start", "--wait", "10"])
+            self.assertEqual(code, 0, out + err)
+            res = json.loads(out)
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["started"])
+            started = True
+            pid = res["pid"]
+            self.assertGreater(pid, 0)
+            self.assertEqual(res["version"], "1.2.0")
+            self.assertTrue((self.home / "run" / "niura-gmaild.pid").is_file())
+            self.assertEqual(stat.S_IMODE(os.stat(self.home / "run" / "niura-gmaild.pid").st_mode), 0o600)
+
+            code, out, _ = self.run_app(["--home", str(self.home), "status"])
+            self.assertEqual(code, 0)
+            status = json.loads(out)
+            self.assertTrue(status["running"])
+            self.assertEqual(status["pid"], pid)
+            self.assertEqual(status["transport"], "mock")
+            self.assertEqual(status["quota"]["limit"], 480)
+            self.assertIn("/panel", status["panel"])
+
+            code, out, _ = self.run_app(["--home", str(self.home), "panel"])
+            self.assertEqual(code, 0)
+            panel_url = json.loads(out)["panel"]
+            with urllib.request.urlopen(panel_url, timeout=5) as resp:
+                html = resp.read().decode("utf-8")
+            self.assertEqual(resp.status, 200)
+            self.assertIn("Niura Gmail", html)
+
+            code, out, _ = self.run_app(["--home", str(self.home), "stop"])
+            self.assertEqual(code, 0)
+            self.assertTrue(json.loads(out)["stopped"])
+            started = False
+            code, out, _ = self.run_app(["--home", str(self.home), "status"])
+            self.assertFalse(json.loads(out)["running"])
+        finally:
+            if started:
+                self.run_app(["--home", str(self.home), "stop"])
+
+    def test_panel_without_daemon(self):
+        code, out, _ = self.run_app(["--home", str(self.home), "panel"])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out)["error"], "daemon_not_running")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -118,6 +118,10 @@ def build_payload_from_args(args: argparse.Namespace) -> Dict[str, Any]:
         payload["priority"] = args.priority
     if args.dedupe_key:
         payload["dedupe_key"] = args.dedupe_key
+    if getattr(args, "thread_key", None):
+        payload["thread_key"] = args.thread_key
+    if getattr(args, "draft", False):
+        payload["draft"] = True
     return payload
 
 
@@ -343,6 +347,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_enq.add_argument("--extra-file", default=None)
     p_enq.add_argument("--priority", type=int, default=None)
     p_enq.add_argument("--dedupe-key", default=None)
+    p_enq.add_argument("--thread-key", default=None, help="reuse Gmail thread by key")
+    p_enq.add_argument("--draft", action="store_true", help="create a Gmail draft instead of sending")
     p_enq.add_argument("--direct", action="store_true", help="write directly to local SQLite/spool")
 
     p_mail = sub.add_parser("mail", help="owner-mail.py compatible card enqueue")
@@ -358,6 +364,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_mail.add_argument("--extra-file", default=None)
     p_mail.add_argument("--priority", type=int, default=None)
     p_mail.add_argument("--dedupe-key", default=None)
+    p_mail.add_argument("--thread-key", default=None)
+    p_mail.add_argument("--draft", action="store_true")
     p_mail.add_argument("--direct", action="store_true")
 
     p_poll = sub.add_parser("poll", help="poll Gmail for owner replies and forward to router webhook")

@@ -522,6 +522,7 @@ class ZdrTests(ServiceTestBase):
                     "id", "dedupe_key", "kind", "priority", "status", "payload_sha256",
                     "payload_size", "spool_name", "created_at", "updated_at", "attempts",
                     "next_attempt_at", "sent_at", "transport", "last_error", "batch_id",
+                    "thread_id", "thread_key", "draft",
                 },
             )
             row = conn.execute("SELECT * FROM events WHERE id = ?", (res["id"],)).fetchone()

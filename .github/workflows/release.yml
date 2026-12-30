@@ -28,6 +28,8 @@ jobs:
         with:
           python-version: "3.13"
       - name: Build Linux + Windows archives
+        env:
+          SOURCE_DATE_EPOCH: "1767225600"
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           python tools/build_release.py --version "$VERSION" --out dist

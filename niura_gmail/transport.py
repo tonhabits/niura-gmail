@@ -99,11 +99,35 @@ class MockTransport:
     name = "mock"
 
     def __init__(self, script: Optional[List[Any]] = None):
-        self.sent: List[Dict[str, str]] = []
+        self.sent: List[Dict[str, Any]] = []
+        self.drafts: List[Dict[str, Any]] = []
         self.script: List[Any] = list(script or [])
         self.kinds: List[str] = []
+        self._threads: Dict[str, str] = {}
+        self._msg_seq = 0
 
-    def send(self, subject: str, html: str, text: str, sender: str, kind: str = "summary", **_: Any) -> Dict[str, Any]:
+    def _next_result(self, **kwargs: Any) -> Dict[str, Any]:
+        thread_key = kwargs.get("thread_key") or ""
+        thread_id = kwargs.get("thread_id")
+        if not thread_id and thread_key:
+            thread_id = self._threads.get(thread_key)
+        if not thread_id:
+            thread_id = "t-%d" % (self._msg_seq + 1)
+        self._msg_seq += 1
+        message_id = "m-%d" % self._msg_seq
+        return {"transport": self.name, "message_id": message_id, "thread_id": thread_id, "label": "Niura/Mock"}
+
+    def send(
+        self,
+        subject: str,
+        html: str,
+        text: str,
+        sender: str,
+        kind: str = "summary",
+        thread_id: Optional[str] = None,
+        draft: bool = False,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
         action = self.script.pop(0) if self.script else None
         if isinstance(action, BaseException):
             raise action
@@ -111,9 +135,46 @@ class MockTransport:
             action = action(subject=subject, html=html, text=text, sender=sender)
             if isinstance(action, BaseException):
                 raise action
-        self.sent.append({"subject": subject, "html": html, "text": text, "sender": sender, "kind": kind})
-        self.kinds.append(kind)
-        return {"transport": self.name}
+        result = self._next_result(thread_id=thread_id, thread_key=kwargs.get("thread_key"))
+        entry = {
+            "subject": subject,
+            "html": html,
+            "text": text,
+            "sender": sender,
+            "kind": kind,
+            "thread_id": result["thread_id"],
+            "message_id": result["message_id"],
+        }
+        if draft:
+            entry["draft"] = True
+            entry["message_id"] = result["message_id"]
+            self.drafts.append(entry)
+            result["draft"] = True
+        else:
+            self.sent.append(entry)
+            self.kinds.append(kind)
+        return result
+
+    def create_draft(
+        self,
+        subject: str,
+        html: str,
+        text: str,
+        sender: str,
+        kind: str = "summary",
+        thread_id: Optional[str] = None,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        return self.send(
+            subject=subject,
+            html=html,
+            text=text,
+            sender=sender,
+            kind=kind,
+            thread_id=thread_id,
+            draft=True,
+            **kwargs,
+        )
 
 
 class UnconfiguredTransport:
