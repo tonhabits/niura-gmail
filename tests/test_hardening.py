@@ -15,6 +15,7 @@ from niura_gmail.transport import (
     MockTransport,
     PermanentTransportError,
     QuotaExceededError,
+    TransportError,
     UnconfiguredTransport,
 )
 
@@ -225,8 +226,26 @@ class AlertTests(TempDirTestCase):
             "niura_last_tick_timestamp_seconds",
             "niura_spool_bytes",
             'niura_alert_state{code="quota_exhausted"} 0',
+            'niura_provider_errors_total{kind="rate_limit_403"} 0',
+            'niura_provider_errors_total{kind="quota_exceeded"} 0',
         ):
             self.assertIn(needle, metrics)
+
+    def test_provider_error_counters_increment(self):
+        transport = MockTransport(
+            script=[
+                TransportError("rate", code="rate_limit_403", retryable=True),
+                QuotaExceededError("mailbox quota"),
+            ]
+        )
+        svc = NiuraService(make_config(self.tmpdir), transport=transport, clock=FakeClock(1798621200.0))
+        svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "a", "context": "x"})
+        svc.process_once()
+        svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "b", "context": "y"})
+        svc.process_once()
+        metrics = svc.metrics()
+        self.assertIn('niura_provider_errors_total{kind="rate_limit_403"} 1', metrics)
+        self.assertIn('niura_provider_errors_total{kind="quota_exceeded"} 1', metrics)
 
 
 class AlertsApiTests(TempDirTestCase):

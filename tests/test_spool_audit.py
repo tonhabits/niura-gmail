@@ -80,6 +80,31 @@ class AuditTests(TempDirTestCase):
         self.assertNotIn("context", entry)
         self.assertEqual(len(audit.tail(10)), 1)
 
+    def test_retention_prunes_only_old_backups(self):
+        path = Path(self.tmpdir) / "audit.log"
+        now = 1798621200.0
+        audit = AuditLog(path, max_bytes=1024, backups=3, clock=lambda: now, retention_days=7)
+        old = Path(str(path) + ".1")
+        recent = Path(str(path) + ".2")
+        old.write_text("{}\n", encoding="utf-8")
+        recent.write_text("{}\n", encoding="utf-8")
+        os.utime(old, (now - 10 * 86400, now - 10 * 86400))
+        os.utime(recent, (now - 1 * 86400, now - 1 * 86400))
+        audit.log("sent", event_id="evt_1", status="sent")
+        self.assertFalse(old.exists())
+        self.assertTrue(recent.exists())
+        self.assertTrue(path.exists())
+
+    def test_retention_disabled_keeps_old_backups(self):
+        path = Path(self.tmpdir) / "audit.log"
+        now = 1798621200.0
+        audit = AuditLog(path, max_bytes=1024, backups=3, clock=lambda: now, retention_days=0)
+        old = Path(str(path) + ".1")
+        old.write_text("{}\n", encoding="utf-8")
+        os.utime(old, (now - 365 * 86400, now - 365 * 86400))
+        audit.log("sent", event_id="evt_1", status="sent")
+        self.assertTrue(old.exists())
+
 
 class ConfigTests(TempDirTestCase):
     def test_secrets_not_in_repr_and_env_precedence(self):

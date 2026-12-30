@@ -53,7 +53,7 @@ python3 bin/niura-gmail-ctl quota
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (193 tests, stdlib `unittest`, no network):
+Run the whole test suite (196 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -173,7 +173,7 @@ niura-gmail-ctl doctor --json
 | `NIURA_POLL_SECONDS` | `60` | Inbound poll interval in the daemon. |
 | `NIURA_POLL_QUERY` | unread Niura labels | Gmail search query for inbound replies. |
 | `NIURA_MAX_SPOOL_FILES` / `NIURA_MAX_SPOOL_BYTES` | `5000` / `128 MiB` | Spool capacity limits (`429 spool_full`). |
-| `NIURA_AUDIT_MAX_BYTES` / `NIURA_AUDIT_BACKUPS` | `1048576` / `3` | Audit log rotation. |
+| `NIURA_AUDIT_MAX_BYTES` / `NIURA_AUDIT_BACKUPS` / `NIURA_AUDIT_RETENTION_DAYS` | `1048576` / `3` / `0` | Audit log rotation + time-based pruning of rotated backups (0 = off). |
 | `NIURA_STALL_SECONDS` | `600` | Age threshold for the `queue_stalled` alert. |
 | `NIURA_WEBAPP_URL` / `NIURA_WEBAPP_TOKEN` | — | Apps Script endpoint + token (or `GMAIL_WEBAPP_URL` in `~/.capy/mail.env`). |
 | `NIURA_API_TOKEN` | — | Bearer token for the HTTP API. |

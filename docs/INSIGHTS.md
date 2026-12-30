@@ -77,3 +77,10 @@ Data nyata dari operasi self-hosted Niura Gmail di satu mesin (9–10 thread age
 - **ZDR di lapangan**: marker konten uji tidak pernah muncul di `audit.log`, `queue.db`, journal, atau spool setelah kirim; orphan spool sweep ber-TTL (v1.3.0) membersihkan file yatim pada tick pertama saat diuji; audit `inbound` hanya metadata (`event_id`, `status`, `http_status`, `transport`).
 - **Tekanan disk bukan dari Niura**: pemakaian Niura <100 MB total; tekanan `/data` (sempat 984 MiB free) berasal dari cache build Rust bersama (`/data/cargo-target` ~6,8 GB) dan worktree build aktif — pelajaran: gateway email sebaiknya dipisah dari volume build atau memakai kuota disk sendiri.
 - **Balasan owner**: satu balasan `Pilihan: 1` cukup untuk menggerakkan siklus penuh (parse → resolve `event_id` via `outbound_refs` → webhook router → mark read → audit). Menandai pesan read hanya setelah webhook 2xx terbukti penting: saat router gagal (500), pesan tetap unread untuk retry berikutnya.
+
+## 7. Update implementasi (v1.4.0–v1.6.0, 2026-12-30)
+
+- **v1.4.0**: `In-Reply-To`/`References` deterministik untuk follow-up `thread_id` sudah terbit dan terbukti live di Gmail (outbound_refs `rfc_message_id`/`references_header`); poll metadata-first (20 unit) + filter kandidat menurunkan biaya poll dari ~1.205 ke ~640 unit untuk 20 unread.
+- **v1.5.0**: incremental sync `history.list` (`messageAdded`, 2 unit) dengan state `historyId` di SQLite sudah live; balasan owner nyata tertangkap via history → router 202.
+- **v1.6.0**: klasifikasi `403` rate-limit (retryable backoff) vs `429` mailbox quota (defer reset) + metrik `niura_provider_errors_total`; retensi audit berbasis waktu `NIURA_AUDIT_RETENTION_DAYS`.
+- **Sisa peluang**: profil limit Workspace di `/v1/info`, enkripsi spool at-rest (butuh kunci operator; stdlib belum punya AEAD — pertimbangkan dependensi opsional atau `openssl` eksternal), publikasi GHCR/Homebrew, multi-akun.

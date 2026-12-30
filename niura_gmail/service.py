@@ -134,6 +134,7 @@ class NiuraService:
             max_bytes=config.audit_max_bytes,
             backups=config.audit_backups,
             clock=self.clock,
+            retention_days=config.audit_retention_days,
         )
         self.quota = QuotaGovernor(self.db, config.daily_limit, config.reset_utc_hour)
         self._db_lock = threading.RLock()
@@ -143,6 +144,7 @@ class NiuraService:
         self._last_result: Optional[Dict[str, Any]] = None
         self._last_orphan_sweep: Optional[float] = None
         self._inbound_last: Optional[Dict[str, Any]] = None
+        self._provider_errors: Dict[str, int] = {"rate_limit_403": 0, "quota_exceeded": 0}
         self._transport_error: Optional[str] = None
         if transport is not None:
             self._transport = transport
@@ -592,6 +594,7 @@ class NiuraService:
                     references=references_header,
                 )
         except QuotaExceededError:
+            self._provider_errors["quota_exceeded"] += 1
             self.quota.mark_exhausted(now)
             until = next_reset(now, self.config.reset_utc_hour)
             for ev, _ in loaded:
@@ -610,6 +613,8 @@ class NiuraService:
                 failed += 1
             return {"outcome": "failed", "failed": failed}
         except TransportError as exc:
+            if exc.code == "rate_limit_403":
+                self._provider_errors["rate_limit_403"] += 1
             return self._handle_retryable(loaded, now, exc.code, batch_id, failed)
         except Exception as exc:
             return self._handle_retryable(
@@ -998,6 +1003,7 @@ class NiuraService:
                 "max_spool_bytes": self.config.max_spool_bytes,
                 "audit_max_bytes": self.config.audit_max_bytes,
                 "audit_backups": self.config.audit_backups,
+                "audit_retention_days": self.config.audit_retention_days,
                 "stall_seconds": self.config.stall_seconds,
                 "orphan_grace_seconds": self.config.orphan_grace_seconds,
                 "orphan_sweep_seconds": self.config.orphan_sweep_seconds,
@@ -1246,6 +1252,10 @@ class NiuraService:
             [
                 "niura_last_sent_timestamp_seconds %.3f" % (last_sent if last_sent is not None else 0.0),
                 "niura_last_tick_timestamp_seconds %.3f" % (self._last_tick if self._last_tick is not None else 0.0),
+                "# HELP niura_provider_errors_total Provider error counters by kind",
+                "# TYPE niura_provider_errors_total counter",
+                'niura_provider_errors_total{kind="rate_limit_403"} %d' % self._provider_errors["rate_limit_403"],
+                'niura_provider_errors_total{kind="quota_exceeded"} %d' % self._provider_errors["quota_exceeded"],
             ]
         )
         active_alerts = {a["code"] for a in self.alerts(now)}

@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
+### Added
+
+- Retensi audit berbasis waktu: `NIURA_AUDIT_RETENTION_DAYS` (default 0 = nonaktif) menghapus backup `audit.log.N` yang lebih tua dari N hari saat startup dan setelah rotasi/penulisan log; `audit.log` aktif tidak pernah dihapus. Tercantum di `/v1/info` limits.
+- Metrik `niura_provider_errors_total{kind="rate_limit_403"}` dan `{kind="quota_exceeded"}` (counter in-memory sejak daemon start).
+
+### Fixed
+
+- Klasifikasi error Gmail API dipisah: `403` rate limit per menit → `TransportError(code="rate_limit_403")` retryable dengan backoff eksponensial pendek; `429 Too many requests` dan pesan daily/quota → `QuotaExceededError` (defer ke reset 08:00 UTC); `403 Daily Limit Exceeded` tetap kuota.
+
+### Changed
+
+- 196 stdlib test (test retensi audit, pemetaan 403/429, counter metrik); docs OPERATIONS/README/ZDR/API/ROADMAP/INSIGHTS diperbarui.
+
 ## [1.5.0] - 2026-12-30
 
 ### Added
