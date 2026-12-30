@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import List
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
-INCLUDE_DIRS = ["niura_gmail", "bin", "docs", "tools"]
+INCLUDE_DIRS = ["niura_gmail", "bin", "docs", "tools", "ops", "examples"]
 INCLUDE_FILES = [
     "README.md",
     "CHANGELOG.md",

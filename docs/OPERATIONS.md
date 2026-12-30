@@ -1,0 +1,79 @@
+# Operations guide
+
+## Service layout
+
+| Path | Purpose |
+| --- | --- |
+| `NIURA_HOME` (default `~/.capy/niura`, 0700) | State directory |
+| `queue.db` (+ `-wal`, `-shm`) | SQLite WAL queue metadata (0600) |
+| `spool/` (0700) | Temporary ZDR payload files (0600), shredded after delivery/failure |
+| `audit.log` (+ `.1`, `.2`, …) | Metadata-only JSONL audit log (0600), rotated by size |
+| `config.env` (optional, 0600) | Key=value config; env vars override it |
+| `webapp_token` / `api_token` (optional, 0600) | Single-value secret files |
+
+Run as a systemd user unit (`ops/systemd/niura-gmaild.service`) or directly with
+`python3 bin/niura-gmaild`. Loopback only by default.
+
+## Health & alerts
+
+- `GET /healthz` — liveness: `ok`, version, uptime, transport, pending/failed counts, quota remaining, alert codes.
+- `GET /v1/alerts` — structured alert list (`code`, `severity`, `message`).
+- `GET /v1/status` — queue by status/kind, quota snapshot, batch settings, worker last tick, spool files/bytes, alerts.
+- `GET /metrics` — Prometheus text: queue gauges, quota, spool, uptime, daemon start time, oldest pending age, last tick/sent timestamps, `niura_alert_state{code=...}`, HTTP request counters.
+
+### Alert codes
+
+| Code | Severity | Trigger | Action |
+| --- | --- | --- | --- |
+| `quota_exhausted` | info | Budget used or provider reported quota exhaustion | Expected under heavy traffic; queue defers to 08:00 UTC reset. Check `digest_emails` ratio; raise `NIURA_DAILY_LIMIT` only up to your Gmail plan limit. |
+| `transport_unconfigured` | warning | No usable transport (missing OAuth token and Apps Script credentials, or transport init error) | Configure `~/.capy/gmail-oauth-token.json` or `NIURA_WEBAPP_URL` + `NIURA_WEBAPP_TOKEN`; run `niura-gmail-ctl doctor`. |
+| `queue_stalled` | critical | Pending events older than `NIURA_STALL_SECONDS` (600) while quota is available and not exhausted | Check daemon logs, transport reachability, and `GET /v1/events?status=deferred`; `niura-gmail-ctl flush` to retry now. |
+| `spool_high` | warning | Spool above 90% of `NIURA_MAX_SPOOL_FILES` or `NIURA_MAX_SPOOL_BYTES` | Investigate stalled delivery or raise limits (disk budget); new sends return `429 spool_full` once full. |
+| `recent_failures` | warning | Events marked `failed` in the last hour | Inspect `last_error` via `/v1/events?status=failed`; fix transport/payload then `niura-gmail-ctl replay --status failed` while spools remain. |
+
+Daemon logs alert transitions (`alerts raised` / `alerts cleared`) without content.
+
+## Capacity limits
+
+- `NIURA_MAX_SPOOL_FILES` (default 5000) and `NIURA_MAX_SPOOL_BYTES` (default 128 MiB): enqueue returns HTTP `429 {"error":"spool_full"}` when exceeded. Slots free automatically after send/fail shred.
+- Payload cap: 2 MiB validated; HTTP body cap 4 MiB (`413`).
+- `NIURA_MAX_ATTEMPTS` (5), `NIURA_BACKOFF_BASE` (30 s), `NIURA_BACKOFF_MAX` (3600 s).
+
+## Audit log rotation
+
+- `NIURA_AUDIT_MAX_BYTES` (default 1 MiB, 0 disables rotation) and `NIURA_AUDIT_BACKUPS` (default 3).
+- When the next line would exceed the limit, `audit.log` rotates to `audit.log.1`, older backups shift up to `.N`, and a fresh 0600 file is opened. If `NIURA_AUDIT_BACKUPS=0` the file is truncated in place.
+- Rotation never touches the spool; only metadata lives in the audit log.
+
+## ZDR verification
+
+```bash
+niura-gmail-ctl doctor --json
+ops/audit-zdr.sh          # if present in your checkout
+```
+
+Expected: `NIURA_HOME` 0700, spool dir 0700, spool files 0600, `queue.db`/`audit.log` 0600, zero spool files after flush, audit entries limited to metadata fields (`ts`, `action`, `event_id`, `kind`, `priority`, `sha256`, `size`, `status`, `transport`, `error_code`, `batch_id`, `reason`, `day`, `used`, `limit`, `http_status`).
+
+## Transport switching
+
+1. **Apps Script fallback** — set `NIURA_WEBAPP_URL` + `NIURA_WEBAPP_TOKEN` (or `~/.capy/mail.env` `GMAIL_WEBAPP_URL` + `webapp_token` file).
+2. **Gmail API primary** — put `{client_id, client_secret, refresh_token}` in `~/.capy/gmail-oauth-token.json` (0600) or point `NIURA_OAUTH_TOKEN` at it. `NIURA_TRANSPORT=auto` prefers Gmail API when the token exists.
+3. `niura-gmail-ctl doctor` shows the active transport and warns on mock/unconfigured.
+
+## Upgrading
+
+```bash
+git -C ~/.capy/niura/app fetch origin main && git -C ~/.capy/niura/app reset --hard origin/main
+systemctl --user restart niura-gmaild.service
+niura-gmail-ctl doctor
+```
+
+Queue rows and spool files survive restarts; deferred events are picked up at their next attempt time.
+
+## Safe owner-mail switch
+
+```bash
+python3 tools/switch_owner_mail.py status
+python3 tools/switch_owner_mail.py enable    # marker ~/.capy/niura/owner-mail-via-niura (0600) + ~/.capy/bin/owner-mail-niura
+python3 tools/switch_owner_mail.py disable   # rollback; owner-mail.py is never modified
+```
