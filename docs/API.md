@@ -79,6 +79,7 @@ Skip reasons: `already_sent`, `payload_shredded`.
   "batch": {"max": 8, "reserve": 60, "force": false},
   "inbound": {"router_configured": true, "last_poll": {"at": "2026-12-30T00:00:06Z", "checked": 20, "parsed": 1, "forwarded": 1, "skipped": 19, "errors": 0, "metadata_fetches": 20, "full_fetches": 1, "source": "history", "last_item": {"message_id": "1a2c…", "event_id": "evt_…", "forwarded": true, "webhook_status": 202}}},
   "worker": {"last_tick": "2026-12-30T00:00:05Z", "last_result": {"sent_emails": 1, "...": 0}},
+  "provider_errors": {"rate_limit_403": 0, "quota_exceeded": 0},
   "spool_files": 0,
   "time": "2026-12-30T00:00:05Z"
 }
@@ -103,7 +104,7 @@ Query: `status` (optional), `limit` (1–500, default 100). Returns metadata onl
 Safe runtime summary (no secrets): version, transport, limits (quota, batch, retries, spool, audit incl. `audit_retention_days`, stall), feature flags, inbound/oauth configured booleans.
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.6.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null}, "oauth_configured": true}
+{"ok": true, "service": "niura-gmaild", "version": "1.7.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null}, "oauth_configured": true}
 ```
 
 ## GET /v1/alerts

@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
+### Added
+
+- `GET /v1/status` → `provider_errors` (`{"rate_limit_403": n, "quota_exceeded": n}`) selain metrik `/metrics`.
+
+### Changed
+
+- Verifikasi ulang pasca v1.6.0: `ops/resilience_test.py` PASS (kill -9 mid-queue 15/15, spool 429 + restart, rotasi audit 0600, quota deferred lintas restart), `ops/load_test.py --events 300 --burst 50` PASS (300 sent, 0 failed, spool 0, ZDR pass, p95 720 ms, RSS ~41 MB), `ops/audit-zdr.sh` PASS (mode 0700/0600, secret scan repo/log/journal bersih, skema metadata saja). Bukti dicatat di `docs/RESILIENCE.md` dan `docs/audit-zdr.md`.
+- 197 stdlib test.
+
 ## [1.6.0] - 2026-12-30
 
 ### Added

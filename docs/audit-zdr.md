@@ -123,3 +123,10 @@ daemon v1.2.0 otomatis memakai transport `gmail_api`.
   Spool 0 file setelah kirim.
 - Satu-satunya salinan konten email ada di akun Gmail owner (tujuan pengiriman) —
   sesuai definisi ZDR Niura.
+
+## Re-audit v1.7.0 (2026-12-30)
+
+- `bash ops/audit-zdr.sh` → **PASS** pada produksi v1.6.0/v1.7.0: `~/.capy/niura` 0700, token.json/client_secret.json/gmail-access.json/router.env 0600, spool 0700 file 0600, 0 file spool tersisa, secret scan repo/log/journal bersih, tidak ada kredensial ter-track git, skema `queue.db` metadata saja.
+- `python3 ops/resilience_test.py` → **PASS** (kill -9 mid-queue, spool 429 + restart, rotasi audit 0600, quota deferred lintas restart).
+- `python3 ops/load_test.py --events 300 --burst 50` → **PASS** (300 sent, 0 failed, spool 0, ZDR marker bersih).
+- Retensi audit opsional `NIURA_AUDIT_RETENTION_DAYS` hanya menghapus backup `.N` lama, bukan `audit.log` aktif (default 0 = nonaktif); `audit-zdr.sh` tetap memeriksa mode 0600 seluruh backup.

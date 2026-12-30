@@ -29,3 +29,9 @@ python3 ops/resilience_test.py --json   # JSON lengkap
 - Uji ini tidak menyentuh layanan systemd produksi; watchdog systemd/healthcheck
   (`niura-healthcheck.py`, restart setelah 2 kegagalan berturut-turut) tetap
   melindungi daemon di instabox.
+
+## Verifikasi ulang v1.7.0 (2026-12-30)
+
+- `python3 ops/resilience_test.py` → **PASS**: A kill -9 mid-queue (15 queued → 15 sent setelah restart, spool 0), B spool limit + restart (202,202,429 → 429 setelah restart, alert `spool_high`, spool 0 setelah drain), C rotasi audit (audit.log + .1–.3 semua 0600), D quota deferred lintas restart (1 sent, 2 deferred tetap).
+- `python3 ops/load_test.py --events 300 --burst 50 --port 8798` → burst 50 event 1,51 dtk (33,1 enqueue/s; p50 397 ms, p95 720 ms, max 894 ms; semua HTTP 202), antrean 300 sent / 0 failed / 0 deferred, spool 0, RSS ~41 MB, **ZDR pass=true** (marker tidak ada di audit/DB/daemon log).
+- `bash ops/audit-zdr.sh` → **PASS** semua pemeriksaan (mode 0700/0600 dir, token, client_secret, gmail-access, router.env, spool; secret scan repo/log/journal bersih; skema SQLite metadata saja; spool tersisa 0).

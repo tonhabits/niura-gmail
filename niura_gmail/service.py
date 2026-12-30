@@ -1160,6 +1160,7 @@ class NiuraService:
                 "last_tick": _iso(self._last_tick),
                 "last_result": self._last_result,
             },
+            "provider_errors": dict(self._provider_errors),
             "spool_files": self.spool.count(),
             "spool_bytes": self.spool.total_bytes(),
             "spool_limits": {"max_files": self.config.max_spool_files, "max_bytes": self.config.max_spool_bytes},
