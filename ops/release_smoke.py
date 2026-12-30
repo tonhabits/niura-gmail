@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Smoke-test the actual release archives (not a local build).
+
+Linux tar.gz:
+  * extract into a temp dir;
+  * check required runtime files exist;
+  * run ``bin/niura-gmaild --version``, ``bin/niura-gmail --version`` and
+    ``bin/niura-gmail-ctl --version`` from the extracted tree;
+  * start the extracted daemon on an ephemeral port with an isolated
+    NIURA_HOME and mock transport, verify /healthz + /v1/status, enqueue one
+    event, confirm it is sent and the ZDR spool is empty, then stop it with
+    SIGTERM and check the exit code and stderr.
+
+Windows zip:
+  * inspect entries: all Python modules, launchers, docs, ops scripts and
+    packaging assets must be present and non-empty.
+
+Exit code 0 only when every check passes.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any, Dict, List
+
+REQUIRED_LINUX = [
+    "bin/niura-gmaild",
+    "bin/niura-gmail",
+    "bin/niura-gmail-ctl",
+    "niura_gmail/__init__.py",
+    "niura_gmail/daemon.py",
+    "niura_gmail/app.py",
+    "docs/APP.md",
+    "docs/INSIGHTS.md",
+    "ops/deploy.sh",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+]
+REQUIRED_WINDOWS = REQUIRED_LINUX + [
+    "packaging/windows/install-task.ps1",
+    "niura_gmail/inbound.py",
+    "niura_gmail/gmail_api.py",
+]
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def _http_json(url: str, timeout: float = 2.0, body: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    data = None
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST" if body is not None else "GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _version_cmd(root: Path, args: List[str], expected: str, checks: List[Dict[str, Any]]) -> None:
+    cmd = [sys.executable] + args
+    proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, timeout=20)
+    out = (proc.stdout or "").strip()
+    ok = proc.returncode == 0 and expected in out
+    checks.append({"check": "version:" + args[0], "ok": ok, "rc": proc.returncode, "output": out[:120]})
+    if not ok:
+        raise SystemExit("version check failed: %s rc=%s out=%r err=%r" % (args, proc.returncode, out, (proc.stderr or "")[:200]))
+
+
+def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]]) -> None:
+    with tempfile.TemporaryDirectory(prefix="niura-smoke-") as tmp:
+        root = Path(tmp) / "app"
+        root.mkdir()
+        with tarfile.open(archive, "r:gz") as tf:
+            members = tf.getmembers()
+            tops = {m.name.split("/", 1)[0] for m in members if m.name.strip("./")}
+            strip = len(tops) == 1 and all("/" in m.name for m in members if m.isfile())
+            for member in members:
+                name = member.name.lstrip("./")
+                if name.startswith("/") or ".." in Path(name).parts:
+                    raise SystemExit("unsafe archive member: %s" % member.name)
+                if strip:
+                    member.name = name.split("/", 1)[1] if "/" in name else ""
+                    if not member.name:
+                        continue
+                tf.extract(member, root, filter="data")
+        missing = [p for p in REQUIRED_LINUX if not (root / p).is_file()]
+        checks.append({"check": "linux_entries", "ok": not missing, "missing": missing})
+        if missing:
+            raise SystemExit("linux archive missing files: %s" % missing)
+        _version_cmd(root, ["bin/niura-gmaild", "--version"], version, checks)
+        _version_cmd(root, ["bin/niura-gmail", "--version"], version, checks)
+        _version_cmd(root, ["bin/niura-gmail-ctl", "--version"], version, checks)
+
+        port = _free_port()
+        home = Path(tmp) / "home"
+        env = dict(os.environ)
+        env.update(
+            {
+                "NIURA_HOME": str(home),
+                "NIURA_LISTEN": "127.0.0.1:%d" % port,
+                "NIURA_TRANSPORT": "mock",
+                "NIURA_TICK_SECONDS": "1",
+                "NIURA_OAUTH_TOKEN": str(Path(tmp) / "absent-token.json"),
+                "NIURA_MAIL_ENV": str(Path(tmp) / "absent-mail.env"),
+                "PYTHONUNBUFFERED": "1",
+            }
+        )
+        log_path = Path(tmp) / "daemon.log"
+        log_fh = open(log_path, "w", encoding="utf-8")
+        proc = subprocess.Popen(
+            [sys.executable, "bin/niura-gmaild"],
+            cwd=str(root),
+            env=env,
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+        )
+        base = "http://127.0.0.1:%d" % port
+        up = False
+        health: Dict[str, Any] = {}
+        deadline = time.time() + 12.0
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                break
+            try:
+                health = _http_json(base + "/healthz", timeout=1.0)
+                if health.get("ok") is True or health.get("status") == "up":
+                    up = True
+                    break
+            except Exception:
+                time.sleep(0.25)
+        checks.append(
+            {
+                "check": "linux_daemon_health",
+                "ok": bool(up) and health.get("version") == version,
+                "version": health.get("version"),
+                "rc": proc.poll(),
+            }
+        )
+        if not up or health.get("version") != version:
+            log_fh.close()
+            if proc.poll() is None:
+                proc.kill()
+            raise SystemExit("extracted daemon failed health check: %r log=%s" % (health, log_path.read_text()[-400:]))
+
+        enq = _http_json(
+            base + "/v1/send",
+            body={
+                "sender": "Smoke Test",
+                "kind": "summary",
+                "title": "Release smoke",
+                "context": "smoke",
+                "dedupe_key": "release-smoke-%s" % version,
+            },
+        )
+        sent = False
+        status: Dict[str, Any] = {}
+        deadline = time.time() + 10.0
+        while time.time() < deadline:
+            status = _http_json(base + "/v1/status", timeout=1.5)
+            if status.get("queue", {}).get("by_status", {}).get("sent", 0) >= 1:
+                sent = True
+                break
+            time.sleep(0.25)
+        checks.append(
+            {
+                "check": "linux_daemon_send",
+                "ok": bool(enq.get("ok")) and sent and status.get("spool_files") == 0,
+                "event": enq.get("id"),
+                "sent": status.get("queue", {}).get("by_status", {}).get("sent"),
+                "spool_files": status.get("spool_files"),
+                "transport": status.get("transport"),
+            }
+        )
+        if not sent or status.get("spool_files") != 0:
+            raise SystemExit("extracted daemon send check failed: %r" % status)
+
+        proc.send_signal(signal.SIGTERM)
+        try:
+            rc = proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            rc = proc.wait(timeout=5)
+        log_fh.close()
+        log_text = log_path.read_text(encoding="utf-8", errors="replace")
+        ok_stop = rc == 0 and "Traceback" not in log_text
+        checks.append({"check": "linux_daemon_stop", "ok": ok_stop, "rc": rc, "traceback": "Traceback" in log_text})
+        if not ok_stop:
+            raise SystemExit("extracted daemon stop failed rc=%s log=%s" % (rc, log_text[-400:]))
+
+
+def test_windows(archive: Path, version: str, checks: List[Dict[str, Any]]) -> None:
+    with zipfile.ZipFile(archive) as zf:
+        raw_names = zf.namelist()
+        tops = {n.split("/", 1)[0] for n in raw_names if n.strip("/")}
+        strip = len(tops) == 1 and all("/" in n for n in raw_names if not n.endswith("/"))
+        prefix = (next(iter(tops)) + "/") if strip else ""
+        names = {n[len(prefix):] if prefix and n.startswith(prefix) else n for n in raw_names}
+        missing = [p for p in REQUIRED_WINDOWS if p not in names]
+        empty = [p for p in REQUIRED_WINDOWS if p in names and zf.getinfo(prefix + p).file_size == 0]
+        checks.append({"check": "windows_entries", "ok": not missing and not empty, "missing": missing, "empty": empty})
+        if missing or empty:
+            raise SystemExit("windows archive incomplete: missing=%s empty=%s" % (missing, empty))
+        init = zf.read(prefix + "niura_gmail/__init__.py").decode("utf-8")
+        has_version = ('__version__ = "%s"' % version) in init
+        checks.append({"check": "windows_version", "ok": has_version, "expected": version})
+        if not has_version:
+            raise SystemExit("windows archive version mismatch")
+
+
+def main(argv: List[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Smoke-test release archives")
+    ap.add_argument("--linux-archive", required=True)
+    ap.add_argument("--windows-archive", required=True)
+    ap.add_argument("--version", default="")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    linux = Path(args.linux_archive)
+    windows = Path(args.windows_archive)
+    version = args.version.strip()
+    if not version:
+        name = linux.name
+        if name.startswith("niura-gmail-") and "-linux-" in name:
+            version = name[len("niura-gmail-"):name.index("-linux-")]
+    checks: List[Dict[str, Any]] = []
+    try:
+        test_linux(linux, version, checks)
+        test_windows(windows, version, checks)
+    except SystemExit as exc:
+        report = {"ok": False, "version": version, "checks": checks, "error": str(exc)}
+        print(json.dumps(report, indent=2, sort_keys=True) if args.json else "FAIL %s" % exc)
+        return 1
+    report = {"ok": True, "version": version, "checks": checks}
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        for c in checks:
+            print("[%s] %s" % ("PASS" if c.get("ok") else "FAIL", c.get("check")))
+        print("release smoke: PASS (v%s)" % version)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

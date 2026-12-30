@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-30
+
+### Added
+
+- `ops/release_smoke.py`: smoke test dari ARSIP RILIS — ekstrak tar.gz Linux, cek file wajib, jalankan `niura-gmaild`/`niura-gmail`/`niura-gmail-ctl --version`, start daemon hasil ekstraksi di port ephemeral + home terisolasi (mock), verifikasi `/healthz`, kirim 1 event, cek spool 0, hentikan dengan SIGTERM (rc 0, tanpa traceback); inspeksi zip Windows (modul, launcher, docs, ops, packaging, versi).
+- Workflow `Release` dan `Ops checks` menjalankan `ops/release_smoke.py` terhadap arsip yang dibangun sebelum publikasi.
+
 ## [1.3.2] - 2026-12-30
 
 ### Fixed
