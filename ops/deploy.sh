@@ -18,6 +18,15 @@ NO_SYNC=0
 mkdir -p "$NIURA_HOME" "$NIURA_HOME/spool" "$UNIT_DIR" "$BIN_DIR"
 chmod 700 "$NIURA_HOME" "$NIURA_HOME/spool"
 
+if [ ! -f "$NIURA_HOME/router.env" ]; then
+  cat > "$NIURA_HOME/router.env" <<'ENVEOF'
+# Niura Gmail inbound router webhook (0600). Isi URL incoming webhook Router HOME-9:
+# NIURA_ROUTER_WEBHOOK=https://api.capy.ai/webhooks/automations/<secret>
+# URL adalah kredensial — jangan commit/di log. Poller inbound nonaktif bila kosong.
+ENVEOF
+  chmod 600 "$NIURA_HOME/router.env"
+fi
+
 if [ "$NO_SYNC" = "0" ]; then
   if [ -d "$APP/.git" ]; then
     git -C "$APP" fetch --quiet origin main

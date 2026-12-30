@@ -14,6 +14,7 @@ Jam uptime mulai dari probe OK pertama (first_ok_at). Sebelum itu status
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -29,6 +30,8 @@ FAIL_THRESHOLD = 2
 RESTART_COOLDOWN = 120
 TIMEOUT = 3.0
 ISO = "%Y-%m-%dT%H:%M:%SZ"
+DISK_ALERT_MB = int(os.environ.get("NIURA_DISK_ALERT_MB", "2048"))
+DISK_PATH = os.environ.get("NIURA_DISK_PATH", os.path.expanduser("~/.capy/niura"))
 
 
 def now_iso():
@@ -188,6 +191,17 @@ def main():
         st["downtime_seconds"] = downtime
         st["uptime_pct"] = round(100.0 * (elapsed - downtime) / elapsed, 5)
         st["probe_success_pct"] = round(100.0 * st["probes_ok"] / max(1, st["probes_total"]), 4)
+
+    try:
+        du = shutil.disk_usage(DISK_PATH)
+        free_mb = du.free // (1024 * 1024)
+        st["disk_free_mb"] = free_mb
+        st["disk_alert"] = free_mb < DISK_ALERT_MB
+        if st["disk_alert"]:
+            log("%s DISK_ALERT free_mb=%d threshold_mb=%d path=%s" % (ts, free_mb, DISK_ALERT_MB, DISK_PATH))
+    except OSError:
+        st["disk_free_mb"] = None
+        st["disk_alert"] = False
 
     save_state(st)
 

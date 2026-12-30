@@ -11,6 +11,7 @@ Environment=HOME=%h
 Environment=NIURA_HOME=%h/.capy/niura
 Environment=NIURA_LISTEN=127.0.0.1:8790
 Environment=NIURA_OAUTH_TOKEN=%h/.capy/niura/token.json
+EnvironmentFile=-%h/.capy/niura/router.env
 Environment=PYTHONUNBUFFERED=1
 ExecStart=%h/.capy/bin/niura-gmaild-run.sh
 WorkingDirectory=%h/.capy/niura
