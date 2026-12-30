@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from . import __version__
 from .config import Config
-from .service import NiuraService, ValidationError
+from .service import CapacityError, NiuraService, ValidationError
 
 LOG = logging.getLogger("niura_gmail.server")
 MAX_BODY_BYTES = 4 * 1024 * 1024
@@ -151,6 +151,9 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(exc, ValidationError):
             self._send_json(400, {"ok": False, "error": "validation_error", "message": str(exc)})
             return
+        if isinstance(exc, CapacityError):
+            self._send_json(429, {"ok": False, "error": "spool_full", "message": str(exc)})
+            return
         LOG.error("unhandled error in %s %s: %s", self.command, self._endpoint(), type(exc).__name__)
         self._send_json(500, {"ok": False, "error": "internal_error"})
 
@@ -170,6 +173,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if endpoint == "/v1/status":
                 self._send_json(200, {"ok": True, **self.svc.status()})
+                return
+            if endpoint == "/v1/alerts":
+                self._send_json(200, {"ok": True, "alerts": self.svc.alerts()})
                 return
             if endpoint == "/v1/quota":
                 self._send_json(200, {"ok": True, "quota": self.svc.quota.snapshot(self.svc.clock()).to_dict()})

@@ -32,8 +32,16 @@ class QueueWorker(threading.Thread):
         self.tick_seconds = tick_seconds
 
     def run(self) -> None:
+        last_alerts: Optional[frozenset] = None
         while not self.stop_event.is_set():
             try:
+                codes = frozenset(a["code"] for a in self.service.alerts())
+                if codes != last_alerts:
+                    if codes - (last_alerts or frozenset()):
+                        LOG.warning("alerts raised: %s", ",".join(sorted(codes - (last_alerts or frozenset()))))
+                    if (last_alerts or frozenset()) - codes:
+                        LOG.info("alerts cleared: %s", ",".join(sorted((last_alerts or frozenset()) - codes)))
+                    last_alerts = codes
                 result = self.service.process_once()
                 if (
                     result.get("sent_events")

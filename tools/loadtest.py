@@ -110,6 +110,7 @@ def run_loadtest(
         digest_emails = 0
         failed = 0
         deferred = 0
+        peak_quota_used = 0
         for tick in range(events + 5):
             clock.t = base + tick * max(interval, 1.0)
             start = time.perf_counter()
@@ -121,6 +122,7 @@ def run_loadtest(
             failed += out.get("failed", 0)
             deferred += out.get("deferred", 0)
             status = svc.status()
+            peak_quota_used = max(peak_quota_used, int(status["quota"]["used"]))
             if status["queue"]["pending"] == 0:
                 # Advance past potential quota reset windows to finish remaining events.
                 clock.t += 24 * 3600
@@ -130,6 +132,7 @@ def run_loadtest(
                 digest_emails += out2.get("digest_emails", 0)
                 failed += out2.get("failed", 0)
                 deferred += out2.get("deferred", 0)
+                peak_quota_used = max(peak_quota_used, int(svc.status()["quota"]["used"]))
                 if svc.status()["queue"]["pending"] == 0:
                     break
         wall = time.perf_counter() - t_wall0
@@ -149,6 +152,7 @@ def run_loadtest(
             "deferred": deferred,
             "pending_after": final["queue"]["pending"],
             "quota_used": final["quota"]["used"],
+            "quota_peak_used": peak_quota_used,
             "quota_limit": daily_limit,
             "batching_savings_ratio": round(1 - emails_per_event, 4) if sent_events else 0.0,
             "wall_seconds": round(wall, 3),

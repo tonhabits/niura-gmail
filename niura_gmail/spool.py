@@ -75,6 +75,19 @@ class Spool:
             pass
         return True
 
+    def total_bytes(self) -> int:
+        total = 0
+        try:
+            for p in self.dir.iterdir():
+                if p.is_file() and not p.name.startswith("."):
+                    try:
+                        total += p.stat().st_size
+                    except OSError:
+                        continue
+        except OSError:
+            return 0
+        return total
+
     def count(self) -> int:
         try:
             return sum(1 for p in self.dir.iterdir() if p.is_file() and not p.name.startswith("."))

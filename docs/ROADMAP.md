@@ -1,0 +1,45 @@
+# Roadmap
+
+Niura Gmail is built in small, testable increments. Dates are targets, not promises; every release ships Linux + Windows archives with SHA-256 checksums.
+
+## Shipped
+
+### v1.0.0 — Gmail-native core (2026-12-30)
+
+- Python stdlib + SQLite WAL daemon (`niura-gmaild`) on `127.0.0.1:8790`.
+- Priority queue (`request` > `report` > `summary`), idempotent `dedupe_key`, statuses `queued`/`sent`/`failed`/`deferred`.
+- Quota governor (480/day default, reset 08:00 UTC), defer-to-reset, provider quota detection.
+- Digest batching with per-card anchors and `Kartu: <id>` reply routing.
+- ZDR spool (0600, zero-fill + unlink after send/fail), metadata-only audit log.
+- Gmail API OAuth transport (`users.messages.send`, `threadId`, labels `Niura/Request|Summary|Daily`) + Apps Script fallback.
+- Inbound reply poller (`Pilihan: N` / `Isi sendiri: ...` → router webhook).
+- CLI (`enqueue`, `mail`, `status`, `flush`, `quota`, `replay`, `poll`, `doctor`), load test, release tooling, 112 unit tests.
+
+### v1.1.0 — Hardening & observability
+
+- Spool capacity limits (`NIURA_MAX_SPOOL_FILES`, `NIURA_MAX_SPOOL_BYTES`) with `429 spool_full` and `spool_high` alert.
+- Audit log rotation (`NIURA_AUDIT_MAX_BYTES`, `NIURA_AUDIT_BACKUPS`), 0600 backups.
+- Alerts endpoint `GET /v1/alerts` and alert flags in `/healthz`, `/v1/status`, `/metrics` (`niura_alert_state`), daemon transition logs.
+- Observability metrics: pending gauge, oldest pending age, spool bytes, last tick / last sent timestamps, daemon start time.
+- Operations docs, roadmap, integration examples, `tools/switch_owner_mail.py` safe adapter switcher (never edits `owner-mail.py`).
+
+## Next
+
+### v1.2 — Community & integrations
+
+- Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
+- Multi-recipient / multi-account profiles.
+- Prometheus exporter examples + Grafana dashboard JSON.
+- Small read-only web dashboard (single static HTML, no framework).
+- Plugin examples for popular agent frameworks and CI systems.
+
+### v2.0 — Scale & polish
+
+- Optional encrypted spool at rest (operator-supplied key) for stricter ZDR.
+- Crash-safe orphan spool cleaner with explicit TTL policy.
+- Threading-aware digest mode (per-thread Gmail threads).
+- Packaging: Homebrew formula, Windows scheduled task installer, Docker image.
+
+## Contributing
+
+Pick an item, open an issue with the template, and keep the stdlib-only constraint. See [CONTRIBUTING.md](../CONTRIBUTING.md).

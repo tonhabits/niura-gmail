@@ -44,6 +44,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Optional bearer-token auth (`NIURA_API_TOKEN`), body-size caps, HTML escaping.
 - 85 stdlib unit tests, architecture + API docs, community files (CONTRIBUTING, SECURITY, CODE_OF_CONDUCT), issue/PR templates, CI workflow.
 
-[Unreleased]: https://github.com/tonhabits/niura-gmail/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/tonhabits/niura-gmail/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/tonhabits/niura-gmail/releases/tag/v1.1.0
 [1.0.0]: https://github.com/tonhabits/niura-gmail/releases/tag/v1.0.0
 [0.1.0]: https://github.com/tonhabits/niura-gmail/releases/tag/v0.1.0

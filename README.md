@@ -143,6 +143,9 @@ niura-gmail-ctl doctor --json
 | `NIURA_ROUTER_WEBHOOK` | — | Reply-router webhook URL for the inbound poller. |
 | `NIURA_POLL_SECONDS` | `60` | Inbound poll interval in the daemon. |
 | `NIURA_POLL_QUERY` | unread Niura labels | Gmail search query for inbound replies. |
+| `NIURA_MAX_SPOOL_FILES` / `NIURA_MAX_SPOOL_BYTES` | `5000` / `128 MiB` | Spool capacity limits (`429 spool_full`). |
+| `NIURA_AUDIT_MAX_BYTES` / `NIURA_AUDIT_BACKUPS` | `1048576` / `3` | Audit log rotation. |
+| `NIURA_STALL_SECONDS` | `600` | Age threshold for the `queue_stalled` alert. |
 | `NIURA_WEBAPP_URL` / `NIURA_WEBAPP_TOKEN` | — | Apps Script endpoint + token (or `GMAIL_WEBAPP_URL` in `~/.capy/mail.env`). |
 | `NIURA_API_TOKEN` | — | Bearer token for the HTTP API. |
 | `NIURA_DB`, `NIURA_SPOOL_DIR`, `NIURA_AUDIT_LOG` | under `NIURA_HOME` | Storage overrides. |
@@ -157,6 +160,13 @@ niura-gmail-ctl doctor --json
 
 What ZDR does **not** cover: the delivered email itself lives in the recipient Gmail account (that is the point of routing).
 
+## Operations & integrations
+
+- [docs/OPERATIONS.md](docs/OPERATIONS.md) — service layout, alert playbook (`queue_stalled`, `spool_high`, `transport_unconfigured`, `quota_exhausted`, `recent_failures`), capacity limits, audit rotation, upgrades.
+- [examples/README.md](examples/README.md) — Python, curl, `owner-mail.py` drop-in, daily report script.
+- `GET /v1/alerts` + `niura_alert_state{code}` metrics + `niura-gmail-ctl doctor`.
+- `python3 tools/switch_owner_mail.py enable|disable|status` — route `owner-mail.py` callers to Niura via a 0600 marker + wrapper without editing `owner-mail.py`.
+
 ## Status & roadmap
 
 - [x] Phase 1 — queue, quota governor, digest batching, Apps Script fallback, ZDR spool, CLI, tests, docs.
@@ -168,7 +178,7 @@ What ZDR does **not** cover: the delivered email itself lives in the recipient G
 - `bin/owner-mail-niura` accepts the same flags as `owner-mail.py` and enqueues into `niura-gmaild` instead of sending directly.
 - `python3 tools/loadtest.py --events 1500 --rate 100` runs an in-process 1,500-event burst with mock transport.
 
-See [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## License
 

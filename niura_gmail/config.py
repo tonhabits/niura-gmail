@@ -84,6 +84,11 @@ class Config:
     router_webhook: str = field(default="", repr=False)
     poll_seconds: float = 60.0
     poll_query: str = ""
+    max_spool_files: int = 5000
+    max_spool_bytes: int = 128 * 1024 * 1024
+    audit_max_bytes: int = 1024 * 1024
+    audit_backups: int = 3
+    stall_seconds: float = 600.0
     mail_env: Optional[Path] = None
     config_env: Optional[Path] = None
 
@@ -108,6 +113,14 @@ class Config:
             raise ValueError("NIURA_TICK_SECONDS must be > 0")
         if self.poll_seconds <= 0:
             raise ValueError("NIURA_POLL_SECONDS must be > 0")
+        if self.max_spool_files < 1:
+            raise ValueError("NIURA_MAX_SPOOL_FILES must be >= 1")
+        if self.max_spool_bytes < 1024:
+            raise ValueError("NIURA_MAX_SPOOL_BYTES must be >= 1024")
+        if self.audit_max_bytes < 1024 or self.audit_backups < 0:
+            raise ValueError("NIURA_AUDIT_MAX_BYTES must be >= 1024 and backups >= 0")
+        if self.stall_seconds <= 0:
+            raise ValueError("NIURA_STALL_SECONDS must be > 0")
         if not (0 < self.port < 65536):
             raise ValueError("NIURA_PORT must be 1..65535")
 
@@ -186,6 +199,11 @@ class Config:
             router_webhook=get("NIURA_ROUTER_WEBHOOK"),
             poll_seconds=_as_float(get("NIURA_POLL_SECONDS", "60"), 60.0),
             poll_query=get("NIURA_POLL_QUERY"),
+            max_spool_files=_as_int(get("NIURA_MAX_SPOOL_FILES", "5000"), 5000),
+            max_spool_bytes=_as_int(get("NIURA_MAX_SPOOL_BYTES", str(128 * 1024 * 1024)), 128 * 1024 * 1024),
+            audit_max_bytes=_as_int(get("NIURA_AUDIT_MAX_BYTES", str(1024 * 1024)), 1024 * 1024),
+            audit_backups=_as_int(get("NIURA_AUDIT_BACKUPS", "3"), 3),
+            stall_seconds=_as_float(get("NIURA_STALL_SECONDS", "600"), 600.0),
             mail_env=mail_env,
             config_env=config_env if config_env.exists() else None,
         )

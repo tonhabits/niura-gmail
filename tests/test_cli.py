@@ -249,7 +249,7 @@ class LauncherScriptTests(unittest.TestCase):
                 timeout=15,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertIn("1.0.0", proc.stdout + proc.stderr)
+            self.assertIn("1.1.0", proc.stdout + proc.stderr)
 
 
 if __name__ == "__main__":

@@ -36,6 +36,12 @@ class ValidationError(ValueError):
     pass
 
 
+class CapacityError(Exception):
+    """Raised when the ZDR spool is full and new events must be rejected."""
+
+    code = "spool_full"
+
+
 def _iso(ts: Optional[float]) -> Optional[str]:
     if ts is None:
         return None
@@ -70,7 +76,11 @@ class NiuraService:
         self.config.validate()
         self.db = Database(config.db_path)
         self.spool = Spool(config.spool_dir)
-        self.audit = AuditLog(config.audit_log)
+        self.audit = AuditLog(
+            config.audit_log,
+            max_bytes=config.audit_max_bytes,
+            backups=config.audit_backups,
+        )
         self.quota = QuotaGovernor(self.db, config.daily_limit, config.reset_utc_hour)
         self.clock = clock or time.time
         self._db_lock = threading.RLock()
@@ -176,6 +186,14 @@ class NiuraService:
                         "dedupe_key": dedupe_key,
                         "duplicate": True,
                     }
+            incoming_bytes = len(
+                json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            )
+            if (
+                self.spool.count() >= self.config.max_spool_files
+                or self.spool.total_bytes() + incoming_bytes > self.config.max_spool_bytes
+            ):
+                raise CapacityError("spool limit reached")
             event_id = new_event_id()
             sha256, size, spool_name = self.spool.write(event_id, payload)
             try:
@@ -642,10 +660,94 @@ class NiuraService:
             total += n
         return by_status, by_kind, total
 
+    def _oldest_pending(self) -> Optional[float]:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT MIN(created_at) AS oldest FROM events WHERE status IN ('queued', 'deferred')"
+            ).fetchone()
+        if row is None or row["oldest"] is None:
+            return None
+        return float(row["oldest"])
+
+    def _last_sent_at(self) -> Optional[float]:
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT MAX(sent_at) AS last FROM events WHERE status = 'sent'").fetchone()
+        if row is None or row["last"] is None:
+            return None
+        return float(row["last"])
+
+    def alerts(self, now: Optional[float] = None) -> List[Dict[str, Any]]:
+        now = float(self.clock()) if now is None else float(now)
+        snap = self.quota.snapshot(now)
+        by_status, _, _ = self._queue_counts()
+        out: List[Dict[str, Any]] = []
+        pending = by_status["queued"] + by_status["deferred"]
+        oldest = self._oldest_pending()
+        if snap.exhausted:
+            out.append(
+                {
+                    "code": "quota_exhausted",
+                    "severity": "info",
+                    "message": "provider quota exhausted; queue deferred to next reset",
+                }
+            )
+        elif snap.remaining == 0:
+            out.append(
+                {
+                    "code": "quota_exhausted",
+                    "severity": "info",
+                    "message": "daily quota budget used; queue deferred to next reset",
+                }
+            )
+        if self.transport_name in ("unconfigured", "gmail_api_unconfigured", "apps_script_unconfigured") or self._transport_error:
+            out.append(
+                {
+                    "code": "transport_unconfigured",
+                    "severity": "warning",
+                    "message": "no delivery transport configured; events stay queued",
+                }
+            )
+        if pending and oldest is not None:
+            age = max(0.0, now - oldest)
+            stalled = age > self.config.stall_seconds
+            if stalled and not snap.exhausted and snap.remaining > 0:
+                out.append(
+                    {
+                        "code": "queue_stalled",
+                        "severity": "critical",
+                        "message": "%d pending events older than %ds" % (pending, int(self.config.stall_seconds)),
+                    }
+                )
+        if self.spool.count() >= self.config.max_spool_files * 0.9 or self.spool.total_bytes() >= self.config.max_spool_bytes * 0.9:
+            out.append(
+                {
+                    "code": "spool_high",
+                    "severity": "warning",
+                    "message": "spool is above 90% of its limit",
+                }
+            )
+        if by_status["failed"] and self._last_failure_within(now, 3600):
+            out.append(
+                {
+                    "code": "recent_failures",
+                    "severity": "warning",
+                    "message": "events failed permanently in the last hour",
+                }
+            )
+        return out
+
+    def _last_failure_within(self, now: float, window: float) -> bool:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT MAX(updated_at) AS last FROM events WHERE status = 'failed'"
+            ).fetchone()
+        return row is not None and row["last"] is not None and now - float(row["last"]) <= window
+
     def status(self, now: Optional[float] = None) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
         snap = self.quota.snapshot(now)
         by_status, by_kind, total = self._queue_counts()
+        oldest = self._oldest_pending()
         return {
             "service": "niura-gmaild",
             "version": __version__,
@@ -673,6 +775,10 @@ class NiuraService:
                 "last_result": self._last_result,
             },
             "spool_files": self.spool.count(),
+            "spool_bytes": self.spool.total_bytes(),
+            "alerts": self.alerts(now),
+            "oldest_pending_at": _iso(oldest),
+            "last_sent_at": _iso(self._last_sent_at()),
             "time": _iso(now),
         }
 
@@ -690,6 +796,7 @@ class NiuraService:
             "failed": by_status["failed"],
             "quota_remaining": snap.remaining,
             "quota_day": snap.day,
+            "alerts": [a["code"] for a in self.alerts(now)],
         }
 
     def metrics(self, now: Optional[float] = None) -> str:
@@ -729,8 +836,32 @@ class NiuraService:
                 "# HELP niura_uptime_seconds Service uptime in seconds",
                 "# TYPE niura_uptime_seconds gauge",
                 "niura_uptime_seconds %.3f" % max(0.0, now - self._started_at),
+                "# HELP niura_daemon_start_time_seconds Unix time the daemon started",
+                "# TYPE niura_daemon_start_time_seconds gauge",
+                "niura_daemon_start_time_seconds %.3f" % self._started_at,
+                "# HELP niura_queue_pending Pending events (queued + deferred)",
+                "# TYPE niura_queue_pending gauge",
+                "niura_queue_pending %d" % (by_status["queued"] + by_status["deferred"]),
+                "# HELP niura_spool_bytes Bytes currently held in the ZDR spool",
+                "# TYPE niura_spool_bytes gauge",
+                "niura_spool_bytes %d" % self.spool.total_bytes(),
             ]
         )
+        oldest = self._oldest_pending()
+        if oldest is not None:
+            lines.append("niura_queue_oldest_pending_seconds %.3f" % max(0.0, now - oldest))
+        else:
+            lines.append("niura_queue_oldest_pending_seconds 0")
+        last_sent = self._last_sent_at()
+        lines.extend(
+            [
+                "niura_last_sent_timestamp_seconds %.3f" % (last_sent if last_sent is not None else 0.0),
+                "niura_last_tick_timestamp_seconds %.3f" % (self._last_tick if self._last_tick is not None else 0.0),
+            ]
+        )
+        active_alerts = {a["code"] for a in self.alerts(now)}
+        for code in ("quota_exhausted", "transport_unconfigured", "queue_stalled", "spool_high", "recent_failures"):
+            lines.append('niura_alert_state{code="%s"} %d' % (code, 1 if code in active_alerts else 0))
         return "\n".join(lines) + "\n"
 
     def events(self, status: Optional[str] = None, limit: int = 100) -> Dict[str, Any]:

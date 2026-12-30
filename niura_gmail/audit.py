@@ -38,9 +38,11 @@ def _utc_iso(ts: float) -> str:
 
 
 class AuditLog:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, max_bytes: int = 0, backups: int = 3):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.max_bytes = max(0, int(max_bytes))
+        self.backups = max(0, int(backups))
         self._lock = threading.Lock()
         self._ensure()
 
@@ -62,11 +64,37 @@ class AuditLog:
         line = json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n"
         data = line.encode("utf-8")
         with self._lock:
+            self._rotate_if_needed(len(data))
             fd = os.open(str(self.path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
             try:
                 os.write(fd, data)
             finally:
                 os.close(fd)
+
+    def _rotate_if_needed(self, incoming: int) -> None:
+        if self.max_bytes <= 0:
+            return
+        try:
+            size = self.path.stat().st_size
+        except OSError:
+            return
+        if size + incoming <= self.max_bytes:
+            return
+        if self.backups <= 0:
+            try:
+                with open(self.path, "r+b") as fh:
+                    fh.truncate(0)
+            except OSError:
+                pass
+            return
+        for i in range(self.backups, 1, -1):
+            src = Path(str(self.path) + ".%d" % (i - 1))
+            dst = Path(str(self.path) + ".%d" % i)
+            if src.exists():
+                os.replace(str(src), str(dst))
+        first = Path(str(self.path) + ".1")
+        os.replace(str(self.path), str(first))
+        self._ensure()
 
     def tail(self, limit: int = 50) -> List[Dict[str, Any]]:
         try:
