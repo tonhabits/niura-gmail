@@ -12,6 +12,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - `ops/niura-healthcheck.py`: `disk_free_mb` / `disk_alert` (<2048 MiB, `NIURA_DISK_ALERT_MB`) dan log `DISK_ALERT`.
 - `ops/niura-gmaild-run.sh` + unit systemd: baca `NIURA_ROUTER_WEBHOOK` dari `~/.capy/niura/router.env` (0600) hanya bila env kosong (`EnvironmentFile=-...`); `ops/deploy.sh` membuat template 0600.
 - `docs/oauth-setup.md`: alur alternatif `~/.capy/bin/gmail_oauth.py` (kompatibel token `~/.capy/niura/token.json`).
+- `ops/determinism_test.py` + `docs/DETERMINISM.md`: uji build/runs byte-identik (SOURCE_DATE_EPOCH, ID deterministik, audit clock).
+- `ops/verify_release.py`: verifikasi paket rilis Linux/Windows (sha256, isi, mode, secret scan, `--version`).
+- `ops/oauth_e2e.py`: tes OAuth end-to-end (check token/profil + kirim nyata bermarker + cek ZDR/label).
+- `ops/app_lifecycle_test.py`: uji start/stop/status + switch versi app di home sementara.
+- `ops/resilience_test.py` + `docs/RESILIENCE.md`: chaos terkendali (kill -9 saat antrean, 429 spool + restart, rotasi audit, deferred lintas restart).
+- `ops/niura-healthcheck.py` + `ops/deploy.sh` + `docs/UPTIME.md`: maintenance flag (`niura-maintenance.flag`), window maintenance retroaktif (`niura-maintenance-windows.json`), dua angka uptime (SLA non-maintenance & total raw); deploy menunggu `/healthz` OK sebelum menghapus flag.
+- `ops/uptime-report.py` / `ops/uptime-daily.py`: laporkan `uptime_pct` (SLA), `uptime_pct_total` (raw), downtime total, maintenance seconds.
 
 ### Changed
 
