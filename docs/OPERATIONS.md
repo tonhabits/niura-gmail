@@ -42,6 +42,7 @@ Daemon logs alert transitions (`alerts raised` / `alerts cleared`) without conte
 ## Audit log rotation
 
 - `NIURA_AUDIT_MAX_BYTES` (default 1 MiB, 0 disables rotation) and `NIURA_AUDIT_BACKUPS` (default 3).
+- `NIURA_AUDIT_RETENTION_DAYS` (default 0 = disabled): rotated audit backups (`audit.log.N`) older than N days are deleted on startup and after each rotation/log write; the active `audit.log` is never deleted.
 - When the next line would exceed the limit, `audit.log` rotates to `audit.log.1`, older backups shift up to `.N`, and a fresh 0600 file is opened. If `NIURA_AUDIT_BACKUPS=0` the file is truncated in place.
 - Rotation never touches the spool; only metadata lives in the audit log.
 

@@ -28,7 +28,7 @@ Yang **boleh** tersimpan di mesin Niura (metadata audit saja):
 | Kirim | dibaca dispatcher → Gmail API / fallback | TLS ke Google | beberapa detik |
 | Pasca-kirim | **di-shred**: zero-fill (overwrite nol) → `fsync` → `unlink` | — | 0 |
 | Gagal permanen / kedaluwarsa | di-shred tanpa dikirim | — | 0 |
-| Audit log | metadata saja (`~/.capy/niura/audit.log`) | `0600` | sesuai retensi metadata |
+| Audit log | metadata saja (`~/.capy/niura/audit.log`) | `0600` | rotasi `NIURA_AUDIT_MAX_BYTES`/`BACKUPS`; backup lama dihapus setelah `NIURA_AUDIT_RETENTION_DAYS` (default 0 = nonaktif) |
 
 ### Yang TIDAK disimpan Niura
 

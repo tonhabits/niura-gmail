@@ -90,6 +90,7 @@ class Config:
     max_spool_bytes: int = 128 * 1024 * 1024
     audit_max_bytes: int = 1024 * 1024
     audit_backups: int = 3
+    audit_retention_days: int = 0
     stall_seconds: float = 600.0
     orphan_grace_seconds: float = 300.0
     orphan_sweep_seconds: float = 60.0
@@ -123,6 +124,8 @@ class Config:
             raise ValueError("NIURA_MAX_SPOOL_BYTES must be >= 1024")
         if self.audit_max_bytes < 1024 or self.audit_backups < 0:
             raise ValueError("NIURA_AUDIT_MAX_BYTES must be >= 1024 and backups >= 0")
+        if self.audit_retention_days < 0:
+            raise ValueError("NIURA_AUDIT_RETENTION_DAYS must be >= 0")
         if self.stall_seconds <= 0:
             raise ValueError("NIURA_STALL_SECONDS must be > 0")
         if self.orphan_grace_seconds < 0 or self.orphan_sweep_seconds < 0:
@@ -211,6 +214,7 @@ class Config:
             max_spool_bytes=_as_int(get("NIURA_MAX_SPOOL_BYTES", str(128 * 1024 * 1024)), 128 * 1024 * 1024),
             audit_max_bytes=_as_int(get("NIURA_AUDIT_MAX_BYTES", str(1024 * 1024)), 1024 * 1024),
             audit_backups=_as_int(get("NIURA_AUDIT_BACKUPS", "3"), 3),
+            audit_retention_days=_as_int(get("NIURA_AUDIT_RETENTION_DAYS", "0"), 0),
             stall_seconds=_as_float(get("NIURA_STALL_SECONDS", "600"), 600.0),
             orphan_grace_seconds=_as_float(get("NIURA_ORPHAN_GRACE_SECONDS", "300"), 300.0),
             orphan_sweep_seconds=_as_float(get("NIURA_ORPHAN_SWEEP_SECONDS", "60"), 60.0),

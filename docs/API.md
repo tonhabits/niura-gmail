@@ -100,10 +100,10 @@ Query: `status` (optional), `limit` (1–500, default 100). Returns metadata onl
 
 ## GET /v1/info
 
-Safe runtime summary (no secrets): version, transport, limits (quota, batch, retries, spool, audit, stall), feature flags, inbound/oauth configured booleans.
+Safe runtime summary (no secrets): version, transport, limits (quota, batch, retries, spool, audit incl. `audit_retention_days`, stall), feature flags, inbound/oauth configured booleans.
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.5.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null}, "oauth_configured": true}
+{"ok": true, "service": "niura-gmaild", "version": "1.6.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null}, "oauth_configured": true}
 ```
 
 ## GET /v1/alerts
@@ -160,6 +160,7 @@ Always unauthenticated. `200`:
 
 Prometheus text format:
 
+- `niura_provider_errors_total{kind="rate_limit_403"|"quota_exceeded"}` (in-memory counters since daemon start)
 - `niura_queue_events{kind,status}`
 - `niura_events_total`
 - `niura_quota_used`, `niura_quota_limit`, `niura_quota_remaining`, `niura_quota_exhausted`

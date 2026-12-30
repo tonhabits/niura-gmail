@@ -86,6 +86,7 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(body["service"], "niura-gmaild")
         self.assertEqual(body["transport"], "mock")
         self.assertIn("limits", body)
+        self.assertIn("audit_retention_days", body["limits"])
         self.assertIn("features", body)
         self.assertNotIn("token", json.dumps(body).lower())
 

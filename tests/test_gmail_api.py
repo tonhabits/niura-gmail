@@ -286,6 +286,18 @@ class GmailTransportTests(TempDirTestCase):
     def test_error_mapping(self):
         self.router.handlers.append(FakeResponse(200, {"access_token": "a", "expires_in": 3600}))
         self.router.handlers.append(http_error(403, '{"error":{"message":"User-rate limit exceeded. quota"}}'))
+        with self.assertRaises(TransportError) as ctx_403:
+            self.transport.send("s", "h", "t", "x")
+        self.assertTrue(ctx_403.exception.retryable)
+        self.assertEqual(ctx_403.exception.code, "rate_limit_403")
+
+        self.router.handlers.append(FakeResponse(200, {"access_token": "a", "expires_in": 3600}))
+        self.router.handlers.append(http_error(429, '{"error":{"message":"Too many requests"}}'))
+        with self.assertRaises(QuotaExceededError):
+            self.transport.send("s", "h", "t", "x")
+
+        self.router.handlers.append(FakeResponse(200, {"access_token": "a", "expires_in": 3600}))
+        self.router.handlers.append(http_error(403, '{"error":{"message":"Daily Limit Exceeded"}}'))
         with self.assertRaises(QuotaExceededError):
             self.transport.send("s", "h", "t", "x")
 

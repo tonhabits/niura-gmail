@@ -60,9 +60,15 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Inbound poller uses Gmail `history.list` (`messageAdded`, 2 units) from a persisted `historyId` after the first list poll; 404 falls back to `messages.list` and refreshes state; source (`list`/`history`) exposed in `/v1/status`.
 - `NIURA_POLL_HISTORY_SYNC` env (default true); 193 stdlib tests (7 new history sync tests).
 
+### v1.6.0 — Audit retention & provider error classification (2026-12-30)
+
+- Time-based audit retention: `NIURA_AUDIT_RETENTION_DAYS` prunes rotated `audit.log.N` backups older than N days on startup and after rotation/log writes (active log never deleted; default 0 = off).
+- Gmail error mapping split: `403` rate limit → retryable `rate_limit_403` (short exponential backoff), `429`/daily limit → `QuotaExceededError` (defer to reset); `/metrics` adds `niura_provider_errors_total{kind="rate_limit_403"|"quota_exceeded"}`.
+- 196 stdlib tests (3 new); INSIGHTS updated with implementation status.
+
 ## Next
 
-### v1.6 — Inbound hardening & insights follow-up
+### v1.7 — Inbound hardening & insights follow-up
 
 - Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
 - Multi-recipient / multi-account profiles.

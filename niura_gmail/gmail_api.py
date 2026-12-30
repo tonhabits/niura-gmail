@@ -540,9 +540,14 @@ class GmailApiTransport:
 
     def _map_error(self, exc: GmailApiError) -> TransportError:
         text = exc.body or str(exc)
+        low = text.lower()
         if exc.status == 0:
             return TransportError("network_error", code="network_error", retryable=True)
-        if exc.status == 429 or exc.status >= 500:
+        if exc.status == 429:
+            return QuotaExceededError(text[:160])
+        if exc.status == 403 and ("rate limit" in low or "ratelimit" in low):
+            return TransportError("rate_limit_403", code="rate_limit_403", retryable=True)
+        if exc.status >= 500:
             return TransportError("http_%d" % exc.status, code="http_%d" % exc.status, retryable=True)
         if is_quota_message(text):
             return QuotaExceededError(text[:160])

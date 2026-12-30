@@ -323,7 +323,12 @@ def cmd_poll(args: argparse.Namespace, config: Config, base_url: str) -> int:
     resolver = lambda message_id=None, thread_id=None, kartu=None: resolve_outbound_event(
         db, message_id=message_id, thread_id=thread_id, kartu=kartu
     )
-    audit = AuditLog(config.audit_log, max_bytes=config.audit_max_bytes, backups=config.audit_backups)
+    audit = AuditLog(
+        config.audit_log,
+        max_bytes=config.audit_max_bytes,
+        backups=config.audit_backups,
+        retention_days=config.audit_retention_days,
+    )
     poller = InboundPoller(
         client,
         webhook_url=args.webhook or config.router_webhook,
