@@ -1,0 +1,98 @@
+"""SQLite (WAL) storage for queue metadata only.
+
+Email content is never stored in the database: rows hold identifiers,
+priority, status, timestamps and the SHA-256/size of the spooled payload.
+"""
+from __future__ import annotations
+
+import os
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,
+    dedupe_key TEXT UNIQUE,
+    kind TEXT NOT NULL,
+    priority INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('queued', 'sent', 'failed', 'deferred')),
+    payload_sha256 TEXT NOT NULL,
+    payload_size INTEGER NOT NULL,
+    spool_name TEXT,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at REAL,
+    sent_at REAL,
+    transport TEXT,
+    last_error TEXT,
+    batch_id TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_events_due
+    ON events (status, priority DESC, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_events_kind_status
+    ON events (kind, status);
+CREATE TABLE IF NOT EXISTS quota_usage (
+    day TEXT PRIMARY KEY,
+    used INTEGER NOT NULL DEFAULT 0,
+    exhausted INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+"""
+
+
+def _chmod_quiet(path: Path, mode: int) -> None:
+    try:
+        if path.exists():
+            os.chmod(path, mode)
+    except OSError:
+        pass
+
+
+class Database:
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self._ensure()
+
+    def _ensure(self) -> None:
+        parent = self.path.parent
+        parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(parent, 0o700)
+        except OSError:
+            pass
+        conn = sqlite3.connect(str(self.path), timeout=10.0)
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            conn.executescript(SCHEMA)
+            conn.commit()
+        finally:
+            conn.close()
+        self._secure_files()
+
+    def _secure_files(self) -> None:
+        for suffix in ("", "-wal", "-shm"):
+            _chmod_quiet(Path(str(self.path) + suffix), 0o600)
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(str(self.path), timeout=10.0)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA busy_timeout=10000")
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+            self._secure_files()

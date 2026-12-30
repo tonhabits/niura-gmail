@@ -1,103 +1,165 @@
 # Niura Gmail
 
-**Gateway perutean email Gmail-native buatan sendiri** — antrean berprioritas, kuota
-diatur sendiri, batching/digest untuk traffic tinggi, ringan (Python stdlib + SQLite),
-dan **jaminan Zero Data Retention (ZDR) mandiri**: konten email tidak disimpan setelah
-terkirim.
+**Self-hosted, Gmail-native email routing gateway.** Niura Gmail sits between your agents/scripts and the Gmail account you own: it queues every outbound "card", enforces your own daily quota with a precision governor, batches cards into digests under pressure, retries with backoff, and guarantees **ZDR (zero data retention)** — email content never survives on disk after delivery.
 
-Repo ini publik di bawah lisensi [Apache-2.0](LICENSE) dan terbuka untuk kontribusi
-komunitas.
+- **Zero dependencies.** Python 3.9+ standard library only, SQLite (WAL) for queue metadata.
+- **Quota you control.** Daily send budget with reset at 08:00 UTC (midnight Pacific), never exceeding Google's consumer limits (default 480/day).
+- **Priority lanes.** `request` (30) > `report` (20) > `summary` (10), FIFO within a lane.
+- **Idempotent.** `dedupe_key` makes every enqueue safe to retry.
+- **Digest batching.** When the queue exceeds the remaining budget (or the quota day is near exhaustion), several cards are merged into one anchored digest email.
+- **ZDR by design.** Payload lives only in a temporary `0600` spool and is overwritten with zeros + unlinked after send; the audit log is metadata only (SHA-256, size, status, time).
+- **Pluggable transports.** Apps Script web-app fallback ships in Phase 1; Gmail API OAuth (`users.messages.send` with native threading + labels) lands in Phase 2.
+- **Licensed Apache-2.0.** Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-> **Status:** v1.0.0 sedang dibangun (mulai 30 Des 2026). Lihat
-> [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) untuk rancangan lengkap; bagian Quick
-> Start akan diperbarui saat kode v1.0.0 mendarat di `main`.
-
-## Kenapa Niura
-
-Relay email pihak ketiga dan Google Apps Script punya kuota kecil (Apps Script mail
-quota ~100/hari untuk akun consumer) dan menyimpan data di pihak lain. Niura berjalan di
-mesinmu sendiri, memakai **Gmail API akunmu** sebagai transport utama, dan mengatur
-antrean + kuota sendiri:
-
-- **Antrean SQLite WAL** dengan lane prioritas (`request` > `daily` > `summary`),
-  idempotensi `dedupe_key`, status jelas, retry/backoff, replay.
-- **Quota governor** — melacak pemakaian per hari kuota (reset 08:00 UTC), batas aman
-  untuk akun consumer/Workspace, menunda atau menggabungkan event saat kuota menipis.
-- **Batching / digest** — banyak kartu event digabung dalam satu email dengan anchor
-  per kartu, sehingga jumlah *event* per hari bisa jauh melampaui jumlah *email* per
-  hari.
-- **Transport ganda** — Gmail API OAuth (utama, threading + label native Gmail) dengan
-  fallback web app Apps Script yang sudah ada.
-- **Inbound poller** — membaca balasan owner (`Pilihan: N` / `Isi sendiri: ...`) dari
-  thread Gmail dan meneruskannya ke router/thread asal.
-- **ZDR mandiri** — konten hanya hidup di spool sementara `0600` sampai terkirim lalu
-  di-shred; yang tersimpan hanya metadata audit (hash, ukuran, status, waktu).
-- **Ringan** — tanpa dependensi berat; cocok untuk mesin kecil, systemd user service.
-
-## Batas yang jujur
-
-- Email hanya bisa masuk ke Gmail lewat server Google (Gmail API/SMTP). Niura memakai
-  **Gmail API** (HTTPS 443).
-- Batas keras Google: ±**500 kirim/hari** untuk akun Gmail consumer, ±**2.000/hari**
-  untuk Google Workspace (reset 08:00 UTC). Niura **tidak** menembus batas ini — Niura
-  memaksimalkan jumlah *event* per *email* lewat digest dan memakai kuota dengan disiplin.
-- "ZDR" berarti Niura tidak menyimpan konten; salinan email di akun Gmail/Google milikmu
-  tetap ada sesuai kebijakan Google (memang itu tujuan pengiriman). Lihat
-  [docs/ZDR.md](docs/ZDR.md) untuk definisi dan batasnya.
-
-## Arsitektur singkat
-
-```
-Klien ──POST /v1/send──▶ niura-gmaild (127.0.0.1:8790)
-                           ├─ Antrean SQLite WAL (lane prioritas, dedupe)
-                           ├─ Quota governor (reset 08:00 UTC)
-                           ├─ Dispatcher (batching/digest, retry/backoff)
-                           │    ├─ Transport A: Gmail API OAuth
-                           │    └─ Transport B: Apps Script fallback
-                           └─ Inbound poller → webhook router
-Spool konten 0600 ──shred setelah kirim──▶ hanya metadata audit tersisa
-```
-
-Detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
-ZDR: [docs/ZDR.md](docs/ZDR.md) · OAuth: [docs/oauth-setup.md](docs/oauth-setup.md).
-
-## Quick start (v1.0.0)
-
-Prasyarat: Linux/macOS dengan Python 3.11+ (stdlib saja, tanpa `pip install`).
+## Quick start
 
 ```bash
-git clone https://github.com/tonhabits/niura-gmail.git
+git clone https://github.com/tonhabits/niura-gmail
 cd niura-gmail
 
-# 1. Jalankan daemon (default 127.0.0.1:8790)
-python3 -m niura_gmaild
-# atau CLI yang disediakan: ./niura-gmaild
+# 1. Start the daemon (mock transport, local only)
+NIURA_TRANSPORT=mock NIURA_HOME=$HOME/.capy/niura python3 bin/niura-gmaild
+# -> listening on http://127.0.0.1:8790
 
-# 2. Cek kesehatan
-curl -s http://127.0.0.1:8790/healthz
+# 2. Enqueue a card (from another shell)
+python3 bin/niura-gmail-ctl enqueue --sender "Capy Agent · niura-gmail-core(1)" \
+    --kind request --title "Pick the next step" \
+    --body-file report.md --options-json options.json \
+    --recommendation "Option 1" --dedupe-key turn-1
 
-# 3. Enqueue event
-niura-gmail-ctl enqueue --sender "agent" --kind summary --title "Halo" --text "Isi"
-# atau via HTTP:
-curl -s -X POST http://127.0.0.1:8790/v1/send \
-  -H 'Content-Type: application/json' \
-  -d '{"sender":"agent","kind":"summary","title":"Halo","text":"Isi","dedupe_key":"demo-1"}'
+# 3. Look at the queue and flush explicitly
+python3 bin/niura-gmail-ctl status
+python3 bin/niura-gmail-ctl quota
+python3 bin/niura-gmail-ctl flush
 ```
 
-Kredensial Gmail API (opsional; fallback Apps Script tetap jalan tanpa OAuth):
-ikuti [docs/oauth-setup.md](docs/oauth-setup.md), lalu jalankan `status` untuk verifikasi.
+Run the whole test suite (85 tests, stdlib `unittest`, no network):
 
-Deploy systemd di Linux: `ops/deploy.sh` memasang `niura-gmaild.service`,
-`niura-healthcheck.service` + `.timer` (probe `/healthz` tiap menit + watchdog restart),
-dan mencatat uptime/downtime ke `~/.capy/autoloop/niura-uptime.json`.
+```bash
+python3 -m unittest discover -s tests -v
+```
 
-## Kontribusi
+## Transports
 
-Kontribusi komunitas sangat diterima — bug report, fitur, dokumentasi, terjemahan.
-Baca [CONTRIBUTING.md](CONTRIBUTING.md) dan [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-Untuk kerentanan keamanan, ikuti [SECURITY.md](SECURITY.md) (jangan buka issue publik).
+| Mode | When to use | Notes |
+| --- | --- | --- |
+| `auto` (default) | Production | Uses Apps Script when credentials exist, otherwise reports `unconfigured` and defers events. |
+| `apps_script` | Phase 1 fallback | POSTs `{token, subject, html, text, fromName}` to your Apps Script web app (same wire protocol as `owner-mail.py`). |
+| `gmail_api` | Phase 2 primary | Reserved; currently reports `gmail_api_not_available`. |
+| `mock` | Tests / demos | Captures emails in memory, never sends. |
+| `none` | Disable delivery | Everything stays queued. |
 
-## Lisensi
+Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`, or `0600` token files (`webapp_token`, `api_token`). Secrets never appear in `repr()`, logs, audit entries, or API responses.
 
-[Apache License 2.0](LICENSE) — bebas dipakai, dimodifikasi, dan didistribusikan dengan
-tetap menyertakan lisensi dan NOTICE bila ada.
+## HTTP API (127.0.0.1:8790)
+
+| Method & path | Description |
+| --- | --- |
+| `POST /v1/send` | Enqueue an event. Returns `202` (`200` on dedupe hit) with `{id, status, duplicate, priority}`. |
+| `POST /v1/flush` | Process due events now (`{max_batches?: int}`). |
+| `POST /v1/replay` | Requeue `failed`/`deferred` events that still have a spool payload (`{ids?: [], statuses?: []}`). |
+| `GET /v1/status` | Queue counts, quota snapshot, transport, worker state. |
+| `GET /v1/events` | Metadata-only event listing (`?status=sent&limit=100`). |
+| `GET /v1/quota` | Current quota day snapshot. |
+| `GET /healthz` | Liveness probe (never requires auth; `503` if storage fails). |
+| `GET /metrics` | Prometheus text exposition. |
+
+Set `NIURA_API_TOKEN` to require `Authorization: Bearer <token>` on every endpoint except `/healthz`.
+
+`POST /v1/send` body:
+
+```json
+{
+  "sender": "Capy Agent · niura-gmail-core(1)",
+  "kind": "request",
+  "title": "Pick the next step",
+  "context": "### Report\n- shipped queue\n- next: OAuth",
+  "options": [
+    {"title": "Gmail API OAuth", "detail": "Primary transport via users.messages.send", "recommend": true},
+    {"title": "Load test", "detail": "Simulate 1,000 events/day"}
+  ],
+  "recommendation": "Option 1",
+  "dedupe_key": "turn-2026-12-30"
+}
+```
+
+`kind` is one of `request`, `summary`, `report`. `priority` (0–1000) defaults to 30 / 10 / 20 respectively. Raw HTML is also accepted via `html` + `text`; the card renderer stays compatible with the `Capy request` style (label, LAPORAN body, option cards, automatic "Isi sendiri" card, reply button).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Agent / script] -->|POST /v1/send| B[niura-gmaild HTTP API]
+    B --> C[(SQLite WAL metadata)]
+    B --> S[0600 spool payload]
+    W[Queue worker] --> C
+    W --> S
+    W --> Q{Quota governor}
+    Q -->|under budget| T[Transport]
+    Q -->|pressure| D[Digest renderer]
+    D --> T
+    T -->|Apps Script / Gmail API| G[Owner Gmail]
+    W -->|zero-fill + unlink| S
+    W --> M[Metadata audit log]
+```
+
+- **SQLite** stores identifiers, `dedupe_key`, `kind`, `priority`, `status` (`queued`/`sent`/`failed`/`deferred`), `payload_sha256`, `payload_size`, `attempts`, timestamps, `last_error`, `batch_id`. It never stores subject, body, or options.
+- **Spool** (`NIURA_HOME/spool`, dir `0700`, files `0600`) holds one JSON payload per queued event until delivery, then is overwritten with zeros and unlinked.
+- **Quota governor** tracks sends per quota day (`now - 08:00 UTC`), returns `quota` snapshots, and marks the day exhausted when the provider rejects for quota (`Too many`/`quota`/`daily`/`limit`); affected events are deferred to the next reset without burning attempts.
+- **Retry** uses exponential backoff (`NIURA_BACKOFF_BASE * 2^(attempts-1)`, capped at `NIURA_BACKOFF_MAX`) up to `NIURA_MAX_ATTEMPTS`; permanent errors (`4xx`, invalid payload) fail immediately.
+- **Batching** triggers when `force_batch`, when remaining budget ≤ `NIURA_BATCH_RESERVE`, or when the due queue is larger than the remaining budget. Cards of the same kind are merged up to `NIURA_BATCH_MAX` per digest with per-card anchors (`#niura-card-<id>`) and a table of contents.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design, [docs/INTERNALS.md](docs/INTERNALS.md) for the implemented state machine, [docs/API.md](docs/API.md) for field-level reference, and [docs/ZDR.md](docs/ZDR.md) + [docs/oauth-setup.md](docs/oauth-setup.md) for ZDR and OAuth onboarding.
+
+## CLI
+
+`niura-gmail-ctl` talks to the daemon over HTTP (`--url` or `NIURA_URL`), or writes directly to local storage with `--direct`:
+
+```bash
+niura-gmail-ctl enqueue --kind request --title "..." --body-file report.md --options-json opts.json
+niura-gmail-ctl status
+niura-gmail-ctl quota
+niura-gmail-ctl flush --max-batches 5
+niura-gmail-ctl replay --status failed
+niura-gmail-ctl doctor --json
+```
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NIURA_HOME` | `~/.capy/niura` | State directory (`queue.db`, `spool/`, `audit.log`, `config.env`). |
+| `NIURA_HOST` / `NIURA_PORT` | `127.0.0.1` / `8790` | Bind address. |
+| `NIURA_DAILY_LIMIT` | `480` | Emails per quota day (consumer Gmail API safe limit). |
+| `NIURA_RESET_UTC_HOUR` | `8` | Quota day reset hour (midnight Pacific). |
+| `NIURA_BATCH_MAX` | `8` | Max cards per digest email. |
+| `NIURA_BATCH_RESERVE` | `60` | Remaining budget at which digest batching kicks in. |
+| `NIURA_FORCE_BATCH` | `false` | Always batch when multiple cards are due. |
+| `NIURA_MAX_ATTEMPTS` | `5` | Attempts before an event is marked `failed`. |
+| `NIURA_BACKOFF_BASE` / `NIURA_BACKOFF_MAX` | `30` / `3600` | Backoff seconds. |
+| `NIURA_TICK_SECONDS` | `5` | Worker poll interval. |
+| `NIURA_TRANSPORT` | `auto` | `auto`, `apps_script`, `gmail_api`, `mock`, `none`. |
+| `NIURA_WEBAPP_URL` / `NIURA_WEBAPP_TOKEN` | — | Apps Script endpoint + token (or `GMAIL_WEBAPP_URL` in `~/.capy/mail.env`). |
+| `NIURA_API_TOKEN` | — | Bearer token for the HTTP API. |
+| `NIURA_DB`, `NIURA_SPOOL_DIR`, `NIURA_AUDIT_LOG` | under `NIURA_HOME` | Storage overrides. |
+
+## ZDR guarantee
+
+1. Content is written once to a `0600` spool file created with the queue row.
+2. On success, permanent failure, or after `NIURA_MAX_ATTEMPTS`, the spool file is overwritten in place with zero bytes, `fsync`-ed, and unlinked.
+3. The database row keeps only `payload_sha256`, `payload_size`, and scheduling metadata.
+4. `audit.log` (`0600`, JSON lines) records a whitelisted set of metadata fields per action (`enqueue`, `sent`, `shred`, `failed`, `deferred`, `replay`); content fields are dropped even if passed.
+5. `niura-gmail-ctl doctor` verifies directory/file permissions, storage reachability, and transport readiness.
+
+What ZDR does **not** cover: the delivered email itself lives in the recipient Gmail account (that is the point of routing).
+
+## Status & roadmap
+
+- [x] Phase 1 — queue, quota governor, digest batching, Apps Script fallback, ZDR spool, CLI, tests, docs.
+- [ ] Phase 2 — Gmail API OAuth transport (`users.messages.send`, `threadId`, labels `Niura/Request`, `Niura/Summary`, `Niura/Daily`), inbound reply poller (option parsing → webhook), load test, v1.0.0 release assets.
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE).

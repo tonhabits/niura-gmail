@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "niura-gmail"
+version = "0.1.0"
+description = "Self-hosted Gmail-native routing gateway with priority queue, quota governor, digest batching and ZDR spool."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Niura Gmail contributors" }]
+keywords = ["gmail", "email", "queue", "zdr", "gateway", "self-hosted"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Email",
+    "Topic :: System :: Systems Administration",
+]
+
+[project.scripts]
+niura-gmaild = "niura_gmail.daemon:main"
+niura-gmail-ctl = "niura_gmail.cli:main"
+
+[tool.setuptools]
+packages = ["niura_gmail"]

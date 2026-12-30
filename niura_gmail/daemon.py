@@ -1,0 +1,137 @@
+"""niura-gmaild daemon entry point: HTTP API + background queue worker."""
+from __future__ import annotations
+
+import argparse
+import logging
+import signal
+import sys
+import threading
+from typing import Any, Optional
+
+from . import __version__
+from .config import Config
+from .server import NiuraHTTPServer, make_server
+from .service import NiuraService
+
+LOG = logging.getLogger("niura_gmail.daemon")
+
+
+class QueueWorker(threading.Thread):
+    def __init__(
+        self,
+        service: NiuraService,
+        wake_event: threading.Event,
+        stop_event: threading.Event,
+        tick_seconds: float,
+    ):
+        super().__init__(name="niura-queue-worker", daemon=True)
+        self.service = service
+        self.wake_event = wake_event
+        self.stop_event = stop_event
+        self.tick_seconds = tick_seconds
+
+    def run(self) -> None:
+        while not self.stop_event.is_set():
+            try:
+                result = self.service.process_once()
+                if (
+                    result.get("sent_events")
+                    or result.get("failed")
+                    or result.get("deferred")
+                ):
+                    LOG.info(
+                        "tick sent_events=%s sent_emails=%s digest=%s deferred=%s failed=%s",
+                        result.get("sent_events"),
+                        result.get("sent_emails"),
+                        result.get("digest_emails"),
+                        result.get("deferred"),
+                        result.get("failed"),
+                    )
+            except Exception as exc:
+                LOG.error("worker tick failed: %s", type(exc).__name__)
+            self.wake_event.wait(self.tick_seconds)
+            self.wake_event.clear()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="niura-gmaild", description="Niura Gmail gateway daemon")
+    parser.add_argument("--host", default=None, help="bind host (default 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=None, help="bind port (default 8790)")
+    parser.add_argument("--transport", default=None, help="auto|apps_script|gmail_api|mock|none")
+    parser.add_argument("--home", default=None, help="NIURA_HOME override")
+    parser.add_argument("--version", action="version", version="niura-gmaild " + __version__)
+    return parser
+
+
+def run(
+    config: Config,
+    transport: Any = None,
+    ready_event: Optional[threading.Event] = None,
+) -> int:
+    service = NiuraService(config, transport=transport)
+    wake_event = threading.Event()
+    stop_event = threading.Event()
+    server: NiuraHTTPServer = make_server(config, service, wake_event=wake_event)
+    host, port = server.server_address[0], server.server_address[1]
+    LOG.info(
+        "niura-gmaild %s listening on http://%s:%s transport=%s",
+        __version__,
+        host,
+        port,
+        service.transport_name,
+    )
+    worker = QueueWorker(service, wake_event, stop_event, config.tick_seconds)
+    worker.start()
+
+    def _request_stop(signum: int, frame: Any) -> None:
+        LOG.info("received signal %s, shutting down", signum)
+        stop_event.set()
+        wake_event.set()
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    try:
+        signal.signal(signal.SIGTERM, _request_stop)
+        signal.signal(signal.SIGINT, _request_stop)
+    except ValueError:
+        pass
+    if ready_event is not None:
+        ready_event.set()
+    try:
+        server.serve_forever(poll_interval=0.25)
+    finally:
+        stop_event.set()
+        wake_event.set()
+        worker.join(timeout=5.0)
+        server.server_close()
+        LOG.info("niura-gmaild stopped")
+    return 0
+
+
+def main(argv: Optional[list] = None) -> int:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        stream=sys.stderr,
+    )
+    args = build_parser().parse_args(argv)
+    try:
+        config = Config.load(home=args.home)
+        if args.host:
+            config.host = args.host
+        if args.port is not None:
+            config.port = args.port
+        if args.transport:
+            config.transport = args.transport.lower()
+        config.validate()
+    except ValueError as exc:
+        print("config error: %s" % exc, file=sys.stderr)
+        return 2
+    try:
+        return run(config)
+    except OSError as exc:
+        print("startup error: %s" % type(exc).__name__, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,86 @@
+"""Metadata-only audit log (JSON lines, 0600).
+
+Only whitelisted metadata fields are written. Email content (subject, title,
+body, options, sender) is never persisted here.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List
+
+ALLOWED_FIELDS = frozenset(
+    {
+        "event_id",
+        "kind",
+        "priority",
+        "sha256",
+        "size",
+        "status",
+        "transport",
+        "error_code",
+        "batch_id",
+        "count",
+        "reason",
+        "day",
+        "used",
+        "limit",
+        "http_status",
+    }
+)
+
+
+def _utc_iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class AuditLog:
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._ensure()
+
+    def _ensure(self) -> None:
+        fd = os.open(str(self.path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+        finally:
+            os.close(fd)
+
+    def log(self, action: str, **fields: Any) -> None:
+        entry: Dict[str, Any] = {
+            "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "action": action,
+        }
+        for key, value in fields.items():
+            if key in ALLOWED_FIELDS and value is not None:
+                entry[key] = value
+        line = json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n"
+        data = line.encode("utf-8")
+        with self._lock:
+            fd = os.open(str(self.path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            try:
+                os.write(fd, data)
+            finally:
+                os.close(fd)
+
+    def tail(self, limit: int = 50) -> List[Dict[str, Any]]:
+        try:
+            with open(self.path, "r", encoding="utf-8") as fh:
+                lines = fh.readlines()
+        except OSError:
+            return []
+        out: List[Dict[str, Any]] = []
+        for line in lines[-limit:]:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+        return out

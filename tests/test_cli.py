@@ -1,0 +1,256 @@
+import io
+import json
+import os
+import subprocess
+import sys
+import threading
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from niura_gmail.cli import main as cli_main
+from niura_gmail.config import Config
+from niura_gmail.server import make_server
+from niura_gmail.service import NiuraService
+from niura_gmail.transport import MockTransport
+
+from _helpers import TempDirTestCase, make_config
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class CliTestBase(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        self.env = {
+            "NIURA_HOME": self.tmpdir,
+            "NIURA_MAIL_ENV": str(Path(self.tmpdir) / "absent.env"),
+            "NIURA_TRANSPORT": "mock",
+            "NIURA_PORT": "18799",
+        }
+        self._patch = mock.patch.dict(os.environ, self.env, clear=False)
+        self._patch.start()
+
+    def tearDown(self):
+        self._patch.stop()
+        super().tearDown()
+
+    def run_cli(self, argv):
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = cli_main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def write_options(self):
+        path = Path(self.tmpdir) / "opts.json"
+        path.write_text(
+            json.dumps(
+                [
+                    {"title": "OAuth Gmail API", "detail": "transport utama", "recommend": True},
+                    {"title": "Load test", "detail": "1.000 event"},
+                ]
+            ),
+            encoding="utf-8",
+        )
+        return str(path)
+
+
+class DirectCliTests(CliTestBase):
+    def test_enqueue_status_quota_flush_doctor(self):
+        opts = self.write_options()
+        code, out, err = self.run_cli(
+            [
+                "enqueue",
+                "--direct",
+                "--sender",
+                "Capy Agent · niura-gmail-core(1)",
+                "--kind",
+                "request",
+                "--title",
+                "Pilih langkah",
+                "--body",
+                "### Laporan\n- selesai",
+                "--options-json",
+                opts,
+                "--recommendation",
+                "OAuth Gmail API",
+                "--dedupe-key",
+                "turn-1",
+            ]
+        )
+        self.assertEqual(code, 0, err)
+        res = json.loads(out)
+        self.assertTrue(res["ok"])
+        self.assertFalse(res["duplicate"])
+        self.assertEqual(res["status"], "queued")
+        event_id = res["id"]
+
+        code_dup, out_dup, _ = self.run_cli(
+            ["enqueue", "--direct", "--kind", "request", "--title", "Pilih langkah", "--body", "x", "--dedupe-key", "turn-1"]
+        )
+        self.assertEqual(code_dup, 0)
+        self.assertTrue(json.loads(out_dup)["duplicate"])
+
+        code_s, out_s, _ = self.run_cli(["status", "--direct"])
+        self.assertEqual(code_s, 0)
+        status = json.loads(out_s)
+        self.assertEqual(status["queue"]["by_status"]["queued"], 1)
+        self.assertEqual(status["transport"], "mock")
+
+        code_q, out_q, _ = self.run_cli(["quota", "--direct"])
+        self.assertEqual(code_q, 0)
+        quota = json.loads(out_q)
+        self.assertEqual(quota["limit"], 480)
+        self.assertEqual(quota["used"], 0)
+
+        code_f, out_f, _ = self.run_cli(["flush", "--direct"])
+        self.assertEqual(code_f, 0)
+        flush = json.loads(out_f)
+        self.assertEqual(flush["sent_events"], 1)
+        self.assertEqual(flush["sent_emails"], 1)
+
+        code_s2, out_s2, _ = self.run_cli(["status", "--direct"])
+        self.assertEqual(json.loads(out_s2)["queue"]["by_status"]["sent"], 1)
+
+        code_d, out_d, err_d = self.run_cli(["doctor", "--json"])
+        self.assertEqual(code_d, 0, out_d + err_d)
+        report = json.loads(out_d)
+        self.assertTrue(report["ok"])
+        by_name = {c["name"]: c for c in report["checks"]}
+        self.assertEqual(by_name["database"]["status"], "ok")
+        self.assertEqual(by_name["spool_dir"]["status"], "ok")
+        self.assertEqual(by_name["transport"]["status"], "warn")
+        self.assertEqual(by_name["daemon"]["status"], "warn")
+
+        code_dh, out_dh, _ = self.run_cli(["doctor"])
+        self.assertEqual(code_dh, 0)
+        self.assertIn("[ok] database:", out_dh)
+        self.assertIn("doctor: OK", out_dh)
+
+        # events metadata via service status not exposing content
+        cfg = make_config(self.tmpdir)
+        svc = NiuraService(cfg, transport=MockTransport())
+        events = svc.events(status="sent")
+        self.assertEqual(events["events"][0]["id"], event_id)
+        self.assertNotIn("Pilih langkah", json.dumps(events))
+
+    def test_enqueue_validation_error(self):
+        code, out, err = self.run_cli(["enqueue", "--direct", "--kind", "summary", "--title", "", "--sender", "Capy Agent"])
+        self.assertEqual(code, 2)
+        self.assertIn("error:", err)
+
+    def test_enqueue_missing_options_file(self):
+        code, out, err = self.run_cli(
+            ["enqueue", "--direct", "--title", "X", "--body", "y", "--options-json", str(Path(self.tmpdir) / "nope.json")]
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("options-json", err)
+
+    def test_enqueue_body_file(self):
+        body = Path(self.tmpdir) / "report.md"
+        body.write_text("### Laporan\nIsi laporan", encoding="utf-8")
+        code, out, _ = self.run_cli(
+            ["enqueue", "--direct", "--kind", "report", "--title", "Harian", "--body-file", str(body)]
+        )
+        self.assertEqual(code, 0)
+        res = json.loads(out)
+        self.assertEqual(res["priority"], 20)
+
+
+class HttpCliTests(CliTestBase):
+    def setUp(self):
+        super().setUp()
+        self.transport = MockTransport()
+        self.config = make_config(self.tmpdir)
+        self.service = NiuraService(self.config, transport=self.transport)
+        self.server = make_server(self.config, self.service, port=0)
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.thread = threading.Thread(
+            target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+        )
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        super().tearDown()
+
+    def test_http_enqueue_status_flush_quota_replay(self):
+        opts = self.write_options()
+        code, out, err = self.run_cli(
+            [
+                "--url",
+                self.base,
+                "enqueue",
+                "--sender",
+                "Capy Agent · niura",
+                "--kind",
+                "request",
+                "--title",
+                "Via HTTP",
+                "--body",
+                "Laporan",
+                "--options-json",
+                opts,
+                "--dedupe-key",
+                "http-1",
+            ]
+        )
+        self.assertEqual(code, 0, err)
+        res = json.loads(out)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["status"], "queued")
+
+        code_s, out_s, _ = self.run_cli(["--url", self.base, "status"])
+        self.assertEqual(code_s, 0)
+        self.assertEqual(json.loads(out_s)["queue"]["pending"], 1)
+
+        code_q, out_q, _ = self.run_cli(["--url", self.base, "quota"])
+        self.assertEqual(code_q, 0)
+        self.assertEqual(json.loads(out_q)["limit"], 480)
+
+        code_f, out_f, _ = self.run_cli(["--url", self.base, "flush", "--max-batches", "5"])
+        self.assertEqual(code_f, 0)
+        flush = json.loads(out_f)
+        self.assertEqual(flush["sent_events"], 1)
+        self.assertEqual(len(self.transport.sent), 1)
+
+        code_r, out_r, _ = self.run_cli(["--url", self.base, "replay"])
+        self.assertEqual(code_r, 0)
+        self.assertEqual(json.loads(out_r)["replayed"], [])
+
+    def test_http_error_propagated(self):
+        code, out, err = self.run_cli(
+            ["--url", self.base, "enqueue", "--kind", "request", "--sender", "", "--title", "Bad"]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out)["error"], "validation_error")
+
+    def test_unreachable_daemon_returns_2(self):
+        code, out, err = self.run_cli(["--url", "http://127.0.0.1:1", "status"])
+        self.assertEqual(code, 2)
+        self.assertIn("unreachable", err)
+
+
+class LauncherScriptTests(unittest.TestCase):
+    def test_bin_scripts_executable_and_version(self):
+        ctl = REPO_ROOT / "bin" / "niura-gmail-ctl"
+        daemon = REPO_ROOT / "bin" / "niura-gmaild"
+        self.assertTrue(os.access(ctl, os.X_OK))
+        self.assertTrue(os.access(daemon, os.X_OK))
+        for script in (ctl, daemon):
+            proc = subprocess.run(
+                [sys.executable, str(script), "--version"],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("0.1.0", proc.stdout + proc.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

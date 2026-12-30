@@ -1,0 +1,88 @@
+"""Temporary ZDR spool: 0600 payload files that are shredded after delivery."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
+
+
+class Spool:
+    def __init__(self, directory: Path):
+        self.dir = Path(directory)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(self.dir, 0o700)
+        except OSError:
+            pass
+
+    def write(self, event_id: str, payload: Dict[str, Any]) -> Tuple[str, int, str]:
+        data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        name = "%s.json" % event_id
+        target = self.dir / name
+        tmp = self.dir / (".%s.tmp" % event_id)
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+            view = memoryview(data)
+            offset = 0
+            while offset < len(view):
+                offset += os.write(fd, view[offset:])
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(str(tmp), str(target))
+        try:
+            os.chmod(target, 0o600)
+        except OSError:
+            pass
+        digest = hashlib.sha256(data).hexdigest()
+        return digest, len(data), name
+
+    def read(self, spool_name: str) -> Dict[str, Any]:
+        path = self.dir / spool_name
+        with open(path, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def exists(self, spool_name: Optional[str]) -> bool:
+        if not spool_name:
+            return False
+        return (self.dir / spool_name).is_file()
+
+    def shred(self, spool_name: Optional[str]) -> bool:
+        if not spool_name:
+            return False
+        path = self.dir / spool_name
+        try:
+            size = path.stat().st_size
+        except FileNotFoundError:
+            return False
+        try:
+            with open(path, "r+b") as fh:
+                remaining = size
+                while remaining > 0:
+                    n = min(65536, remaining)
+                    fh.write(b"\x00" * n)
+                    remaining -= n
+                fh.flush()
+                os.fsync(fh.fileno())
+        except OSError:
+            pass
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        return True
+
+    def count(self) -> int:
+        try:
+            return sum(1 for p in self.dir.iterdir() if p.is_file() and not p.name.startswith("."))
+        except OSError:
+            return 0
+
+    def files(self) -> list:
+        try:
+            return sorted(p.name for p in self.dir.iterdir() if p.is_file() and not p.name.startswith("."))
+        except OSError:
+            return []
