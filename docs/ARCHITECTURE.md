@@ -152,5 +152,14 @@ Detail dan cara verifikasi: [docs/ZDR.md](ZDR.md).
 | `niura-gmaild.service` | daemon, `Restart=always`, `RestartSec=2`, `NoNewPrivileges=yes`, `MemoryMax=256M` |
 | `niura-healthcheck.timer` (`*:*:00`) | probe `GET /healthz` tiap menit, catat uptime/downtime ke `~/.capy/autoloop/niura-uptime.json` + log, watchdog restart setelah 2 kegagalan berturut-turut |
 | `niura-gmail-poll.timer` | poller balasan owner (menyusul saat transport Gmail API aktif) |
+| `niura-healthcheck.timer` + `ops/uptime-daily.py` | rekap uptime per hari UTC (probe ok/down/pending, downtime, watchdog, quota, transport) dari log probe |
+
+### Inbound router webhook
+
+`NIURA_ROUTER_WEBHOOK` dibaca dari environment, `~/.capy/niura/config.env`, atau
+`~/.capy/niura/router.env` (0600, dibaca unit lewat `EnvironmentFile=-.../router.env`
+dan wrapper launcher). URL webhook adalah kredensial — jangan pernah ditulis ke repo,
+issue, atau log. Poller inbound hanya aktif bila token Gmail API ada **dan** webhook
+terisi; tanpa keduanya poller tidak berjalan dan tidak ada error.
 
 Deploy/update: `ops/deploy.sh` (clone/sync ke `~/.capy/niura/app`, pasang unit, restart).

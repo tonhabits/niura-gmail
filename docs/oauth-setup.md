@@ -106,6 +106,28 @@ Jika script dan browser ada di mesin yang sama, bisa otomatis:
 python3 tools/oauth_consent.py auth --wait
 ```
 
+
+## Alternatif: helper interaktif `gmail_oauth.py`
+
+Jika owner lebih suka alur tanya-jawab di terminal (tanpa mengunduh JSON), helper
+`~/.capy/bin/gmail_oauth.py` (dipakai `owner-mail.py`) kompatibel dengan Niura:
+
+```bash
+~/.capy/bin/gmail_oauth.py auth
+```
+
+- Bisa membaca `~/.capy/niura/client_secret.json` (format unduhan Google
+  `{"installed": ...}` maupun format datar `{client_id, client_secret}`), atau
+  menanyakan Client ID + Client secret secara interaktif.
+- Menulis token ke `~/.capy/niura/token.json` (0600) — format sama dengan
+  `tools/oauth_consent.py`, dibaca oleh `niura-gmaild` (lewat
+  `NIURA_OAUTH_TOKEN=~/.capy/niura/token.json` di unit systemd), `owner-mail.py`,
+  dan `owner-mail-flush.py`.
+- Alur ini butuh terminal interaktif (prompt Client ID/secret + tempel URL redirect).
+  Untuk mesin remote tanpa terminal, gunakan `tools/oauth_consent.py` (langkah 5 di atas).
+- Verifikasi: `~/.capy/bin/gmail_oauth.py profile` atau
+  `python3 tools/oauth_consent.py status`.
+
 ## 6. Verifikasi & perawatan
 
 ```bash

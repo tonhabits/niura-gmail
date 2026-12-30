@@ -14,6 +14,21 @@ if [ -f "$ENV_FILE" ]; then
   set +a
 fi
 
+# router.env (0600) supplies NIURA_ROUTER_WEBHOOK only when not already in env.
+ROUTER_ENV="$NIURA_HOME/router.env"
+if [ -f "$ROUTER_ENV" ]; then
+  while IFS='=' read -r k v; do
+    case "$k" in
+      NIURA_ROUTER_WEBHOOK)
+        v="${v%\"}"; v="${v#\"}"; v="${v%\'}"; v="${v#\'}"
+        if [ -z "${NIURA_ROUTER_WEBHOOK:-}" ] && [ -n "$v" ]; then
+          export NIURA_ROUTER_WEBHOOK="$v"
+        fi
+        ;;
+    esac
+  done < "$ROUTER_ENV"
+fi
+
 export NIURA_HOME
 export NIURA_LISTEN="${NIURA_LISTEN:-127.0.0.1:8790}"
 export PYTHONUNBUFFERED=1
