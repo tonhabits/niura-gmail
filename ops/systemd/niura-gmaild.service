@@ -18,6 +18,7 @@ Restart=always
 RestartSec=2
 TimeoutStopSec=15
 KillMode=mixed
+LimitCore=0
 NoNewPrivileges=yes
 MemoryMax=256M
 MemoryHigh=192M

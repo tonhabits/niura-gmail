@@ -1,0 +1,96 @@
+# Laporan audit ZDR & keamanan — Niura Gmail v1.0.0
+
+Tanggal audit: **2026-12-30 00:26 UTC** · Host: instabox-tesoci (`/data/home`) ·
+Auditor: NCR-2 `niura-gmail-ops(1)` · Repo: `tonhabits/niura-gmail` @ `f496a80` (v1.0.0)
+
+## Ringkasan
+
+**PASS** — tidak ada konten email yang tersisa di disk/log setelah event terkirim; tidak
+ada secret nyata di repo, log, maupun journal; permission file benar; database hanya
+menyimpan metadata.
+
+## Bukti 1 — Audit ZDR bermarker (3 skenario, 4.500 event)
+
+Penanda unik `ZDR-PROBE-<6 byte acak>` ditulis ke `text` setiap event (1.500 event per
+skenario: consumer 480/hari default, consumer + `force-batch`, Workspace 2.000/hari).
+Setelah pengiriman (`status=sent`), diperiksa:
+
+| Cek | Hasil |
+| --- | --- |
+| Marker di `audit.log` | tidak ada (false) |
+| Marker di `queue.db` / `-wal` / `-shm` | tidak ada (false) |
+| Marker di log stderr daemon | tidak ada (false) |
+| File spool setelah drain (semua event `sent`) | 0 file |
+| Kolom tabel `events` | 16 kolom metadata: `id, dedupe_key, kind, priority, status, payload_sha256, payload_size, spool_name, created_at, updated_at, attempts, next_attempt_at, sent_at, transport, last_error, batch_id` — **tidak ada kolom konten** |
+
+Pada skenario consumer tanpa paksa batch, 616 event berstatus `deferred` (menunggu jendela
+kuota) masih memiliki file spool — ini benar: konten hanya dipertahankan selama belum
+terkirim, lalu di-shred (zero-fill + `fsync` + `unlink`) pada saat `sent` atau `failed
+permanen`.
+
+Verifikasi kode: `niura_gmail/spool.py` (`write` 0600, `shred` overwrite → fsync →
+unlink), `niura_gmail/service.py` `_deliver` (panggil `shred` setelah `audit.log("sent")`
+lalu `spool_name=None`), `niura_gmail/audit.py` (`ALLOWED_FIELDS` whitelist metadata).
+
+Test suite: **112 test lulus** (`python3 -m unittest discover -s tests`), termasuk
+`tests/test_spool_audit.py` (shred menimpa byte sebelum unlink; audit menolak field
+konten; secret tidak muncul di repr/env).
+
+## Bukti 2 — Audit keamanan state produksi (`ops/audit-zdr.sh`)
+
+```
+PASS  dir ~/.capy/niura 0700 — mode=700
+PASS  spool dir 0700 — mode=700
+PASS  file spool 0600 — semua 0600
+INFO  file spool tersisa: 0
+PASS  secret scan repo — tidak ada token/client_secret nyata
+PASS  kredensial tidak ter-track git — bersih
+PASS  secret scan log — tidak ada token di log
+PASS  secret scan journal niura-gmaild — tidak ada token di journal
+PASS  skema SQLite queue.db tanpa kolom konten mentah — metadata saja
+== hasil: PASS ==
+```
+
+- File di `~/.capy/niura/`: `audit.log` (0600, 0 byte saat audit), `queue.db` (0600),
+  `spool/` (0700, kosong), `webapp_token` (0600, token Apps Script — tidak pernah di
+  repo/log), `app/` (deploy clone v1.0.0).
+- `events` di `queue.db` produksi: 0 baris (belum ada pengiriman produksi; menunggu OAuth).
+- Pola secret yang dipindai: `GOCSPX-…`, `ya29.…`, refresh token Google (`1//0…`),
+  `refresh_token = …`; hasil: nol temuan di repo, `~/.capy/autoloop/niura-uptime.log`,
+  `owner-mail.log`, dan `journalctl --user -u niura-gmaild`.
+
+## Bukti 3 — Isolasi & hardening (systemd user)
+
+`niura-gmaild.service` (active, v1.0.0, PID di `127.0.0.1:8790`):
+`NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectControlGroups=yes`,
+`ProtectKernelTunables/Modules/Logs=yes`, `RestrictNamespaces/Realtime/SUIDSGID=yes`,
+`LockPersonality=yes`, `PrivateTmp=yes`, `UMask=0077`, `MemoryMax=256M`,
+`MemoryHigh=192M`, `TasksMax=64`, `ReadWritePaths=%h/.capy/niura` (hanya home Niura yang
+bisa ditulis). Memori terukur 15–46 MB. Bind loopback `127.0.0.1:8790`.
+
+Kredensial OAuth diarahkan ke `~/.capy/niura/token.json` lewat
+`Environment=NIURA_OAUTH_TOKEN=%h/.capy/niura/token.json` pada unit (konsisten dengan
+aturan "kredensial hanya di `~/.capy/niura/` (0600)").
+
+## Catatan & batas kejujuran
+
+- Audit marker dilakukan dengan transport `mock` (jalur kode ZDR sama: spool → deliver →
+  shred). Pengiriman email nyata via Gmail API belum dijalankan karena token OAuth
+  owner belum ada di perangkat; setelah OAuth aktif, audit marker ulang:
+  `ops/audit-zdr.sh --marker "ZDR-PROBE-…"` + `journalctl`.
+- `spool.shred` menulis nol (zero-fill), bukan byte acak — dokumentasi ZDR menyebut
+  "zero-fill" (bukan "acak"); pada SSD dengan wear-leveling ini mitigasi, bukan jaminan
+  forensik fisik. Enkripsi disk/LUKS direkomendasikan bila perlu jaminan fisik.
+- Kelemahan yang diakui: bila proses crash tepat setelah `POST /v1/send` sebelum
+  `sent`, file spool tetap ada sampai ditangani; antrean `deferred` menyimpan payload
+  sampai terkirim (memang diperlukan untuk replay).
+- Salinan email di akun Gmail/Google pemilik tetap ada sesuai kebijakan Google (di luar
+  kendali Niura).
+
+## Rekomendasi lanjut
+
+1. Setelah owner menyelesaikan OAuth: jalankan audit marker ulang dengan pengiriman
+   nyata (1 email) dan perbarui tabel bukti ini.
+2. Pertimbangkan pembersih spool TTL (mis. file > 24 jam milik event `failed`/`deferred`
+   yang kedaluwarsa) bila antrean pernah menumpuk lama.
+3. Tambahkan `LimitCore=0` di unit systemd untuk mencegah core dump memuat konten.

@@ -129,9 +129,9 @@ Polling Gmail API untuk balasan owner (label/thread Niura) → parse `Pilihan: N
 2. **Antre:** SQLite hanya menyimpan metadata (hash SHA-256 konten, ukuran, lane,
    status, waktu) + referensi ke spool. Tidak ada isi email di DB.
 3. **Kirim:** dispatcher membaca spool, mengirim via Gmail API/fallback.
-4. **Shred:** setelah terkirim (atau gagal permanen / kedaluwarsa), file spool dihapus
-   dengan overwrite acak + `fsync` + `unlink`; metadata audit diperbarui (`sent_at`,
-   `message_id`, hash). Tidak ada salinan konten tersisa di disk Niura.
+4. **Shred:** setelah terkirim (atau gagal permanen), file spool dihapus dengan
+   zero-fill + `fsync` + `unlink`; metadata audit diperbarui (`sent_at`, hash). Tidak ada
+   salinan konten tersisa di disk Niura.
 5. **Audit log:** hanya metadata (id, hash, ukuran, status, waktu, transport, error class).
 
 Detail dan cara verifikasi: [docs/ZDR.md](ZDR.md).

@@ -26,9 +26,9 @@ Yang **boleh** tersimpan di mesin Niura (metadata audit saja):
 | Masuk (`POST /v1/send`) | memori proses / spool sementara `~/.capy/niura/spool` | dir `0700`, file `0600`, `UMask=0077`, tmpfs bila tersedia | sampai terkirim |
 | Antre | metadata di SQLite WAL + file spool sementara | `ProtectSystem=strict`, `ReadWritePaths` hanya `~/.capy/niura` | selama antre |
 | Kirim | dibaca dispatcher → Gmail API / fallback | TLS ke Google | beberapa detik |
-| Pasca-kirim | **di-shred**: overwrite acak → `fsync` → `unlink` | — | 0 |
+| Pasca-kirim | **di-shred**: zero-fill (overwrite nol) → `fsync` → `unlink` | — | 0 |
 | Gagal permanen / kedaluwarsa | di-shred tanpa dikirim | — | 0 |
-| Audit log | metadata saja (`~/.capy/niura/audit.jsonl` / tabel audit) | `0600` | sesuai retensi metadata |
+| Audit log | metadata saja (`~/.capy/niura/audit.log`) | `0600` | sesuai retensi metadata |
 
 ### Yang TIDAK disimpan Niura
 
@@ -47,9 +47,11 @@ Yang **boleh** tersimpan di mesin Niura (metadata audit saja):
 - **Swap/core dump OS** bila sistem tidak dikonfigurasi dengan aman; unit systemd
   memakai `MemoryMax`, `PrivateTmp`, dan `UMask=0077` untuk mengurangi jejak. Nonaktifkan
   core dump proses (`ulimit -c 0` / `LimitCore=0`) bila ingin jaminan lebih ketat.
-- **Crash mendadak** di tengah pengiriman: file spool bisa tertinggal sampai pembersihan
-  berikutnya. Niura menjalankan pembersih spool saat start dan berkala: setiap file
-  spool yang lebih tua dari TTL (default 15 menit) di-shred, terlepas dari statusnya.
+- **Crash mendadak** di tengah pengiriman: file spool milik event `queued`/`deferred`
+  sengaja tetap ada (dibutuhkan untuk replay/retry). File yatim dari event yang sudah
+  `sent`/`failed` tidak dihapus otomatis bila proses mati tepat sebelum shred; periksa
+  dan bersihkan manual: `ls ~/.capy/niura/spool` (file yatim = tidak tercantum di kolom
+  `spool_name` event berstatus `queued`/`deferred` di `queue.db`).
 
 ## Cara verifikasi (audit mandiri)
 
