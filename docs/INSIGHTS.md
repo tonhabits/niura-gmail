@@ -1,76 +1,67 @@
-# Insights — riset ringan tren & kebutuhan Gmail-native
+# Niura Gmail — INSIGHTS (ringan, berkala)
 
-Riset ringan berkala (kira-kira tiap 3–4 turn) agar roadmap Niura Gmail mengikuti
-perubahan nyata Gmail API dan kebutuhan pengguna. Tidak mengganggu deadline;
-setiap temuan dicatat dengan sumber dan dipetakan ke kandidat fitur konkret.
+Catatan riset ringan: kebutuhan nyata developer/konsumen + tren yang bisa diverifikasi, lalu implikasinya untuk roadmap Niura Gmail. Diperbarui berkala; setiap klaim menyertakan sumber dan tanggal akses.
 
-_Update terakhir: 2026-12-30 (turn NCR-1 v1.3.1)._
+_Terakhir diperbarui: 2026-12-30 (UTC)._
 
-## Sumber yang dibaca
+## 1. Dua lapis limit Gmail yang sering tertukar
 
-- Gmail API release notes — https://developers.google.com/workspace/gmail/release-notes
-  (Des 1, Nov 26, Nov 24, Nov 10 2026).
-- Gmail API & MCP server quotas — https://developers.google.com/workspace/gmail/api/guides/quotas
-  (Mei 2026, tier Standard/Scaled, biaya unit per method).
-- Ringkasan industri: gelombang agent email & self-hosted privacy/ZDR
-  (AgentMail/AgentID, self-hosted AI agent builders 2026) — sinyal kualitatif, bukan angka pasar.
+- **Limit mailbox (harian)**: akun Gmail consumer dibatasi ~500 email terkirim/hari atau 500 penerima per email; batas ini dipakai bersama oleh web, SMTP, dan Gmail API. Workspace punya angka lebih tinggi (mis. 2.000/hari untuk SMTP) dan limit rolling 24 jam. Lewat batas → `429 Too many requests` (bisa beberapa jam). Sumber: Gmail Help "Limits for sending & getting mail" (support.google.com/mail/answer/22839), ringkasan limit SMTP/API 2026.
+- **Limit kuota API (per menit)**: `users.messages.send` dan `drafts.send` = 100 unit; `messages.get` = 20 unit (60 untuk format penuh); `messages.list` = 5; batas per user per project 6.000 unit/menit (project 1.200.000 unit/menit). Lewat kuota → `403 User rate limit exceeded` + exponential backoff. Sumber: Google for Developers Gmail API usage limits (diperbarui Des 2026), dirangkum sendinglimits.com/gmail-api dan swarmhit.com/blog/gmail-sending-limits.
+- **Implikasi untuk Niura**: dua kelas error ini harus dibedakan — `429` = kuota harian mailbox (defer ke reset 08:00 UTC, jangan buang attempt), `403` = rate limit per menit (backoff eksponensial pendek lalu lanjut). Niura sudah memetakan `quota` vs retryable; peluang berikutnya: pisahkan metrik `niura_provider_rate_limit_403_total` dan `niura_mailbox_quota_429_total`, serta profil limit Workspace (2.000/hari) di `/v1/info`.
 
-## Temuan kunci
+## 2. Email sebagai kanal approval agent (human-in-the-loop)
 
-1. **Biaya kuota Gmail API berbeda tajam per format.** `messages.send` = 100 unit,
-   `messages.list` = 5, `messages.get` = 20 (metadata/minimal) vs 60 (full/raw),
-   `threads.get` = 40/120, `history.list` = 2, `batchModify` = 50, `watch` = 100;
-   batas per user 6.000 unit/menit, per project 1.200.000 unit/menit.
-   Poller inbound saat ini memanggil `messages.list` + `messages.get` full untuk
-   tiap pesan unread: 20 pesan unread = ±1.205 unit/menit (≈20% batas user),
-   dan bisa membengkak bila inbox ramai. `history.list` (2 unit) + `format=metadata`
-   dulu untuk menyaring kandidat balasan adalah optimasi kuota paling murah.
-2. **Gmail MCP server GA (24 Nov 2026) + 7 tool baru (26 Nov 2026):**
-   `create_filter`, `forward`, `list_filters`, `reply`, `send_message`,
-   `update_draft`, `update_label`; 1 Des 2026 `RAW` messageFormat dibatasi untuk
-   pesan berattachment (pakai `PLAIN_TEXT`/`FULL_CONTENT`). Tier Standard gratis
-   (MCP 5.000 request/hari/project), Scaled Tier berbayar mulai 1 Apr 2027.
-   **Mulai 1 Feb 2027** external AI agent yang mengambil data Workspace wajib lewat
-   MCP server Workspace atau `gwscli`; pemanggil REST langsung dibatasi kuota
-   Standard Tier. Niura memakai OAuth client sendiri (internal/self-hosted owner),
-   tetapi tetap perlu catatan kompatibilitas & opsi jembatan MCP/gwscli.
-3. **Threading butuh header standar, bukan hanya `threadId`.** Saat ini MIME
-   keluar deterministik memakai `Message-ID` sendiri tanpa `In-Reply-To`/`References`;
-   Gmail tetap mengelompokkan lewat parameter `threadId`, tapi klien email lain
-   (dan balasan owner) lebih andal bila header tersebut terisi.
-4. **Permintaan ZDR & self-hosted tetap naik.** Produk agent email 2026 menonjolkan
-   identitas inbox per agent, persetujuan manusia (approval card), dan retensi nol;
-   Niura sudah unggul di audit metadata-only + spool ZDR, celah berikutnya adalah
-   enkripsi spool at-rest opsional dan retensi/rotasi kunci.
-5. **Filter/routing native kini tersedia via MCP `create_filter`/`list_filters`.**
-   Bisa dipakai untuk aturan label otomatis (mis. `Niura/*`, arsip kartu sendiri)
-   tanpa poller memindai seluruh inbox — tetapi butuh scope tambahan di luar
-   `gmail.modify` saat ini, jadi harus opt-in di onboarding OAuth.
+- Pola yang makin umum: agent/automation mengirim "kartu keputusan" (laporan + opsi bernomor + rekomendasi) lewat email, manusia membalas singkat (`Pilihan: N` / `Isi sendiri: ...`), lalu balasan diparse dan diteruskan ke router automation. Niura sudah mengimplementasikan siklus ini end-to-end: kartu HTML + opsi, label `Niura/Request`, thread Gmail native, poller inbound (`Pilihan: N`, `Kartu: <id>`, `Tambahan opsional:`), dan webhook router.
+- **Kebutuhan yang terlihat dari pemakaian nyata** (operasi harian 9 thread, ~100–120 turn/hari): (a) throttling per pengirim agar kotak masuk owner tidak banjir — `owner-mail.py` memakai 1 email/2 jam per sender + guard 85/hari; (b) digest saat antrean melebihi sisa kuota; (c) idempotensi (`dedupe_key`) karena retry automation; (d) pemisahan tegas antara metadata antrean dan konten (ZDR).
+- **Implikasi**: pertahankan format balasan sederhana (1 baris) karena itu yang benar-benar dibalas manusia; tambahkan parsimoni `Pilihan: N` yang tahan kutipan balasan email (`>`), dan pertimbangkan dukungan balasan berupa tombol/URL sekali-klik untuk klien yang memblokir balasan teks.
 
-## Kandidat fitur (dipetakan ke roadmap)
+## 3. Privasi & kepatuhan: ZDR sebagai pembeda
 
-| Kandidat | Nilai | Effort | Risiko | Catatan |
-| --- | --- | --- | --- | --- |
-| Incremental sync `history.list` + `format=metadata` sebelum `get` full | Kuota poll turun drastis, latensi balasan lebih baik | Sedang | Butuh state `historyId` & fallback saat 404 | Prioritaskan setelah deadline |
-| `In-Reply-To`/`References` deterministik saat `thread_id` ada | Threading rapi di klien non-Gmail, balasan owner lebih mudah di-parse | Rendah | Butuh simpan root Message-ID di `outbound_refs` | Kandidat cepat v1.4 |
-| Dukungan `reply`/`forward` Gmail MCP & catatan kompatibilitas Feb 2027 | Siap kebijakan AI Workspace, opsi integrasi MCP | Sedang | Di luar inti stdlib; dokumentasi + adapter opsional | Riset lanjutan |
-| Enkripsi spool at-rest opsional (kunci operator, rotasi) | Memperkuat ZDR untuk operator ketat | Sedang | Manajemen kunci & kompatibilitas mundur | Sesuai roadmap v2.0 |
-| Multi-akun/multi-profil + filter native | Satu daemon melayani beberapa inbox | Tinggi | Kompleksitas konfigurasi & kuota | Setelah v1.4 |
-| Panel: grafik riwayat kuota/uptime + kontrol versi | Pengalaman self-hosted lebih lengkap | Rendah–sedang | Tetap tanpa framework eksternal | Nice-to-have |
+- Untuk gateway email yang dioperasikan sendiri, pengguna peduli pada: (a) tidak ada konten tersimpan setelah kirim; (b) audit hanya metadata; (c) kredensial tidak pernah muncul di log/DB/API.
+- Niura: spool `0600` di-shred (zero-fill + fsync + unlink) setelah kirim/gagal, `audit.log` whitelist field metadata, SQLite tanpa kolom konten, orphan spool sweep ber-TTL (v1.3.0), `audit-zdr.sh` memeriksa semuanya.
+- **Celah yang tersisa** (dari roadmap v2.0): enkripsi spool at-rest opsional dengan kunci operator; kebijakan retensi audit yang eksplisit (`NIURA_AUDIT_MAX_BYTES` sudah ada, tapi belum ada dokumentasi retensi berbasis waktu); dan pengujian berkala bahwa token OAuth tidak bocor ke journal (`audit-zdr.sh` sudah memeriksa journal unit systemd).
 
-## Rekomendasi
+## 4. Distribusi & adopsi komunitas
 
-- **Sekarang (sampai deadline 31 Des 23:59 UTC):** stabilkan inbound & rilis;
-  jangan menambah perubahan besar. Cukup dokumentasikan temuan ini.
-- **Turn berikutnya (v1.4):** `In-Reply-To`/`References` deterministik (effort rendah,
-  dampak langsung ke balasan owner) lalu incremental sync `history.list` untuk
-  menekan kuota poll.
-- **Sebelum Feb 2027:** tinjau ulang kebijakan MCP/`gwscli` dan siapkan catatan
-  kompatibilitas di `docs/GMAIL-API.md`.
+- Repo publik Apache-2.0 tanpa dependensi (Python stdlib + SQLite) adalah keunggulan adopsi: cukup `git clone` atau satu berkas Docker. v1.3.0 menambahkan `Dockerfile` (non-root + healthcheck), `docker-compose.yml` (read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, 256 MB), `examples/prometheus-scrape.yml`, `examples/grafana-dashboard.json`, dan `packaging/windows/install-task.ps1`.
+- **Implikasi**: langkah adopsi berikutnya yang murah — publikasi image ke GHCR saat tag rilis, formula Homebrew, dan skrip `install.sh` satu baris untuk Linux (systemd user unit sudah tersedia di `ops/systemd/`). Untuk operator: sertakan `niura-gmail doctor --json` di dokumentasi quickstart agar kesalahan konfigurasi transport cepat terlihat.
 
-## Catatan proses
+## 5. Determinisme & rantai pasok
 
-- Riset dilakukan dengan `web_search`/`web_fetch` ke dokumentasi resmi Google dan
-  sumber industri; klaim angka kuota diambil dari tabel resmi, bukan estimasi.
-- Perbarui file ini di tempat (tanpa salinan `-v2`) setiap 3–4 turn; jaga tetap
-  ringan (< ~100 baris) agar tidak mengganggu pekerjaan inti.
+- Build reproducible (`SOURCE_DATE_EPOCH`, artefak Linux/Windows byte-identik, ID/MIME deterministik) memudahkan audit rilis komunitas: siapa pun bisa membangun ulang dari tag yang sama dan membandingkan sha256.
+- **Implikasi**: pertahankan `ops/determinism_test.py` dan `ops/verify_release.py` di CI setiap PR (sudah ada di `.github/workflows/ops-checks.yml`); tambahkan attestation/provenance (mis. `actions/attest-build-provenance`) saat rilis berikutnya bila diinginkan.
+
+## Prioritas berbasis bukti (ringan)
+
+| Prioritas | Item | Alasan |
+| --- | --- | --- |
+| P1 | Metrik terpisah untuk `403` rate-limit vs `429` mailbox quota + profil Workspace di `/v1/info` | Dua lapis limit Gmail berbeda penanganannya (§1) |
+| P1 | Dokumentasi retensi audit berbasis waktu + opsi enkripsi spool at-rest | Celah ZDR yang tersisa (§3) |
+| P2 | Publikasi image GHCR + `install.sh` Linux | Menurunkan friksi adopsi (§4) |
+| P2 | Provenance/attestation rilis | Melanjutkan determinisme ke rantai pasok (§5) |
+
+## Sumber
+
+- Gmail Help — Limits for sending & getting mail: https://support.google.com/mail/answer/22839?hl=en (akses 2026-12-30)
+- Gmail API usage limits (Google for Developers, per Des 2026) — dirangkum di https://sendinglimits.com/gmail-api/ dan https://www.swarmhit.com/blog/gmail-sending-limits (akses 2026-12-30)
+- Gmail sending limits per day: SMTP and API — https://minket.com/guides/gmail-sending-limits (2026-12-12, akses 2026-12-30)
+- Dokumen internal repo: `docs/ROADMAP.md`, `docs/ZDR.md`, `docs/UPTIME.md`, `docs/DETERMINISM.md`, `CHANGELOG.md`.
+
+## 6. Gmail API & MCP 2026 (tambahan builder, 2026-12-30)
+
+- **Biaya unit per format**: `messages.get` = 20 unit (metadata/minimal) vs 60 (full/raw); `threads.get` = 40/120; `drafts.get` = 20/60; `history.list` = 2; `batchModify` = 50; `watch` = 100. Poller inbound saat ini memakai `messages.list` + `messages.get` full untuk tiap unread (20 unread ≈ 1.205 unit/menit, ~20% batas 6.000/menit/user). Kandidat optimasi: `history.list` + `format=metadata` dulu untuk kandidat balasan. Sumber: Google for Developers "Gmail API and MCP server quotas".
+- **Gmail MCP server GA (24 Nov 2026)** dan 7 tool baru GA (26 Nov 2026): `create_filter`, `forward`, `list_filters`, `reply`, `send_message`, `update_draft`, `update_label`; 1 Des 2026 `RAW` messageFormat dibatasi untuk pesan berattachment (pakai `PLAIN_TEXT`/`FULL_CONTENT`). Tier Standard gratis (MCP 5.000 request/hari/project), Scaled Tier berbayar mulai 1 Apr 2027.
+- **Kebijakan agen AI (mulai 1 Feb 2027)**: external AI agent yang mengambil data Workspace wajib lewat Workspace MCP server atau `gwscli`; pemanggil REST langsung dibatasi kuota Standard Tier. Niura memakai OAuth client sendiri (self-hosted/internal) — catat kompatibilitas ini di `docs/GMAIL-API.md` sebelum Feb 2027.
+- **Threading**: MIME keluar Niura belum mengisi `In-Reply-To`/`References`; Gmail tetap mengelompokkan lewat `threadId`, tetapi klien lain dan balasan owner lebih andal bila header itu terisi (kandidat v1.4, effort rendah, perlu simpan root Message-ID di `outbound_refs`).
+- **Filter native**: `create_filter`/`list_filters` bisa menggantikan pemindaian inbox untuk aturan label/arsip, tetapi butuh scope tambahan di luar `gmail.modify` (harus opt-in saat onboarding OAuth).
+
+| Prioritas tambahan | Item | Alasan |
+| --- | --- | --- |
+| P1 | `In-Reply-To`/`References` deterministik saat `thread_id` ada | Threading & parsing balasan lebih andal (effort rendah) |
+| P2 | Incremental sync `history.list` + `format=metadata` sebelum `get` full | Menekan kuota poll & latensi |
+| P3 | Catatan kompatibilitas MCP/`gwscli` + jembatan opsional | Kebijakan Workspace AI berlaku 1 Feb 2027 |
+
+Sumber tambahan:
+- Gmail API release notes: https://developers.google.com/workspace/gmail/release-notes (akses 2026-12-30)
+- Gmail API and MCP server quotas: https://developers.google.com/workspace/gmail/api/guides/quotas (akses 2026-12-30)

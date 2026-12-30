@@ -223,7 +223,7 @@ docker compose up -d --build     # non-root, read-only rootfs, 256m, healthcheck
 - `bin/owner-mail-niura` accepts the same flags as `owner-mail.py` and enqueues into `niura-gmaild` instead of sending directly.
 - `python3 tools/loadtest.py --events 1500 --rate 100` runs an in-process 1,500-event burst with mock transport.
 
-See [CHANGELOG.md](CHANGELOG.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+See [CHANGELOG.md](CHANGELOG.md), [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/INSIGHTS.md](docs/INSIGHTS.md) (periodic grounded insights).
 
 ## License
 
