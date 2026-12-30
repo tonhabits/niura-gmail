@@ -194,6 +194,9 @@ class AlertTests(TempDirTestCase):
         self.clock.advance(3700)
         self.assertNotIn("recent_failures", self.codes())
 
+    def test_status_provider_errors_default_zero(self):
+        self.assertEqual(self.svc.status()["provider_errors"], {"rate_limit_403": 0, "quota_exceeded": 0})
+
     def test_status_includes_alerts_and_spool_bytes(self):
         self.svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "x", "context": "y"})
         status = self.svc.status()
@@ -246,6 +249,8 @@ class AlertTests(TempDirTestCase):
         metrics = svc.metrics()
         self.assertIn('niura_provider_errors_total{kind="rate_limit_403"} 1', metrics)
         self.assertIn('niura_provider_errors_total{kind="quota_exceeded"} 1', metrics)
+        status = svc.status()
+        self.assertEqual(status["provider_errors"], {"rate_limit_403": 1, "quota_exceeded": 1})
 
 
 class AlertsApiTests(TempDirTestCase):

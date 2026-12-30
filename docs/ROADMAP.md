@@ -66,9 +66,15 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Gmail error mapping split: `403` rate limit → retryable `rate_limit_403` (short exponential backoff), `429`/daily limit → `QuotaExceededError` (defer to reset); `/metrics` adds `niura_provider_errors_total{kind="rate_limit_403"|"quota_exceeded"}`.
 - 196 stdlib tests (3 new); INSIGHTS updated with implementation status.
 
+### v1.7.0 — Resilience re-verification & status counters (2026-12-30)
+
+- `/v1/status` exposes `provider_errors` (`rate_limit_403`, `quota_exceeded`) alongside `/metrics`.
+- Re-ran resilience (kill -9, spool limit, audit rotation, deferred restart), load (300 events burst 50, ZDR pass), and `ops/audit-zdr.sh` (all PASS) on v1.6/v1.7 code; evidence recorded in `docs/RESILIENCE.md` + `docs/audit-zdr.md`.
+- 197 stdlib tests.
+
 ## Next
 
-### v1.7 — Inbound hardening & insights follow-up
+### v1.8 — Inbound hardening & insights follow-up
 
 - Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
 - Multi-recipient / multi-account profiles.
