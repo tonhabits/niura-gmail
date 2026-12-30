@@ -1,0 +1,49 @@
+# Niura Gmail — INSIGHTS (ringan, berkala)
+
+Catatan riset ringan: kebutuhan nyata developer/konsumen + tren yang bisa diverifikasi, lalu implikasinya untuk roadmap Niura Gmail. Diperbarui berkala; setiap klaim menyertakan sumber dan tanggal akses.
+
+_Terakhir diperbarui: 2026-12-30 (UTC)._
+
+## 1. Dua lapis limit Gmail yang sering tertukar
+
+- **Limit mailbox (harian)**: akun Gmail consumer dibatasi ~500 email terkirim/hari atau 500 penerima per email; batas ini dipakai bersama oleh web, SMTP, dan Gmail API. Workspace punya angka lebih tinggi (mis. 2.000/hari untuk SMTP) dan limit rolling 24 jam. Lewat batas → `429 Too many requests` (bisa beberapa jam). Sumber: Gmail Help "Limits for sending & getting mail" (support.google.com/mail/answer/22839), ringkasan limit SMTP/API 2026.
+- **Limit kuota API (per menit)**: `users.messages.send` dan `drafts.send` = 100 unit; `messages.get` = 20 unit (60 untuk format penuh); `messages.list` = 5; batas per user per project 6.000 unit/menit (project 1.200.000 unit/menit). Lewat kuota → `403 User rate limit exceeded` + exponential backoff. Sumber: Google for Developers Gmail API usage limits (diperbarui Des 2026), dirangkum sendinglimits.com/gmail-api dan swarmhit.com/blog/gmail-sending-limits.
+- **Implikasi untuk Niura**: dua kelas error ini harus dibedakan — `429` = kuota harian mailbox (defer ke reset 08:00 UTC, jangan buang attempt), `403` = rate limit per menit (backoff eksponensial pendek lalu lanjut). Niura sudah memetakan `quota` vs retryable; peluang berikutnya: pisahkan metrik `niura_provider_rate_limit_403_total` dan `niura_mailbox_quota_429_total`, serta profil limit Workspace (2.000/hari) di `/v1/info`.
+
+## 2. Email sebagai kanal approval agent (human-in-the-loop)
+
+- Pola yang makin umum: agent/automation mengirim "kartu keputusan" (laporan + opsi bernomor + rekomendasi) lewat email, manusia membalas singkat (`Pilihan: N` / `Isi sendiri: ...`), lalu balasan diparse dan diteruskan ke router automation. Niura sudah mengimplementasikan siklus ini end-to-end: kartu HTML + opsi, label `Niura/Request`, thread Gmail native, poller inbound (`Pilihan: N`, `Kartu: <id>`, `Tambahan opsional:`), dan webhook router.
+- **Kebutuhan yang terlihat dari pemakaian nyata** (operasi harian 9 thread, ~100–120 turn/hari): (a) throttling per pengirim agar kotak masuk owner tidak banjir — `owner-mail.py` memakai 1 email/2 jam per sender + guard 85/hari; (b) digest saat antrean melebihi sisa kuota; (c) idempotensi (`dedupe_key`) karena retry automation; (d) pemisahan tegas antara metadata antrean dan konten (ZDR).
+- **Implikasi**: pertahankan format balasan sederhana (1 baris) karena itu yang benar-benar dibalas manusia; tambahkan parsimoni `Pilihan: N` yang tahan kutipan balasan email (`>`), dan pertimbangkan dukungan balasan berupa tombol/URL sekali-klik untuk klien yang memblokir balasan teks.
+
+## 3. Privasi & kepatuhan: ZDR sebagai pembeda
+
+- Untuk gateway email yang dioperasikan sendiri, pengguna peduli pada: (a) tidak ada konten tersimpan setelah kirim; (b) audit hanya metadata; (c) kredensial tidak pernah muncul di log/DB/API.
+- Niura: spool `0600` di-shred (zero-fill + fsync + unlink) setelah kirim/gagal, `audit.log` whitelist field metadata, SQLite tanpa kolom konten, orphan spool sweep ber-TTL (v1.3.0), `audit-zdr.sh` memeriksa semuanya.
+- **Celah yang tersisa** (dari roadmap v2.0): enkripsi spool at-rest opsional dengan kunci operator; kebijakan retensi audit yang eksplisit (`NIURA_AUDIT_MAX_BYTES` sudah ada, tapi belum ada dokumentasi retensi berbasis waktu); dan pengujian berkala bahwa token OAuth tidak bocor ke journal (`audit-zdr.sh` sudah memeriksa journal unit systemd).
+
+## 4. Distribusi & adopsi komunitas
+
+- Repo publik Apache-2.0 tanpa dependensi (Python stdlib + SQLite) adalah keunggulan adopsi: cukup `git clone` atau satu berkas Docker. v1.3.0 menambahkan `Dockerfile` (non-root + healthcheck), `docker-compose.yml` (read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, 256 MB), `examples/prometheus-scrape.yml`, `examples/grafana-dashboard.json`, dan `packaging/windows/install-task.ps1`.
+- **Implikasi**: langkah adopsi berikutnya yang murah — publikasi image ke GHCR saat tag rilis, formula Homebrew, dan skrip `install.sh` satu baris untuk Linux (systemd user unit sudah tersedia di `ops/systemd/`). Untuk operator: sertakan `niura-gmail doctor --json` di dokumentasi quickstart agar kesalahan konfigurasi transport cepat terlihat.
+
+## 5. Determinisme & rantai pasok
+
+- Build reproducible (`SOURCE_DATE_EPOCH`, artefak Linux/Windows byte-identik, ID/MIME deterministik) memudahkan audit rilis komunitas: siapa pun bisa membangun ulang dari tag yang sama dan membandingkan sha256.
+- **Implikasi**: pertahankan `ops/determinism_test.py` dan `ops/verify_release.py` di CI setiap PR (sudah ada di `.github/workflows/ops-checks.yml`); tambahkan attestation/provenance (mis. `actions/attest-build-provenance`) saat rilis berikutnya bila diinginkan.
+
+## Prioritas berbasis bukti (ringan)
+
+| Prioritas | Item | Alasan |
+| --- | --- | --- |
+| P1 | Metrik terpisah untuk `403` rate-limit vs `429` mailbox quota + profil Workspace di `/v1/info` | Dua lapis limit Gmail berbeda penanganannya (§1) |
+| P1 | Dokumentasi retensi audit berbasis waktu + opsi enkripsi spool at-rest | Celah ZDR yang tersisa (§3) |
+| P2 | Publikasi image GHCR + `install.sh` Linux | Menurunkan friksi adopsi (§4) |
+| P2 | Provenance/attestation rilis | Melanjutkan determinisme ke rantai pasok (§5) |
+
+## Sumber
+
+- Gmail Help — Limits for sending & getting mail: https://support.google.com/mail/answer/22839?hl=en (akses 2026-12-30)
+- Gmail API usage limits (Google for Developers, per Des 2026) — dirangkum di https://sendinglimits.com/gmail-api/ dan https://www.swarmhit.com/blog/gmail-sending-limits (akses 2026-12-30)
+- Gmail sending limits per day: SMTP and API — https://minket.com/guides/gmail-sending-limits (2026-12-12, akses 2026-12-30)
+- Dokumen internal repo: `docs/ROADMAP.md`, `docs/ZDR.md`, `docs/UPTIME.md`, `docs/DETERMINISM.md`, `CHANGELOG.md`.
