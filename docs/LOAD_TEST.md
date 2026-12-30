@@ -1,0 +1,65 @@
+# Load test Niura Gmail (30 Des 2026)
+
+Hasil simulasi beban tinggi: **1.500 event/hari** dengan **burst 100 event** paralel,
+diukur terhadap `niura-gmaild` v1.0.0 lewat HTTP API nyata (`ops/load_test.py`) dengan
+transport `mock` (tidak mengirim email sungguhan; kode jalur antrean/kuota/digest/ZDR
+sama). Mesin uji: instabox-tesoci (4 vCPU AMD EPYC, 8 GB RAM, Python 3.13).
+
+## Cara ulang
+
+```bash
+# skenario 1: akun Gmail consumer, kuota 480 email/hari (default)
+python3 ops/load_test.py --events 1500 --burst 100 --daily-limit 480 --out /tmp/lt-480.json
+# skenario 2: paksa batching/digest (reserve habis, semua dikirim)
+python3 ops/load_test.py --events 1500 --burst 100 --daily-limit 480 --force-batch --out /tmp/lt-batch.json
+# skenario 3: Google Workspace, kuota 2000 email/hari
+python3 ops/load_test.py --events 1500 --burst 100 --workspace --out /tmp/lt-ws.json
+```
+
+Script juga menguji ZDR bermarker: penanda unik `ZDR-PROBE-<acak>` ditulis ke setiap
+payload; setelah selesai, penanda tidak boleh ada di spool, `audit.log`, file SQLite,
+maupun log daemon.
+
+## Ringkasan hasil
+
+| Skenario | Event | Email terkirim | Event/email | Burst 100 (dinding) | Latensi enqueue p50 / p95 | RSS daemon | ZDR marker |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Consumer 480/hari (tanpa paksa batch) | 1.500 | 480 (884 event terkirim; 616 ditunda ke jendela kuota berikutnya) | 1,84 | 4,29 s (23,3 event/s) | 597 ms / 1.418 ms | 40 MB | PASS |
+| Consumer 480/hari + batching paksa | 1.500 | 202 | 7,43 | 7,41 s (13,5 event/s) | 1.079 ms / 2.091 ms | 44 MB | PASS |
+| Workspace 2.000/hari | 1.500 | 1.500 | 1,00 | 7,19 s (13,9 event/s) | 980 ms / 2.405 ms | 46 MB | PASS |
+
+Catatan: burst 100 dipicu paralel 16 koneksi; angka dinding termasuk waktu worker
+memproses antrean di latar belakang (mesin uji juga menjalankan thread lain, jadi angka
+latensi variatif). `202 Accepted` untuk 100/100 event di ketiga skenario; 0 gagal.
+
+## Efektivitas batching
+
+- Mode pressure aktif ketika `force_batch` atau jumlah event due > sisa kuota, atau sisa
+  kuota ≤ `NIURA_BATCH_RESERVE` (default 60).
+- Dengan batching, **1.500 event terkirim dalam 202 email** (7,4 event/email, penghematan
+  86,5%) — ini yang membuat jumlah *event*/hari bisa jauh melampaui kuota *email*/hari.
+- Tanpa pressure (kuota besar, mis. Workspace), event dikirim satu-per-satu agar
+  threading/label per event terjaga; 1.500 event tetap selesai tanpa antrean (0 pending).
+
+## Throughput & memori
+
+- Enqueue: puluhan event/detik lewat HTTP paralel; latensi p50 ~0,6–1,1 dtk saat burst
+  100 (didominasi fsync spool 0600 + commit SQLite per event — disengaja untuk durabilitas).
+- Drain: worker latar belakang menghabiskan ribuan event dalam hitungan detik setelah
+  burst; 1.500 event selesai < 3 menit termasuk pacing antarkelompok.
+- Memori: **RSS 40–46 MB** (idle/burst) — jauh di bawah `MemoryMax=256M` unit systemd.
+
+## In-process load test (v1.0.0, `tools/loadtest.py`)
+
+`python3 tools/loadtest.py --events 1500 --rate 100 --json`:
+1.500 event dipecah 100/menit → 1.500 terkirim dalam **189 email digest** (7,9
+event/email, rasio penghematan 87,4%), 0 gagal/tertunda; enqueue p50 7 ms, p95 92,5 ms;
+flush p95 53,8 dtk (digerus oleh worker); spool setelah selesai 0 file.
+
+## Batas yang jujur
+
+- Transport `mock` mengukur antrean/kuota/digest/ZDR, bukan latensi jaringan Google.
+  Latensi Gmail API nyata (HTTPS) ditambahkan per email (~0,2–0,6 dtk) saat OAuth aktif.
+- Kuota Gmail tidak ditembus: dengan akun consumer 480/hari, 616 event dari 1.500
+  **ditunda** (status `deferred`) sampai reset kuota 08:00 UTC — perilaku yang benar.
+- Angka di atas dari satu host; skrip dapat dijalankan ulang kapan saja.

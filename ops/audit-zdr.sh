@@ -113,14 +113,22 @@ for db in "$NIURA_HOME/queue.db" "$NIURA_HOME/niura.db" "$NIURA_HOME/niura-queue
   [ -f "$db" ] || continue
   if command -v sqlite3 >/dev/null 2>&1; then
     cols=$(sqlite3 "$db" ".schema" 2>/dev/null || true)
-    bad=$(printf '%s' "$cols" | grep -iE '\b(html|body|text_body|raw_payload|content|mime)\b' || true)
+  else
+    cols=$(python3 - "$db" <<'PYEOF'
+import sqlite3, sys
+con = sqlite3.connect(sys.argv[1])
+for name, in con.execute("SELECT name FROM sqlite_master WHERE type='table'"):
+    print("CREATE TABLE %s (%s)" % (name, ", ".join(r[1] for r in con.execute("PRAGMA table_info(%s)" % name))))
+PYEOF
+)
+  fi
+  if [ -n "$cols" ]; then
+    bad=$(printf '%s' "$cols" | grep -iE '(^|[ ,(])(html|body|text_body|raw_payload|content|mime)([ ,)]|$)' || true)
     if [ -z "$bad" ]; then
       check 0 "skema SQLite $(basename "$db") tanpa kolom konten mentah" "metadata saja"
     else
       say "INFO  skema $(basename "$db") memuat kolom: $(printf '%s' "$bad" | tr '\n' ' ' | cut -c1-160)"
     fi
-  else
-    say "INFO  sqlite3 CLI tidak tersedia; cek skema dilewati"
   fi
 done
 

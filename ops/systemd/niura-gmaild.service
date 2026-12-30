@@ -10,6 +10,7 @@ Type=simple
 Environment=HOME=%h
 Environment=NIURA_HOME=%h/.capy/niura
 Environment=NIURA_LISTEN=127.0.0.1:8790
+Environment=NIURA_OAUTH_TOKEN=%h/.capy/niura/token.json
 Environment=PYTHONUNBUFFERED=1
 ExecStart=%h/.capy/bin/niura-gmaild-run.sh
 WorkingDirectory=%h/.capy/niura
@@ -17,6 +18,7 @@ Restart=always
 RestartSec=2
 TimeoutStopSec=15
 KillMode=mixed
+LimitCore=0
 NoNewPrivileges=yes
 MemoryMax=256M
 MemoryHigh=192M

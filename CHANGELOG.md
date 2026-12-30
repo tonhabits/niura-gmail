@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `ops/load_test.py`: HTTP-level load test (burst 100, 1.500 event/hari, skenario consumer/force-batch/Workspace) + ZDR marker check.
+- `docs/LOAD_TEST.md` dan `docs/audit-zdr.md`: laporan beban & audit ZDR/keamanan v1.0.0.
+
+### Changed
+
+- Issue template duplikat (`.md`) dihapus; formulir `.yml` tetap.
+- Unit systemd: `NIURA_OAUTH_TOKEN=%h/.capy/niura/token.json` + `LimitCore=0`.
+- `ops/audit-zdr.sh`: cek skema SQLite via Python bila CLI `sqlite3` tidak ada.
+
 ## [1.0.0] - 2026-12-30
 
 ### Added

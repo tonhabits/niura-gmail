@@ -5,9 +5,12 @@ uses — no third-party relay.
 
 ## Requirements
 
-1. An OAuth refresh-token file at `~/.capy/gmail-oauth-token.json` (0600),
-   produced by the owner consent script `~/.capy/bin/gmail_oauth.py` (same
-   file `niura-gmail` reads). Format:
+1. An OAuth refresh-token file at `~/.capy/gmail-oauth-token.json` (0600) by
+   default, or `~/.capy/niura/token.json` when `NIURA_OAUTH_TOKEN` is set (the
+   systemd unit in `ops/systemd/niura-gmaild.service` sets it so all
+   credentials live in `~/.capy/niura/`). Produced by the owner consent helper
+   `tools/oauth_consent.py` (see `docs/oauth-setup.md`; the older
+   `~/.capy/bin/gmail_oauth.py` writes the same shape). Format:
 
    ```json
    {"client_id": "...", "client_secret": "...", "refresh_token": "..."}
