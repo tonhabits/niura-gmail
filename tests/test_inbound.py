@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from niura_gmail.inbound import (
+    DEFAULT_QUERY,
     InboundPoller,
     build_router_payload,
     clean_reply_text,
@@ -10,7 +11,10 @@ from niura_gmail.inbound import (
 )
 from niura_gmail.gmail_api import GmailApiClient
 
-from _helpers import FakeClock, TempDirTestCase
+from niura_gmail.service import NiuraService
+from niura_gmail.transport import MockTransport
+
+from _helpers import FakeClock, TempDirTestCase, make_config
 
 
 class ParseReplyTests(unittest.TestCase):
@@ -50,6 +54,15 @@ class ParseReplyTests(unittest.TestCase):
         cleaned = clean_reply_text(text)
         self.assertIn("Pilihan: 1", cleaned)
         self.assertNotIn("Pilihan: 3", cleaned)
+
+    def test_card_template_heading_not_parsed(self):
+        card = "Capy Agent — butuh keputusan\n\nJudul\n\nLAPORAN:\nIsi\n\nPilihan:\n1. Opsi satu (rekomendasi)\n2. Opsi dua\n3. Isi sendiri — balas email ini\n\nBalas email ini dengan pilihan (contoh: Pilihan: 2) + tambahan opsional."
+        self.assertIsNone(parse_reply(card))
+        self.assertIsNone(parse_reply("Pilihan: \nTambahan opsional: "))
+
+    def test_marker_with_trailing_newline_and_number_next_line_ignored(self):
+        self.assertIsNone(parse_reply("Pilihan:\n2\n"))
+        self.assertEqual(parse_reply("Pilihan: 2\n1. next")["pilihan"], 2)
 
     def test_case_insensitive(self):
         self.assertEqual(parse_reply("pilihan : 4")["pilihan"], 4)
@@ -164,6 +177,78 @@ class PollerTests(TempDirTestCase):
         result = poller.poll_once()
         self.assertEqual(result["errors"], 1)
         self.assertEqual(result["error"], "RuntimeError")
+
+
+class PollerHardeningTests(TempDirTestCase):
+    def test_default_query_matches_any_unread_reply(self):
+        self.assertEqual(DEFAULT_QUERY, "is:unread -label:Niura/Sent")
+        poller = InboundPoller(object())
+        self.assertEqual(poller.query, DEFAULT_QUERY)
+
+    def test_audit_records_metadata_only(self):
+        events = []
+        client = FakeGmailClient({"m1": _msg("Pilihan: 2\nTambahan opsional: rahasia")})
+        poller = InboundPoller(
+            client,
+            webhook_url="https://hooks.example/router",
+            poster=lambda url, payload: (202, "{}"),
+            audit=lambda action, **fields: events.append((action, fields)),
+            resolver=lambda **kw: "evt_resolved",
+        )
+        result = poller.poll_once()
+        self.assertEqual(result["forwarded"], 1)
+        self.assertEqual(len(events), 1)
+        action, fields = events[0]
+        self.assertEqual(action, "inbound")
+        self.assertEqual(fields["event_id"], "evt_resolved")
+        self.assertEqual(fields["status"], "forwarded")
+        self.assertEqual(fields["http_status"], 202)
+        blob = repr(events)
+        self.assertNotIn("rahasia", blob)
+        self.assertNotIn("Pilihan", blob)
+
+    def test_audit_records_error_status(self):
+        events = []
+        client = FakeGmailClient({"m1": _msg("Pilihan: 1")})
+        poller = InboundPoller(
+            client,
+            webhook_url="https://hooks.example/router",
+            poster=lambda url, payload: (500, "boom"),
+            audit=lambda action, **fields: events.append((action, fields)),
+        )
+        poller.poll_once()
+        self.assertEqual(events[0][1]["status"], "error")
+        self.assertEqual(events[0][1]["http_status"], 500)
+
+    def test_service_status_exposes_last_poll_without_content(self):
+        config = make_config(self.tmpdir)
+        svc = NiuraService(config, transport=MockTransport(), clock=FakeClock(1798621200.0))
+        svc.record_inbound_result(
+            {
+                "checked": 2,
+                "parsed": 1,
+                "forwarded": 1,
+                "skipped": 1,
+                "errors": 0,
+                "items": [
+                    {
+                        "message_id": "m1",
+                        "pilihan": 1,
+                        "isi_sendiri": "rahasia owner",
+                        "event_id": "evt_1",
+                        "forwarded": True,
+                        "webhook_status": 202,
+                    }
+                ],
+            }
+        )
+        status = svc.status()
+        last = status["inbound"]["last_poll"]
+        self.assertEqual(last["forwarded"], 1)
+        self.assertEqual(last["last_item"]["event_id"], "evt_1")
+        self.assertEqual(last["last_item"]["webhook_status"], 202)
+        self.assertNotIn("rahasia owner", repr(status))
+        self.assertNotIn("isi_sendiri", repr(status))
 
 
 if __name__ == "__main__":

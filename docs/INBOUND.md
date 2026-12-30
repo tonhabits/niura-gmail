@@ -2,9 +2,10 @@
 
 Niura Gmail sends cards with a Gmail label (`Niura/Request`, `Niura/Summary`,
 `Niura/Daily`). The owner replies to the card email; the inbound poller reads
-those unread replies, parses the decision markers, and forwards them to the
-reply-router webhook (Capy automation HOME-9) which routes the decision back
-to the originating thread.
+unread replies (including replies to cards sent outside the daemon, e.g. by
+`owner-mail.py`, which carry no `Niura/*` label), parses the decision markers,
+and forwards them to the reply-router webhook (Capy automation HOME-9) which
+routes the decision back to the originating thread.
 
 ## Reply format
 
@@ -16,6 +17,11 @@ to the originating thread.
 | `Tambahan opsional: <text>` | Extra note |
 
 Quoted lines (`> ...`) and anything after `On ... wrote:` are ignored.
+
+Markers must be on a single line (`Pilihan: 2`, not the card heading `Pilihan:`
+followed by a numbered list). Card templates themselves are therefore never
+mistaken for owner replies, and unread messages without a marker are counted as
+`skipped` without being marked read.
 
 ## Forwarded payload
 
@@ -41,8 +47,11 @@ Quoted lines (`> ...`) and anything after `On ... wrote:` are ignored.
 - `NIURA_ROUTER_WEBHOOK` — URL of the router webhook. If empty, parsed
   replies are reported but not forwarded and the mail stays unread.
 - `NIURA_POLL_SECONDS` — daemon poll interval (default 60).
-- `NIURA_POLL_QUERY` — Gmail search query (default
-  `(label:Niura/Request OR label:Niura/Summary OR label:Niura/Daily) is:unread -label:Niura/Sent`).
+- `NIURA_POLL_QUERY` — Gmail search query (default `is:unread -label:Niura/Sent`).
+  Every unread message is inspected, but only messages with a valid single-line
+  decision marker are forwarded; own cards without a marker are skipped. To limit
+  polling to labelled cards, set e.g.
+  `NIURA_POLL_QUERY='(label:Niura/Request OR label:Niura/Summary) is:unread'`.
 
 ## Manual run
 
@@ -54,3 +63,11 @@ niura-gmail-ctl poll --webhook https://router.example/hook
 The daemon runs the poller in a background thread automatically when the
 OAuth token file exists. Messages are marked read only after the webhook
 returns 2xx, so failed forwards retry on the next poll.
+
+Each forwarded reply resolves `event_id` from `outbound_refs` (by `Kartu:`,
+message id, or Gmail thread id) and writes a metadata-only audit entry
+(`action=inbound`, `status=forwarded|error`, `http_status`, `event_id`; never
+sender, subject, body, or custom text). The latest poll summary is exposed at
+`GET /v1/status` under `inbound.last_poll` (`checked`, `parsed`, `forwarded`,
+`skipped`, `errors`, `last_item` with message/event id and webhook status).
+`niura-gmail-ctl poll` wires the same resolver and audit log.

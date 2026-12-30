@@ -26,7 +26,17 @@ from pathlib import Path
 from typing import List
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.3.0"
+
+
+def _read_version() -> str:
+    import re
+
+    text = (ROOT / "niura_gmail" / "__init__.py").read_text(encoding="utf-8")
+    m = re.search(r'__version__\s*=\s*"([^"]+)"', text)
+    return m.group(1) if m else "0.0.0"
+
+
+VERSION = _read_version()
 DEFAULT_EPOCH = 315532800  # 1980-01-01T00:00:00Z (minimum ZIP date)
 
 INCLUDE_DIRS = ["niura_gmail", "bin", "docs", "tools", "ops", "examples", "packaging"]

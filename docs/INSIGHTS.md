@@ -47,3 +47,21 @@ _Terakhir diperbarui: 2026-12-30 (UTC)._
 - Gmail API usage limits (Google for Developers, per Des 2026) — dirangkum di https://sendinglimits.com/gmail-api/ dan https://www.swarmhit.com/blog/gmail-sending-limits (akses 2026-12-30)
 - Gmail sending limits per day: SMTP and API — https://minket.com/guides/gmail-sending-limits (2026-12-12, akses 2026-12-30)
 - Dokumen internal repo: `docs/ROADMAP.md`, `docs/ZDR.md`, `docs/UPTIME.md`, `docs/DETERMINISM.md`, `CHANGELOG.md`.
+
+## 6. Gmail API & MCP 2026 (tambahan builder, 2026-12-30)
+
+- **Biaya unit per format**: `messages.get` = 20 unit (metadata/minimal) vs 60 (full/raw); `threads.get` = 40/120; `drafts.get` = 20/60; `history.list` = 2; `batchModify` = 50; `watch` = 100. Poller inbound saat ini memakai `messages.list` + `messages.get` full untuk tiap unread (20 unread ≈ 1.205 unit/menit, ~20% batas 6.000/menit/user). Kandidat optimasi: `history.list` + `format=metadata` dulu untuk kandidat balasan. Sumber: Google for Developers "Gmail API and MCP server quotas".
+- **Gmail MCP server GA (24 Nov 2026)** dan 7 tool baru GA (26 Nov 2026): `create_filter`, `forward`, `list_filters`, `reply`, `send_message`, `update_draft`, `update_label`; 1 Des 2026 `RAW` messageFormat dibatasi untuk pesan berattachment (pakai `PLAIN_TEXT`/`FULL_CONTENT`). Tier Standard gratis (MCP 5.000 request/hari/project), Scaled Tier berbayar mulai 1 Apr 2027.
+- **Kebijakan agen AI (mulai 1 Feb 2027)**: external AI agent yang mengambil data Workspace wajib lewat Workspace MCP server atau `gwscli`; pemanggil REST langsung dibatasi kuota Standard Tier. Niura memakai OAuth client sendiri (self-hosted/internal) — catat kompatibilitas ini di `docs/GMAIL-API.md` sebelum Feb 2027.
+- **Threading**: MIME keluar Niura belum mengisi `In-Reply-To`/`References`; Gmail tetap mengelompokkan lewat `threadId`, tetapi klien lain dan balasan owner lebih andal bila header itu terisi (kandidat v1.4, effort rendah, perlu simpan root Message-ID di `outbound_refs`).
+- **Filter native**: `create_filter`/`list_filters` bisa menggantikan pemindaian inbox untuk aturan label/arsip, tetapi butuh scope tambahan di luar `gmail.modify` (harus opt-in saat onboarding OAuth).
+
+| Prioritas tambahan | Item | Alasan |
+| --- | --- | --- |
+| P1 | `In-Reply-To`/`References` deterministik saat `thread_id` ada | Threading & parsing balasan lebih andal (effort rendah) |
+| P2 | Incremental sync `history.list` + `format=metadata` sebelum `get` full | Menekan kuota poll & latensi |
+| P3 | Catatan kompatibilitas MCP/`gwscli` + jembatan opsional | Kebijakan Workspace AI berlaku 1 Feb 2027 |
+
+Sumber tambahan:
+- Gmail API release notes: https://developers.google.com/workspace/gmail/release-notes (akses 2026-12-30)
+- Gmail API and MCP server quotas: https://developers.google.com/workspace/gmail/api/guides/quotas (akses 2026-12-30)

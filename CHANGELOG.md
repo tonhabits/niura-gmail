@@ -4,8 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-30
+
 ### Added
 
+- `docs/INSIGHTS.md`: riset ringan tren Gmail API/MCP & kebutuhan ZDR, dipetakan ke kandidat fitur roadmap.
+- Audit metadata-only untuk balasan inbound (`action=inbound`, `status=forwarded|error`, `http_status`, `event_id`; tanpa isi email).
+- `GET /v1/status` → `inbound.last_poll` (checked/parsed/forwarded/skipped/errors + last_item) untuk observabilitas poller.
+- `niura-gmail-ctl poll` kini me-resolve `event_id` dari `outbound_refs` dan menulis audit seperti worker daemon.
 - `ops/load_test.py`: HTTP-level load test (burst 100, 1.500 event/hari, skenario consumer/force-batch/Workspace) + ZDR marker check.
 - `docs/LOAD_TEST.md` dan `docs/audit-zdr.md`: laporan beban & audit ZDR/keamanan v1.0.0.
 - `ops/uptime-daily.py`: rekap uptime per hari UTC (probe ok/down/pending, downtime, watchdog, quota, transport).
@@ -21,50 +27,29 @@ All notable changes to this project are documented here. The format follows [Kee
 - `ops/uptime-report.py` / `ops/uptime-daily.py`: laporkan `uptime_pct` (SLA), `uptime_pct_total` (raw), downtime total, maintenance seconds.
 - `docs/OPERATIONS.md`: bagian upgrade maintenance-aware (`ops/deploy.sh` + flag) dan checklist verifikasi rilis; README: jumlah tes (166) dan endpoint `GET /v1/info`.
 - `docs/INSIGHTS.md`: riset ringan berkala (dua lapis limit Gmail 429 vs 403, email sebagai kanal approval agent, ZDR, distribusi, determinisme) dengan sumber nyata; ditautkan dari README.
-
-### Changed
-
 - Issue template duplikat (`.md`) dihapus; formulir `.yml` tetap.
 - Unit systemd: `NIURA_OAUTH_TOKEN=%h/.capy/niura/token.json` + `LimitCORE=0` (koreksi dari `LimitCore`).
 - `ops/audit-zdr.sh`: cek skema SQLite via Python bila CLI `sqlite3` tidak ada; cek mode 0600 `gmail-access.json` dan `router.env`.
-
-## [1.3.0] - 2026-12-30
-
-### Added
-
 - **ZDR orphan spool cleanup**: daemon sweeps unreferenced spool files on worker ticks (`NIURA_ORPHAN_SWEEP_SECONDS`, default 60 s) after `NIURA_ORPHAN_GRACE_SECONDS` (default 300 s), shredding them and auditing `shred` with `reason=orphan_cleanup`; manual `POST /v1/spool/cleanup` (`{"grace_seconds": N}`), `niura-gmail spool cleanup [--grace N]`, and panel button.
 - **Digest threading**: digest batches whose cards share the same `thread_key` reuse that Gmail thread (`threadId`) instead of starting a new one.
 - `/v1/info` additions: `orphan_grace_seconds`, `orphan_sweep_seconds`, features `zdr_orphan_cleanup` and `digest_threads`.
 - **Distribution & monitoring**: `Dockerfile` (non-root, healthcheck), `docker-compose.yml` (read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, 256m limit), `examples/prometheus-scrape.yml`, `examples/grafana-dashboard.json`, `packaging/windows/install-task.ps1`; release archives now bundle `packaging/`, `Dockerfile`, and `docker-compose.yml`.
-
-### Changed
-
 - `tools/build_release.py` version 1.3.0; 173 unit tests.
-
-## [1.2.1] - 2026-12-30
-
-### Added
-
 - `GET /v1/info` runtime summary (version, transport readiness, limits, feature flags).
 - Prometheus metrics `niura_transport_info` and `niura_spool_oldest_file_seconds`.
 - OAuth token `token_uri` support (non-default token endpoints).
 - Release archives include the latest ops docs/scripts (maintenance-aware deploy, `LimitCORE=0` unit fix); hermetic test helpers.
-
-### Changed
-
 - `tools/build_release.py` version 1.2.1; 166 unit tests.
-
-## [1.2.0] - 2026-12-30
-
-### Added
-
 - **Deterministic app** (`bin/niura-gmail`): `start`/`stop`/`status`/`panel`/`oauth`/`labels`/`versions`/`spool`, self-managed installed versions under `$NIURA_HOME/versions/<ver>/` with `current` pointer and rollback while data stays in `$NIURA_HOME`.
 - Deterministic IDs (SHA-256 of canonical payload + dedupe key), deterministic MIME Message-ID/boundary, stable ordering, reproducible builds (`SOURCE_DATE_EPOCH`).
 - Gmail labels (`Niura/Request`, `Niura/Summary`, `Niura/Daily`), native threads (`thread_key`), drafts (`--draft`), inbound reply routing via `outbound_refs` + poller.
-
-### Changed
-
 - `tools/build_release.py` version 1.2.0; 163 unit tests.
+
+### Fixed
+
+- Poller inbound memeriksa semua balasan unread (default query `is:unread -label:Niura/Sent`), termasuk balasan ke kartu yang dikirim `owner-mail.py` tanpa label `Niura/*`.
+- Marker balasan (`Pilihan: N`, `Isi sendiri: ...`, `Kartu: ...`, `Tambahan opsional: ...`) hanya cocok dalam satu baris sehingga template kartu (`Pilihan:` diikuti daftar bernomor) tidak lagi salah ter-parse sebagai balasan owner.
+- Verifikasi live end-to-end: balasan owner di thread Gmail nyata ter-parse (pilihan 1), `event_id` ter-resolve, forward ke router webhook 202, pesan ditandai read, audit metadata-only; kartu sendiri di-skip.
 
 ## [1.0.0] - 2026-12-30
 
