@@ -165,8 +165,10 @@ class PollerTests(TempDirTestCase):
         poller = InboundPoller(client, webhook_url="https://hooks.example", poster=poster)
         result = poller.poll_once()
         self.assertEqual(result["forwarded"], 0)
+        self.assertEqual(result["errors"], 1)
         self.assertEqual(client.read, [])
         self.assertEqual(result["items"][0]["webhook_status"], 500)
+        self.assertEqual(result["items"][0]["webhook_error"], "http_500")
 
     def test_errors_counted_when_listing_fails(self):
         class Broken:
@@ -216,7 +218,8 @@ class PollerHardeningTests(TempDirTestCase):
             poster=lambda url, payload: (500, "boom"),
             audit=lambda action, **fields: events.append((action, fields)),
         )
-        poller.poll_once()
+        result = poller.poll_once()
+        self.assertEqual(result["errors"], 1)
         self.assertEqual(events[0][1]["status"], "error")
         self.assertEqual(events[0][1]["http_status"], 500)
 

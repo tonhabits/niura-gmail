@@ -208,6 +208,8 @@ class InboundPoller:
                         self._mark_read(mid)
                     else:
                         item["webhook_detail"] = detail[:120]
+                        item["webhook_error"] = "http_%d" % status
+                        result["errors"] += 1
                         self._audit("inbound", event_id=event_id, kind="reply", status="error", http_status=status, transport="router_webhook")
                 except Exception as exc:
                     item["webhook_error"] = type(exc).__name__

@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-30
+
+### Fixed
+
+- Poller inbound: respons webhook non-2xx kini menaikkan `errors` dan mengisi `webhook_error` (`http_<status>`), sehingga `niura-gmail-ctl poll` keluar non-zero, daemon mencatat di journal, dan `inbound.last_poll.errors` di `/v1/status` mencerminkan kegagalan router (pesan tetap unread, audit `status=error`).
+
 ## [1.3.1] - 2026-12-30
 
 ### Added
