@@ -169,7 +169,7 @@ Shreds all pending spool payloads; queued/deferred events become `failed` with `
 
 ## GET /panel
 
-Self-contained static HTML panel (no external assets). `/` serves the same page. Cards: health & transport (incl. akun profil, inbound poll, provider errors), quota (incl. profil kuota), queue, alerts, labels, spool, quota history, recent audit, events. Auto-refresh dapat dipilih (off/10s/30s/60s, tersimpan di localStorage) dan tombol Export status/uptime/audit mengunduh JSON.
+Self-contained static HTML panel (no external assets). `/` serves the same page. Cards: health & transport (incl. akun profil, inbound poll, provider errors), quota (incl. profil kuota), queue, alerts, labels, spool, quota history, recent audit, events. Auto-refresh dapat dipilih (off/10s/30s/60s, tersimpan di localStorage), tombol Export status/uptime/audit mengunduh JSON, dan tabel Recent events punya filter status/kind (`?status=&kind=`).
 
 ## GET /healthz
 

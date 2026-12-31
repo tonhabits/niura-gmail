@@ -122,6 +122,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - CLI `niura-gmail-ctl uptime` (`--direct`) dan `audit --limit --action` (`--direct`).
 - Filter `?kind=` di `GET /v1/events` dan `?action=` di `GET /v1/audit`; validasi kind/status; test API/CLI.
 
+### v1.18.0 — CLI events & panel filters (2026-12-31)
+
+- CLI `niura-gmail-ctl events --status --kind --limit [--direct]` (HTTP + direct).
+- Panel Recent events punya filter status/kind + tombol Apply + penghitung `shown`; test CLI/panel.
+
 ## Next
 
 ### v2.0 — Scale & polish

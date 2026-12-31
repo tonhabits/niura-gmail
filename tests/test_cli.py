@@ -147,6 +147,12 @@ class DirectCliTests(CliTestBase):
         data = json.loads(out)
         self.assertTrue(data["ok"])
         self.assertEqual(data["action"], "enqueue")
+        code, out, err = self.run_cli(["events", "--direct", "--kind", "request", "--limit", "5"])
+        self.assertEqual(code, 0, err)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertIn("events", data)
+        self.assertTrue(all(e.get("kind") == "request" for e in data["events"]))
 
     def test_enqueue_validation_error(self):
         code, out, err = self.run_cli(["enqueue", "--direct", "--kind", "summary", "--title", "", "--sender", "Capy Agent"])

@@ -68,7 +68,29 @@ PANEL_HTML = """<!DOCTYPE html>
     <div class="card"><h2>Quota history</h2><div id="quotaHistory">loading…</div></div>
     <div class="card"><h2>Recent audit (metadata only)</h2><div id="audit">loading…</div></div>
   </div>
-  <div class="card" style="margin-top:12px;"><h2>Recent events (metadata only)</h2><div id="events">loading…</div></div>
+  <div class="card" style="margin-top:12px;">
+    <h2>Recent events (metadata only)</h2>
+    <div style="margin-bottom:8px;">
+      <label class="muted" for="evStatus">Status:</label>
+      <select id="evStatus" onchange="refreshEvents()">
+        <option value="">all</option>
+        <option value="queued">queued</option>
+        <option value="sent">sent</option>
+        <option value="failed">failed</option>
+        <option value="deferred">deferred</option>
+      </select>
+      <label class="muted" for="evKind">Kind:</label>
+      <select id="evKind" onchange="refreshEvents()">
+        <option value="">all</option>
+        <option value="request">request</option>
+        <option value="summary">summary</option>
+        <option value="report">report</option>
+      </select>
+      <button onclick="refreshEvents()">Apply</button>
+      <span id="evCount" class="muted"></span>
+    </div>
+    <div id="events">loading…</div>
+  </div>
 <script>
 const $ = (id) => document.getElementById(id);
 function token() { return localStorage.getItem('niura_token') || ''; }
@@ -125,11 +147,20 @@ async function refresh() {
       $('audit').innerHTML = au.entries.length ? '<table><tr><th>ts</th><th>action</th><th>event</th><th>status</th></tr>' +
         au.entries.slice().reverse().map((a) => '<tr><td>' + esc(a.ts || '') + '</td><td>' + esc(a.action || '') + '</td><td>' + esc(a.event_id || '') + '</td><td>' + esc(a.status || '') + '</td></tr>').join('') + '</table>' : '<span class="muted">no audit entries yet</span>';
     } catch (e) { $('audit').innerHTML = '<span class="muted">' + esc(e.message) + '</span>'; }
-    const ev = await api('/v1/events?limit=15');
-    $('events').innerHTML = '<table><tr><th>id</th><th>kind</th><th>status</th><th>attempts</th><th>last_error</th><th>batch</th></tr>' +
-      ev.events.map((e) => '<tr><td>' + esc(e.id) + '</td><td>' + esc(e.kind) + '</td><td>' + esc(e.status) + '</td><td>' + esc(e.attempts) + '</td><td>' + esc(e.last_error || '') + '</td><td>' + esc(e.batch_id || '') + '</td></tr>').join('') + '</table>';
+    await refreshEvents();
     $('msg').textContent = 'updated';
   } catch (e) { $('msg').textContent = 'error: ' + e.message; }
+}
+async function refreshEvents() {
+  try {
+    const params = new URLSearchParams({limit: '15'});
+    if ($('evStatus').value) params.set('status', $('evStatus').value);
+    if ($('evKind').value) params.set('kind', $('evKind').value);
+    const ev = await api('/v1/events?' + params.toString());
+    $('evCount').textContent = ev.count + ' shown';
+    $('events').innerHTML = '<table><tr><th>id</th><th>kind</th><th>status</th><th>attempts</th><th>last_error</th><th>batch</th></tr>' +
+      ev.events.map((e) => '<tr><td>' + esc(e.id) + '</td><td>' + esc(e.kind) + '</td><td>' + esc(e.status) + '</td><td>' + esc(e.attempts) + '</td><td>' + esc(e.last_error || '') + '</td><td>' + esc(e.batch_id || '') + '</td></tr>').join('') + '</table>';
+  } catch (e) { $('events').innerHTML = '<span class="muted">' + esc(e.message) + '</span>'; }
 }
 async function action(path, body) {
   try {
