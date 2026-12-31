@@ -33,6 +33,28 @@
 
 ## Quick start
 
+### One-line install (Linux x86_64)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tonhabits/niura-gmail/main/install.sh -o install.sh
+bash install.sh          # verifies SHA-256, installs latest release into ~/.niura-gmail, launchers in ~/.local/bin
+# pin a version: NIURA_VERSION=1.8.0 bash install.sh
+```
+
+`install.sh` uses the deterministic version manager (`versions install --force`), so upgrades, rollbacks and `versions switch` keep your data (`queue.db`, spool, audit, token) in `$NIURA_HOME`. Requirements: Python 3.9+ and `curl` or `wget`.
+
+### Container image (GHCR)
+
+```bash
+docker pull ghcr.io/tonhabits/niura-gmail:latest
+docker run -d --name niura-gmail -p 127.0.0.1:8790:8790 \
+  -v niura-data:/data/niura ghcr.io/tonhabits/niura-gmail:latest
+```
+
+The image runs as non-root uid 10001, reads `/data/niura` for state/OAuth token, and exposes `/healthz` on port 8790. Images are published on every `v*` release tag by `.github/workflows/ghcr.yml`.
+
+### From source
+
 ```bash
 git clone https://github.com/tonhabits/niura-gmail
 cd niura-gmail

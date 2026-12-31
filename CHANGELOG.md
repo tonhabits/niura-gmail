@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-30
+
+### Added
+
+- `install.sh`: installer Linux satu baris — resolve rilis terbaru (atau `NIURA_VERSION`), unduh tar.gz + `.sha256`, verifikasi checksum, pasang lewat version manager (`versions install --force`), tulis launcher `niura-gmail`, `niura-gmaild`, `niura-gmail-ctl` ke `~/.local/bin` (default `NIURA_HOME=~/.niura-gmail`, wrapper mengekspor `NIURA_HOME`).
+- `.github/workflows/ghcr.yml`: build & push image Docker ke `ghcr.io/tonhabits/niura-gmail:<version>` dan `:latest` pada setiap tag `v*` (plus `workflow_dispatch`).
+- README + `docs/USER-GUIDE.md`: quickstart installer satu baris dan container image GHCR; `docker-compose.yml` image tag 1.8.0.
+
+### Changed
+
+- `install.sh` dibundel ke arsip rilis Linux/Windows (manifest `build_release.py` + `app.py`) dan diverifikasi keberadaannya oleh `ops/release_smoke.py`; 197 stdlib test.
+
 ## [1.7.0] - 2026-12-30
 
 ### Added

@@ -72,9 +72,15 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Re-ran resilience (kill -9, spool limit, audit rotation, deferred restart), load (300 events burst 50, ZDR pass), and `ops/audit-zdr.sh` (all PASS) on v1.6/v1.7 code; evidence recorded in `docs/RESILIENCE.md` + `docs/audit-zdr.md`.
 - 197 stdlib tests.
 
+### v1.8.0 — Community distribution (2026-12-30)
+
+- `install.sh` one-line Linux installer: resolves latest (or `NIURA_VERSION`), verifies SHA-256, installs via the deterministic version manager (`--force`), writes `niura-gmail`/`niura-gmaild`/`niura-gmail-ctl` launchers to `~/.local/bin` (default `NIURA_HOME=~/.niura-gmail`).
+- `.github/workflows/ghcr.yml` publishes `ghcr.io/tonhabits/niura-gmail:<version>` + `:latest` on every `v*` tag; README/USER-GUIDE quickstart for installer + container image; `install.sh` bundled in release archives and checked by `ops/release_smoke.py`.
+- 197 stdlib tests.
+
 ## Next
 
-### v1.8 — Inbound hardening & insights follow-up
+### v1.9 — Inbound hardening & insights follow-up
 
 - Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
 - Multi-recipient / multi-account profiles.
