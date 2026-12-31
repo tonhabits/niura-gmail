@@ -83,6 +83,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Account profiles: `NIURA_PROFILE` resolves `NIURA_HOME` to `$NIURA_PROFILES_DIR/<profile>` (default `~/.niura-gmail/profiles/<profile>`), explicit `NIURA_HOME` wins; `niura-gmail profiles create|list`, `--profile` on app/daemon/ctl; `/v1/status` reports `profile`.
 - `docs/GMAIL-API.md` native filter notes (`gmail.settings.basic` optional, example criteria); docs APP/USER-GUIDE/README multi-account; 199 stdlib tests.
 
+### v1.10.0 — Final validation 2026-12-31 (2026-12-31)
+
+- Full end-of-month/deadline validation re-run on v1.9.0 production code: 199 unit tests, determinism, verify_release, release_smoke from downloaded archives, app_lifecycle, resilience, load/ZDR, audit-zdr, oauth --check, uptime (SLA 100%, raw 99.98398%, 0 non-maintenance downtime, watchdog 0). Evidence in `docs/audit-zdr.md` + `docs/RESILIENCE.md`.
+
 ## Next
 
 ### v2.0 — Scale & polish

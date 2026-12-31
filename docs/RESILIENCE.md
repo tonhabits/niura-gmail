@@ -35,3 +35,9 @@ python3 ops/resilience_test.py --json   # JSON lengkap
 - `python3 ops/resilience_test.py` → **PASS**: A kill -9 mid-queue (15 queued → 15 sent setelah restart, spool 0), B spool limit + restart (202,202,429 → 429 setelah restart, alert `spool_high`, spool 0 setelah drain), C rotasi audit (audit.log + .1–.3 semua 0600), D quota deferred lintas restart (1 sent, 2 deferred tetap).
 - `python3 ops/load_test.py --events 300 --burst 50 --port 8798` → burst 50 event 1,51 dtk (33,1 enqueue/s; p50 397 ms, p95 720 ms, max 894 ms; semua HTTP 202), antrean 300 sent / 0 failed / 0 deferred, spool 0, RSS ~41 MB, **ZDR pass=true** (marker tidak ada di audit/DB/daemon log).
 - `bash ops/audit-zdr.sh` → **PASS** semua pemeriksaan (mode 0700/0600 dir, token, client_secret, gmail-access, router.env, spool; secret scan repo/log/journal bersih; skema SQLite metadata saja; spool tersisa 0).
+
+## Validasi akhir bulan 2026-12-31 (v1.10.0)
+
+- `ops/resilience_test.py` → PASS semua skenario (A 15/15 sent spool 0; B 429 + restart + spool 0; C audit `.1`–`.3` 0600; D 1 sent/2 deferred lintas restart).
+- `ops/load_test.py --events 300 --burst 50` → 300 sent, 0 failed, 0 deferred, spool 0, ZDR pass, burst 50 dalam 1,615 dtk (31,0 enq/s, p95 883 ms, HTTP 202 semua).
+- `ops/audit-zdr.sh` → PASS; SLA uptime 100% non-maintenance (raw 99,98398%, 17 dtk maintenance lama, watchdog 0).

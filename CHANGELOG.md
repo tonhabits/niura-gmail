@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-31
+
+### Added
+
+- Validasi akhir bulan/deadline 2026-12-31 pada kode produksi v1.9.0: 199 unit test OK; determinism + verify_release + release_smoke arsip unduhan + app_lifecycle PASS; resilience PASS (kill -9 15/15, spool 429 + restart, audit rotation 0600, quota deferred); load 300/burst 50 PASS (300 sent, 0 failed, spool 0, ZDR pass, p95 883 ms); audit-zdr PASS; oauth --check PASS (gmail.send + gmail.modify, daemon gmail_api v1.9.0); uptime SLA 100% (`uptime_pct_total` 99,98398%, downtime 0 dtk non-maintenance, maintenance 25 dtk, watchdog 0, probes 1804 ok / 17 maintenance).
+- Bukti lengkap dicatat di `docs/audit-zdr.md` dan `docs/RESILIENCE.md`.
+
+### Changed
+
+- Tidak ada perubahan kode produk; rilis ini membawa dokumentasi bukti validasi + artefak rilis baru.
+
 ## [1.9.0] - 2026-12-31
 
 ### Added
