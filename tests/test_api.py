@@ -101,6 +101,16 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(code, 200)
         self.assertTrue(body["ok"])
         self.assertIsInstance(body["entries"], list)
+        code, body, _ = http_json(self.base, "GET", "/v1/audit?limit=5&action=enqueue")
+        self.assertEqual(code, 200)
+        self.assertEqual(body["action"], "enqueue")
+        self.assertTrue(all(e.get("action") == "enqueue" for e in body["entries"]))
+        code, body, _ = http_json(self.base, "GET", "/v1/events?kind=request")
+        self.assertEqual(code, 200)
+        self.assertTrue(body["ok"])
+        code_bad, body_bad, _ = http_json(self.base, "GET", "/v1/events?kind=bogus")
+        self.assertEqual(code_bad, 400)
+        self.assertEqual(body_bad["error"], "validation_error")
 
     def test_uptime_endpoint(self):
         code, body, _ = http_json(self.base, "GET", "/v1/uptime")

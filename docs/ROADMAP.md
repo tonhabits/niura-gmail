@@ -117,6 +117,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Panel: pilihan auto-refresh (off/10s/30s/60s, tersimpan di localStorage) dan tombol Export status / uptime / audit yang mengunduh JSON.
 - Test panel HTML diperbarui; docs API/README/ROADMAP.
 
+### v1.17.0 — CLI uptime/audit & event/audit filters (2026-12-31)
+
+- CLI `niura-gmail-ctl uptime` (`--direct`) dan `audit --limit --action` (`--direct`).
+- Filter `?kind=` di `GET /v1/events` dan `?action=` di `GET /v1/audit`; validasi kind/status; test API/CLI.
+
 ## Next
 
 ### v2.0 — Scale & polish

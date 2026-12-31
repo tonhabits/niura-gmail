@@ -1180,9 +1180,10 @@ class NiuraService:
             "profile": self.config.quota_profile,
         }
 
-    def audit_tail(self, limit: int = 50) -> Dict[str, Any]:
+    def audit_tail(self, limit: int = 50, action: Optional[str] = None) -> Dict[str, Any]:
         limit = max(1, min(int(limit), 500))
-        return {"entries": self.audit.tail(limit), "limit": limit}
+        action_filter = action.strip() if isinstance(action, str) and action.strip() else None
+        return {"entries": self.audit.tail(limit, action=action_filter), "limit": limit, "action": action_filter}
 
     def uptime(self, now: Optional[float] = None) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
@@ -1312,9 +1313,11 @@ class NiuraService:
             lines.append('niura_alert_state{code="%s"} %d' % (code, 1 if code in active_alerts else 0))
         return "\n".join(lines) + "\n"
 
-    def events(self, status: Optional[str] = None, limit: int = 100) -> Dict[str, Any]:
+    def events(self, status: Optional[str] = None, limit: int = 100, kind: Optional[str] = None) -> Dict[str, Any]:
         if status is not None and status not in VALID_STATUSES:
             raise ValidationError("unknown status: %s" % status)
+        if kind is not None and kind not in VALID_KINDS:
+            raise ValidationError("unknown kind: %s" % kind)
         try:
             limit_i = int(limit)
         except (TypeError, ValueError):
@@ -1326,9 +1329,15 @@ class NiuraService:
             "last_error, batch_id, thread_id, thread_key, draft FROM events"
         )
         params: List[Any] = []
+        clauses: List[str] = []
         if status is not None:
-            sql += " WHERE status = ?"
+            clauses.append("status = ?")
             params.append(status)
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
         sql += " ORDER BY created_at DESC, rowid DESC LIMIT ?"
         params.append(limit_i)
         with self.db.connect() as conn:

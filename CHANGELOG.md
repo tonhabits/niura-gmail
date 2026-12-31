@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-31
+
+### Added
+
+- CLI: `niura-gmail-ctl uptime [--direct]` (ringkasan monitor `/v1/uptime`) dan `niura-gmail-ctl audit [--limit N] [--action ACTION] [--direct]` (metadata audit terbaru).
+- Filter `GET /v1/events?kind=request|summary|report` dan `GET /v1/audit?action=sent|shred|inbound|...`; nilai kind/status tidak dikenal → `400 validation_error`.
+
+### Changed
+
+- 204 stdlib test (test CLI uptime/audit direct + filter API kind/action); docs API/README/ROADMAP diperbarui.
+
+
 ## [1.16.0] - 2026-12-31
 
 ### Added

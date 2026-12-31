@@ -9,6 +9,7 @@ import shutil
 import stat
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -150,6 +151,27 @@ def cmd_status(args: argparse.Namespace, config: Config, base_url: str) -> int:
         _print_json({"ok": True, **NiuraService(config).status()})
         return 0
     code, result = _http_request(config, base_url, "GET", "/v1/status")
+    _print_json(result)
+    return 0 if code < 400 else 1
+
+
+def cmd_uptime(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    if args.direct:
+        _print_json({"ok": True, **NiuraService(config).uptime()})
+        return 0
+    code, result = _http_request(config, base_url, "GET", "/v1/uptime")
+    _print_json(result)
+    return 0 if code < 400 else 1
+
+
+def cmd_audit(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    if args.direct:
+        _print_json({"ok": True, **NiuraService(config).audit_tail(args.limit, action=args.action)})
+        return 0
+    query = "?limit=%d" % args.limit
+    if args.action:
+        query += "&action=" + urllib.parse.quote(args.action, safe="")
+    code, result = _http_request(config, base_url, "GET", "/v1/audit" + query)
     _print_json(result)
     return 0 if code < 400 else 1
 
@@ -403,6 +425,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_quota = sub.add_parser("quota", help="show quota usage for the current quota day")
     p_quota.add_argument("--direct", action="store_true")
 
+    p_uptime = sub.add_parser("uptime", help="show compact monitor summary (/v1/uptime)")
+    p_uptime.add_argument("--direct", action="store_true")
+
+    p_audit = sub.add_parser("audit", help="show recent metadata-only audit entries")
+    p_audit.add_argument("--limit", type=int, default=50)
+    p_audit.add_argument("--action", default=None, help="filter by audit action (e.g. sent, shred, inbound)")
+    p_audit.add_argument("--direct", action="store_true")
+
     p_replay = sub.add_parser("replay", help="requeue failed/deferred events that still have payloads")
     p_replay.add_argument("--id", action="append", default=None, help="event id (repeatable)")
     p_replay.add_argument("--status", action="append", default=None, help="status filter (repeatable)")
@@ -431,6 +461,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         "status": cmd_status,
         "flush": cmd_flush,
         "quota": cmd_quota,
+        "uptime": cmd_uptime,
+        "audit": cmd_audit,
         "replay": cmd_replay,
         "doctor": cmd_doctor,
     }

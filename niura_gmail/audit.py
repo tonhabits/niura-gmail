@@ -11,7 +11,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 ALLOWED_FIELDS = frozenset(
     {
@@ -121,19 +121,27 @@ class AuditLog:
             except OSError:
                 continue
 
-    def tail(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def tail(self, limit: int = 50, action: Optional[str] = None) -> List[Dict[str, Any]]:
         try:
             with open(self.path, "r", encoding="utf-8") as fh:
                 lines = fh.readlines()
         except OSError:
             return []
+        if action is None:
+            lines = lines[-limit:]
         out: List[Dict[str, Any]] = []
-        for line in lines[-limit:]:
+        for line in reversed(lines):
             line = line.strip()
             if not line:
                 continue
             try:
-                out.append(json.loads(line))
+                entry = json.loads(line)
             except ValueError:
                 continue
+            if action is not None and entry.get("action") != action:
+                continue
+            out.append(entry)
+            if len(out) >= limit:
+                break
+        out.reverse()
         return out

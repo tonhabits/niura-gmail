@@ -208,17 +208,19 @@ class Handler(BaseHTTPRequestHandler):
             if endpoint == "/v1/audit":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 limit_raw = query.get("limit", ["50"])[0]
+                action = query.get("action", [None])[0]
                 try:
                     limit = int(limit_raw)
                 except ValueError:
                     limit = 50
-                self._send_json(200, {"ok": True, **self.svc.audit_tail(limit)})
+                self._send_json(200, {"ok": True, **self.svc.audit_tail(limit, action=action)})
                 return
             if endpoint == "/v1/events":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 status = query.get("status", [None])[0]
+                kind = query.get("kind", [None])[0]
                 limit_raw = query.get("limit", ["100"])[0]
-                self._send_json(200, {"ok": True, **self.svc.events(status=status, limit=limit_raw)})
+                self._send_json(200, {"ok": True, **self.svc.events(status=status, limit=limit_raw, kind=kind)})
                 return
             if endpoint == "/metrics":
                 body = self.svc.metrics() + self.server.metrics.render()  # type: ignore[attr-defined]
