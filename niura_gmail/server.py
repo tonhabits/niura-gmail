@@ -196,6 +196,24 @@ class Handler(BaseHTTPRequestHandler):
             if endpoint == "/v1/quota":
                 self._send_json(200, {"ok": True, "quota": self.svc.quota.snapshot(self.svc.clock()).to_dict()})
                 return
+            if endpoint == "/v1/quota/history":
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                limit_raw = query.get("limit", ["7"])[0]
+                try:
+                    limit = int(limit_raw)
+                except ValueError:
+                    limit = 7
+                self._send_json(200, {"ok": True, **self.svc.quota_history(limit)})
+                return
+            if endpoint == "/v1/audit":
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                limit_raw = query.get("limit", ["50"])[0]
+                try:
+                    limit = int(limit_raw)
+                except ValueError:
+                    limit = 50
+                self._send_json(200, {"ok": True, **self.svc.audit_tail(limit)})
+                return
             if endpoint == "/v1/events":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 status = query.get("status", [None])[0]

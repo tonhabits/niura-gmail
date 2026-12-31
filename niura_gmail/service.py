@@ -1173,6 +1173,17 @@ class NiuraService:
             "time": _iso(now),
         }
 
+    def quota_history(self, limit: int = 7) -> Dict[str, Any]:
+        return {
+            "days": self.quota.history(limit),
+            "limit": self.config.daily_limit,
+            "profile": self.config.quota_profile,
+        }
+
+    def audit_tail(self, limit: int = 50) -> Dict[str, Any]:
+        limit = max(1, min(int(limit), 500))
+        return {"entries": self.audit.tail(limit), "limit": limit}
+
     def uptime(self, now: Optional[float] = None) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
         snap = self.quota.snapshot(now)

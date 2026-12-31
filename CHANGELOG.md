@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-31
+
+### Added
+
+- `GET /v1/quota/history?limit=7` (maks 90 hari): riwayat `day`, `used`, `remaining`, `exhausted`, plus limit + profil kuota aktif.
+- `GET /v1/audit?limit=50` (maks 500): metadata audit terbaru dari `audit.log` (field whitelist saja, tanpa konten email).
+- Panel lokal: kartu **Quota history** dan **Recent audit (metadata only)**.
+
+### Changed
+
+- 202 stdlib test (test endpoint quota history + audit); docs API/README/ROADMAP diperbarui.
+
+
 ## [1.13.0] - 2026-12-31
 
 ### Added
