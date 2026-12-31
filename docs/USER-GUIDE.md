@@ -35,7 +35,19 @@ python .\bin\niura-gmail --version
 
 Requirements: Python 3.10+ (stdlib only, no pip dependencies). State lives in
 `NIURA_HOME` (default `~/.capy/niura` on POSIX; set `NIURA_HOME` on Windows to
-any folder you like).
+any folder you like). With `install.sh`, the default is `~/.niura-gmail`.
+
+### Multiple Gmail accounts
+
+Use profiles for separate accounts (isolated queue, spool, audit, token):
+
+```bash
+niura-gmail profiles create personal
+niura-gmail --profile personal oauth start --client-json client.json
+niura-gmail --profile personal start
+```
+
+For systemd, run one unit per profile with `Environment=NIURA_PROFILE=personal`.
 
 ## 2. Connect Gmail (native OAuth)
 

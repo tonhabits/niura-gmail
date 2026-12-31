@@ -29,6 +29,7 @@
 - **Deterministic**: no RNG; event IDs = SHA-256 of canonical payload + dedupe key, batch IDs = hash of event IDs, MIME Message-ID/boundary = content hash, stable ordering, audit timestamps from injected clock, reproducible builds (`SOURCE_DATE_EPOCH`).
 - **Native Gmail services**: labels `Niura/*`, threads via `thread_key`, drafts (`--draft`), reply routing via `outbound_refs` + inbound poller.
 - **Self-managing versions**: installed copies under `$NIURA_HOME/versions/<ver>/` with `current` pointer; data (queue, spool, audit, token) stays in `$NIURA_HOME` root.
+- **Multi-account profiles**: `niura-gmail profiles create work`, then `niura-gmail --profile work oauth start|start|status` (or `NIURA_PROFILE=work` for daemon/ctl) — each profile has its own isolated `NIURA_HOME` (queue, spool, audit, token, historyId).
 - Docs: [docs/APP.md](docs/APP.md), [docs/USER-GUIDE.md](docs/USER-GUIDE.md), [docs/DETERMINISM.md](docs/DETERMINISM.md).
 
 ## Quick start
@@ -75,7 +76,7 @@ python3 bin/niura-gmail-ctl quota
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (197 tests, stdlib `unittest`, no network):
+Run the whole test suite (199 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v

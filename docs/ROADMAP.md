@@ -78,9 +78,14 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - `.github/workflows/ghcr.yml` publishes `ghcr.io/tonhabits/niura-gmail:<version>` + `:latest` on every `v*` tag; README/USER-GUIDE quickstart for installer + container image; `install.sh` bundled in release archives and checked by `ops/release_smoke.py`.
 - 197 stdlib tests.
 
+### v1.9.0 — Multi-account profiles & native filter notes (2026-12-31)
+
+- Account profiles: `NIURA_PROFILE` resolves `NIURA_HOME` to `$NIURA_PROFILES_DIR/<profile>` (default `~/.niura-gmail/profiles/<profile>`), explicit `NIURA_HOME` wins; `niura-gmail profiles create|list`, `--profile` on app/daemon/ctl; `/v1/status` reports `profile`.
+- `docs/GMAIL-API.md` native filter notes (`gmail.settings.basic` optional, example criteria); docs APP/USER-GUIDE/README multi-account; 199 stdlib tests.
+
 ## Next
 
-### v1.9 — Inbound hardening & insights follow-up
+### v2.0 — Scale & polish
 
 - Webhook inbound parity for Gmail push notifications (users.watch + Pub/Sub optional).
 - Multi-recipient / multi-account profiles.

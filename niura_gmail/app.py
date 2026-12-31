@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import __version__
-from .config import Config
+from .config import Config, env_for_profile, normalize_profile, profiles_root
 from .service import NiuraService
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -690,6 +690,7 @@ def cmd_labels(args: argparse.Namespace, config: Config) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="niura-gmail", description="Niura Gmail deterministic app")
     parser.add_argument("--home", default=None, help="NIURA_HOME override")
+    parser.add_argument("--profile", default=None, help="account profile name (home under NIURA_PROFILES_DIR)")
     parser.add_argument("--version", action="version", version="niura-gmail " + __version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -753,6 +754,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_sc.add_argument("--grace", type=float, default=None, help="grace seconds (default config)")
 
     sub.add_parser("labels", help="show Niura/* Gmail label status")
+
+    p_profiles = sub.add_parser("profiles", help="list/create account profiles")
+    prof_sub = p_profiles.add_subparsers(dest="profiles_action", required=True)
+    prof_sub.add_parser("list", help="list profiles and their NIURA_HOME paths")
+    p_pc = prof_sub.add_parser("create", help="create a profile directory (0700)")
+    p_pc.add_argument("name")
     return parser
 
 
@@ -767,6 +774,36 @@ DELEGATED = {
 }
 
 
+def _cmd_profiles(args: argparse.Namespace) -> int:
+    root = profiles_root()
+    action = args.profiles_action
+    if action == "list":
+        root.mkdir(parents=True, exist_ok=True)
+        items = []
+        for child in sorted(root.iterdir(), key=lambda p: p.name):
+            if child.is_dir() and not child.name.startswith(".") and child.name != "current":
+                items.append({"name": child.name, "home": str(child)})
+        _print({"ok": True, "profiles_root": str(root), "profiles": items})
+        return 0
+    if action == "create":
+        try:
+            name = normalize_profile(args.name)
+        except ValueError as exc:
+            _print({"ok": False, "error": "invalid_profile", "message": str(exc)})
+            return 2
+        home = root / name
+        home.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(root, 0o700)
+            os.chmod(home, 0o700)
+        except OSError:
+            pass
+        _print({"ok": True, "action": "profile_create", "name": name, "home": str(home)})
+        return 0
+    _print({"ok": False, "error": "unknown_profiles_action"})
+    return 2
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] in DELEGATED:
@@ -775,8 +812,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cli_main(argv)
     parser = build_parser()
     args = parser.parse_args(argv)
+    if getattr(args, "command", "") == "profiles":
+        return _cmd_profiles(args)
     try:
-        config = Config.load(home=args.home)
+        config = Config.load(home=args.home, env=env_for_profile(getattr(args, "profile", None)))
     except ValueError as exc:
         print("config error: %s" % exc, file=sys.stderr)
         return 2
