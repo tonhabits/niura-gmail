@@ -136,6 +136,20 @@ class ConfigTests(TempDirTestCase):
         self.assertEqual(cfg2.daily_limit, 100)
         self.assertNotIn("env-token-456", repr(cfg2))
 
+    def test_quota_profile_workspace_default_and_explicit_limit(self):
+        home = Path(self.tmpdir) / "niura"
+        home.mkdir()
+        base = {"NIURA_HOME": str(home), "NIURA_MAIL_ENV": str(home / "none")}
+        cfg = Config.load(home=home, env={**base, "NIURA_QUOTA_PROFILE": "workspace"})
+        self.assertEqual(cfg.quota_profile, "workspace")
+        self.assertEqual(cfg.daily_limit, 2000)
+        cfg2 = Config.load(home=home, env={**base, "NIURA_QUOTA_PROFILE": "workspace", "NIURA_DAILY_LIMIT": "500"})
+        self.assertEqual(cfg2.daily_limit, 500)
+        cfg3 = Config.load(home=home, env={**base, "NIURA_QUOTA_PROFILE": "consumer"})
+        self.assertEqual(cfg3.daily_limit, 480)
+        with self.assertRaises(ValueError):
+            Config.load(home=home, env={**base, "NIURA_QUOTA_PROFILE": "team"})
+
     def test_mail_env_fallback_and_token_file(self):
         home = Path(self.tmpdir) / "niura"
         home.mkdir()

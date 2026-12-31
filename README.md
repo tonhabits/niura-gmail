@@ -182,7 +182,8 @@ niura-gmail-ctl doctor --json
 | --- | --- | --- |
 | `NIURA_HOME` | `~/.capy/niura` | State directory (`queue.db`, `spool/`, `audit.log`, `config.env`). |
 | `NIURA_HOST` / `NIURA_PORT` | `127.0.0.1` / `8790` | Bind address. |
-| `NIURA_DAILY_LIMIT` | `480` | Emails per quota day (consumer Gmail API safe limit). |
+| `NIURA_DAILY_LIMIT` | `480` (consumer) / `2000` (workspace) | Emails per quota day. Explicit value always overrides the profile default. |
+| `NIURA_QUOTA_PROFILE` | `consumer` | `consumer` (default 480/day) or `workspace` (default 2000/day). Reported in `/v1/info` `limits.quota_profile`. |
 | `NIURA_RESET_UTC_HOUR` | `8` | Quota day reset hour (midnight Pacific). |
 | `NIURA_BATCH_MAX` | `8` | Max cards per digest email. |
 | `NIURA_BATCH_RESERVE` | `60` | Remaining budget at which digest batching kicks in. |

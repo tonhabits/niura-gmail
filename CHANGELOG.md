@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-31
+
+### Added
+
+- `NIURA_QUOTA_PROFILE=consumer|workspace` (default `consumer`): profil `workspace` memakai default `NIURA_DAILY_LIMIT=2000` per hari; `NIURA_DAILY_LIMIT` eksplisit selalu menang; nilai profil tidak dikenal ditolak saat validasi. `/v1/info` `limits` melaporkan `quota_profile`.
+- Panel lokal menampilkan profil kuota dan penghitung provider error (`rate_limit_403` / `quota_exceeded`).
+
+### Changed
+
+- 200 stdlib test (profil kuota workspace, override eksplisit, validasi nilai, `/v1/info`).
+
 ## [1.10.0] - 2026-12-31
 
 ### Added

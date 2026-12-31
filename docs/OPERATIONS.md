@@ -25,7 +25,7 @@ Run as a systemd user unit (`ops/systemd/niura-gmaild.service`) or directly with
 
 | Code | Severity | Trigger | Action |
 | --- | --- | --- | --- |
-| `quota_exhausted` | info | Budget used or provider reported quota exhaustion | Expected under heavy traffic; queue defers to 08:00 UTC reset. Check `digest_emails` ratio; raise `NIURA_DAILY_LIMIT` only up to your Gmail plan limit. |
+| `quota_exhausted` | info | Budget used or provider reported quota exhaustion | Expected under heavy traffic; queue defers to 08:00 UTC reset. Check `digest_emails` ratio; set `NIURA_QUOTA_PROFILE=workspace` (default 2000/day) or raise `NIURA_DAILY_LIMIT` only up to your Gmail plan limit. |
 | `transport_unconfigured` | warning | No usable transport (missing OAuth token and Apps Script credentials, or transport init error) | Configure `~/.capy/gmail-oauth-token.json` or `NIURA_WEBAPP_URL` + `NIURA_WEBAPP_TOKEN`; run `niura-gmail-ctl doctor`. |
 | `queue_stalled` | critical | Pending events older than `NIURA_STALL_SECONDS` (600) while quota is available and not exhausted | Check daemon logs, transport reachability, and `GET /v1/events?status=deferred`; `niura-gmail-ctl flush` to retry now. |
 | `spool_high` | warning | Spool above 90% of `NIURA_MAX_SPOOL_FILES` or `NIURA_MAX_SPOOL_BYTES` | Investigate stalled delivery or raise limits (disk budget); new sends return `429 spool_full` once full. |

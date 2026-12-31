@@ -993,6 +993,7 @@ class NiuraService:
             and not self._transport_error,
             "limits": {
                 "daily_limit": self.config.daily_limit,
+                "quota_profile": self.config.quota_profile,
                 "reset_utc_hour": self.config.reset_utc_hour,
                 "batch_max": self.config.batch_max,
                 "batch_reserve": self.config.batch_reserve,

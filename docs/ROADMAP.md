@@ -87,6 +87,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Full end-of-month/deadline validation re-run on v1.9.0 production code: 199 unit tests, determinism, verify_release, release_smoke from downloaded archives, app_lifecycle, resilience, load/ZDR, audit-zdr, oauth --check, uptime (SLA 100%, raw 99.98398%, 0 non-maintenance downtime, watchdog 0). Evidence in `docs/audit-zdr.md` + `docs/RESILIENCE.md`.
 
+### v1.11.0 — Workspace quota profile & panel observability (2026-12-31)
+
+- `NIURA_QUOTA_PROFILE=consumer|workspace` (default `consumer`): workspace profile defaults `NIURA_DAILY_LIMIT` to 2000/day; explicit `NIURA_DAILY_LIMIT` always wins; invalid profile rejected; `/v1/info` reports `limits.quota_profile`.
+- Local panel shows quota profile and provider error counters (403 rate-limit / quota exceeded) alongside existing cards.
+
 ## Next
 
 ### v2.0 — Scale & polish
