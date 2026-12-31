@@ -7,9 +7,36 @@ included in repr(), logs, audit entries or API responses.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Mapping, Optional
+
+
+PROFILE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+DEFAULT_PROFILES_ROOT = "~/.niura-gmail/profiles"
+
+
+def normalize_profile(name: object) -> str:
+    profile = str(name or "").strip()
+    if not profile:
+        return ""
+    if not PROFILE_RE.match(profile):
+        raise ValueError("NIURA_PROFILE must match ^[a-z0-9][a-z0-9_-]{0,31}$")
+    return profile
+
+
+def profiles_root(env: Optional[Mapping[str, str]] = None) -> Path:
+    source = os.environ if env is None else env
+    return Path(os.path.expanduser(str(source.get("NIURA_PROFILES_DIR") or DEFAULT_PROFILES_ROOT)))
+
+
+def env_for_profile(profile: Optional[str], env: Optional[Mapping[str, str]] = None) -> Dict[str, str]:
+    out = dict(os.environ if env is None else env)
+    if profile:
+        out["NIURA_PROFILE"] = normalize_profile(profile)
+        out.pop("NIURA_HOME", None)
+    return out
 
 
 def parse_env_file(path: Path) -> Dict[str, str]:
@@ -86,6 +113,7 @@ class Config:
     poll_query: str = ""
     poll_metadata_first: bool = True
     poll_history_sync: bool = True
+    profile: str = ""
     max_spool_files: int = 5000
     max_spool_bytes: int = 128 * 1024 * 1024
     audit_max_bytes: int = 1024 * 1024
@@ -140,7 +168,15 @@ class Config:
         env: Optional[Mapping[str, str]] = None,
     ) -> "Config":
         env = os.environ if env is None else env
-        raw_home = str(home) if home is not None else (env.get("NIURA_HOME") or "~/.capy/niura")
+        profile = normalize_profile(env.get("NIURA_PROFILE") or "")
+        if home is not None:
+            raw_home = str(home)
+        elif env.get("NIURA_HOME"):
+            raw_home = str(env.get("NIURA_HOME"))
+        elif profile:
+            raw_home = str(profiles_root(env) / profile)
+        else:
+            raw_home = "~/.capy/niura"
         home_path = Path(os.path.expanduser(raw_home))
         config_env = home_path / "config.env"
         file_vals = parse_env_file(config_env)
@@ -210,6 +246,7 @@ class Config:
             poll_query=get("NIURA_POLL_QUERY"),
             poll_metadata_first=_as_bool(get("NIURA_POLL_METADATA_FIRST", "true"), True),
             poll_history_sync=_as_bool(get("NIURA_POLL_HISTORY_SYNC", "true"), True),
+            profile=profile,
             max_spool_files=_as_int(get("NIURA_MAX_SPOOL_FILES", "5000"), 5000),
             max_spool_bytes=_as_int(get("NIURA_MAX_SPOOL_BYTES", str(128 * 1024 * 1024)), 128 * 1024 * 1024),
             audit_max_bytes=_as_int(get("NIURA_AUDIT_MAX_BYTES", str(1024 * 1024)), 1024 * 1024),

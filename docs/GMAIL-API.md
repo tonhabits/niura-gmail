@@ -45,3 +45,26 @@ NIURA_TRANSPORT=gmail_api niura-gmail-ctl doctor --json
 ```
 
 `GET /v1/status` reports `transport: "gmail_api"` when active.
+
+## Native Gmail filters (optional, operator-managed)
+
+Niura requests only `gmail.modify` + `gmail.send` and does not call the Gmail
+filters API. If you want server-side routing in addition to Niura's labels
+(`Niura/Request`, `Niura/Summary`, `Niura/Daily`), you can enable the extra
+`gmail.settings.basic` scope and manage filters yourself (Gmail UI or
+`users.settings.filters.create` / `.list`). Typical filters:
+
+- Label incoming owner replies `Niura/Request` so a custom narrow
+  `NIURA_POLL_QUERY='label:Niura/Request is:unread'` is enough.
+- Skip the inbox for your own card senders (`from:me subject:"[Capy Agent"`) to
+  keep the owner inbox focused on decisions; Niura already skips own cards
+  during polling.
+
+Example REST payload (requires `gmail.settings.basic`):
+
+```json
+{"criteria": {"from": "me", "subject": "[Capy Agent"}, "action": {"addLabelIds": ["Label_2"], "removeLabelIds": ["INBOX"]}}
+```
+
+Native filters are optional: the default poller (`is:unread`) plus metadata-first
+candidate filtering already works without extra scopes.

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-31
+
+### Added
+
+- Profil multi-akun: `NIURA_PROFILE` (validasi `^[a-z0-9][a-z0-9_-]{0,31}$`) memetakan `NIURA_HOME` ke `$NIURA_PROFILES_DIR/<profile>` (default `~/.niura-gmail/profiles/<profile>`); `NIURA_HOME` eksplisit tetap menang. `niura-gmail profiles create NAME|list`, opsi global `--profile NAME` di app/daemon/ctl, dan `/v1/status` melaporkan `profile`.
+- `docs/GMAIL-API.md`: catatan filter native Gmail opsional (scope `gmail.settings.basic`, contoh kriteria filter) tanpa mengubah default `gmail.modify` + `gmail.send`.
+- Docs APP/USER-GUIDE/README: bagian multi-akun/profil.
+
+### Changed
+
+- 199 stdlib test (test profil create/list, resolusi env, validasi nama); merge PR #37 (fix flake `release_smoke.py` dari HOME-11).
+
 ## [1.8.0] - 2026-12-30
 
 ### Added

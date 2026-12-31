@@ -166,3 +166,23 @@ Niura Gmail is deterministic by construction (verified by
   empty filename, tar USTAR with uid/gid 0 and empty names, zip fixed
   `date_time` and `external_attr`, sorted entries, fixed modes.
 - **JSON output** from the app uses `sort_keys=True` for stable byte output.
+
+## Multi-account profiles
+
+One installation can serve several Gmail accounts by keeping each account in its
+own `NIURA_HOME` profile:
+
+```bash
+niura-gmail profiles create work        # creates ~/.niura-gmail/profiles/work (0700)
+niura-gmail profiles list               # lists profiles + homes
+export NIURA_PROFILES_DIR=~/.niura-gmail/profiles   # optional custom root
+niura-gmail --profile work oauth start --client-json client.json
+niura-gmail --profile work start        # daemon uses the profile home
+niura-gmail --profile work status
+```
+
+`NIURA_PROFILE=work` works for `niura-gmaild` and `niura-gmail-ctl` as well;
+an explicit `NIURA_HOME` always wins. Each profile has its own queue, spool,
+audit log, token, quota governor, inbound poller and `historyId`, so accounts
+are fully isolated. Run one systemd user unit per profile (for example
+`niura-gmaild@work.service` with `Environment=NIURA_PROFILE=work`).

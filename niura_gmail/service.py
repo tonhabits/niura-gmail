@@ -1025,6 +1025,7 @@ class NiuraService:
                 "router_configured": bool(self.config.router_webhook),
                 "last_poll": self._inbound_last,
             },
+            "profile": self.config.profile or None,
             "oauth_configured": bool(getattr(self.config, "oauth_token_path", "") and Path(self.config.oauth_token_path).expanduser().is_file()),
         }
 
@@ -1144,6 +1145,7 @@ class NiuraService:
                 "router_configured": bool(self.config.router_webhook),
                 "last_poll": self._inbound_last,
             },
+            "profile": self.config.profile or None,
             "queue": {
                 "by_status": by_status,
                 "by_kind": by_kind,

@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from . import __version__
 from .audit import AuditLog
-from .config import Config
+from .config import Config, env_for_profile
 from .db import Database, meta_get, meta_set
 from .service import NiuraService, ValidationError
 from .spool import Spool
@@ -352,6 +352,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--url", default=None, help="daemon base URL (default from NIURA_URL or config)")
     parser.add_argument("--home", default=None, help="NIURA_HOME override")
+    parser.add_argument("--profile", default=None, help="account profile name (home under NIURA_PROFILES_DIR)")
     parser.add_argument("--version", action="version", version="niura-gmail-ctl " + __version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -417,7 +418,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        config = Config.load(home=args.home)
+        config = Config.load(home=args.home, env=env_for_profile(args.profile))
     except ValueError as exc:
         print("config error: %s" % exc, file=sys.stderr)
         return 2

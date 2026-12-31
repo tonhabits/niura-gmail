@@ -389,3 +389,42 @@ class AppDaemonLifecycleTests(AppCliTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProfilesTests(TempDirTestCase):
+    def test_profiles_create_list_and_env_resolution(self):
+        root = Path(self.tmpdir) / "profiles"
+        env = {"NIURA_PROFILES_DIR": str(root), "NIURA_HOME": "", "NIURA_PROFILE": ""}
+        with mock.patch.dict(os.environ, env, clear=False):
+            os.environ.pop("NIURA_HOME", None)
+            os.environ.pop("NIURA_PROFILE", None)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = app_mod.main(["profiles", "create", "work"])
+            self.assertEqual(rc, 0)
+            created = json.loads(buf.getvalue())
+            self.assertTrue(created["ok"])
+            self.assertEqual(Path(created["home"]), root / "work")
+            self.assertEqual(stat.S_IMODE(os.stat(root / "work").st_mode), 0o700)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = app_mod.main(["profiles", "list"])
+            self.assertEqual(rc, 0)
+            listed = json.loads(buf.getvalue())
+            self.assertEqual([p["name"] for p in listed["profiles"]], ["work"])
+            cfg = Config.load(env={"NIURA_PROFILE": "work", "NIURA_PROFILES_DIR": str(root)})
+            self.assertEqual(cfg.home, root / "work")
+            self.assertEqual(cfg.profile, "work")
+            explicit = Config.load(home=Path(self.tmpdir) / "explicit", env={"NIURA_PROFILE": "work", "NIURA_PROFILES_DIR": str(root), "NIURA_HOME": str(Path(self.tmpdir) / "explicit")})
+            self.assertEqual(explicit.home, Path(self.tmpdir) / "explicit")
+            self.assertEqual(explicit.profile, "work")
+
+    def test_invalid_profile_rejected(self):
+        with self.assertRaises(ValueError):
+            Config.load(env={"NIURA_PROFILE": "../evil"})
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"NIURA_PROFILES_DIR": str(Path(self.tmpdir) / "profiles")}):
+            with redirect_stdout(buf):
+                rc = app_mod.main(["profiles", "create", "Bad Name"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(json.loads(buf.getvalue())["error"], "invalid_profile")

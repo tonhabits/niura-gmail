@@ -10,7 +10,7 @@ from typing import Any, Optional
 
 from pathlib import Path
 from . import __version__
-from .config import Config
+from .config import Config, env_for_profile
 from .server import NiuraHTTPServer, make_server
 from .db import meta_get, meta_set
 from .service import NiuraService
@@ -124,6 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--port", type=int, default=None, help="bind port (default 8790)")
     parser.add_argument("--transport", default=None, help="auto|apps_script|gmail_api|mock|none")
     parser.add_argument("--home", default=None, help="NIURA_HOME override")
+    parser.add_argument("--profile", default=None, help="account profile name (home under NIURA_PROFILES_DIR)")
     parser.add_argument("--version", action="version", version="niura-gmaild " + __version__)
     return parser
 
@@ -189,7 +190,7 @@ def main(argv: Optional[list] = None) -> int:
     )
     args = build_parser().parse_args(argv)
     try:
-        config = Config.load(home=args.home)
+        config = Config.load(home=args.home, env=env_for_profile(args.profile))
         if args.host:
             config.host = args.host
         if args.port is not None:
