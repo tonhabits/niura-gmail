@@ -18,6 +18,48 @@ python3 examples/send_card.py \
   --dedupe-key turn-2026-12-30
 ```
 
+## Python — reusable client for agent frameworks
+
+`examples/client.py` is a dependency-free client class (`NiuraClient`) plus CLI for status, uptime, flush, send, and wait:
+
+```bash
+python3 examples/client.py status
+python3 examples/client.py send --kind request --title "Pick the next step" \
+  --body "### Report
+- shipped v1.15" \
+  --option "Option A:do A" --option "Option B:do B" --recommendation "Option A"
+python3 examples/client.py wait --timeout 60
+```
+
+From an agent framework, wrap the two calls as tools (function-calling schema):
+
+```json
+[
+  {"name": "niura_send_card",
+   "description": "Send an owner decision card through Niura Gmail and return the event id.",
+   "parameters": {"type": "object", "required": ["sender", "kind", "title", "context"],
+     "properties": {"sender": {"type": "string"}, "kind": {"enum": ["request", "summary", "report"]},
+       "title": {"type": "string"}, "context": {"type": "string"},
+       "options": {"type": "array", "items": {"type": "object", "required": ["title", "detail"],
+         "properties": {"title": {"type": "string"}, "detail": {"type": "string"}, "recommend": {"type": "boolean"}}}},
+       "recommendation": {"type": "string"}, "dedupe_key": {"type": "string"}}}},
+  {"name": "niura_status",
+   "description": "Read queue, quota, transport and alert status.",
+   "parameters": {"type": "object", "properties": {}}}
+]
+```
+
+```python
+from examples.client import NiuraClient
+
+niura = NiuraClient("http://127.0.0.1:8790")
+res = niura.send({"sender": "Capy Agent · my-agent", "kind": "request", "title": "Pick the next step",
+                  "context": "### Report\n- done", "dedupe_key": "turn-42"})
+final = niura.wait(timeout=60)
+```
+
+A generic LangChain/CrewAI/OpenAI-style tool wrapper is just a thin function calling `NiuraClient.send`/`NiuraClient.status`; keep `dedupe_key` stable per logical turn so retries are idempotent.
+
 ## curl
 
 ```bash
@@ -54,6 +96,18 @@ python3 tools/switch_owner_mail.py status
 python3 tools/switch_owner_mail.py enable   # installs ~/.capy/bin/owner-mail-niura + 0600 marker
 python3 tools/switch_owner_mail.py disable  # rollback
 ```
+
+## Docker Compose quickstart
+
+```bash
+# optional: copy secrets into ./secrets/ (0600) — never commit them
+mkdir -p secrets && cp ~/.capy/niura/token.json secrets/ 2>/dev/null || true
+docker compose up -d --build
+curl -s http://127.0.0.1:8790/healthz
+curl -s http://127.0.0.1:8790/v1/uptime
+```
+
+`docker-compose.yml` runs non-root, read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, 256 MB limit, state in the `niura-data` volume at `/data/niura`; mount `config.env` / `token.json` / `router.env` read-only as shown in the comments. For a Workspace account set `NIURA_QUOTA_PROFILE: workspace` (or explicit `NIURA_DAILY_LIMIT`).
 
 ## Webhook / automation
 

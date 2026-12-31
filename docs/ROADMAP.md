@@ -107,6 +107,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - `GET /v1/quota/history?limit=7` (riwayat pemakaian kuota harian, maks 90 hari) dan `GET /v1/audit?limit=50` (metadata audit terbaru, tanpa konten).
 - Panel menampilkan kartu Quota history dan Recent audit (metadata only) tanpa framework eksternal.
 
+### v1.15.0 — Agent integration client & Compose quickstart (2026-12-31)
+
+- `examples/client.py`: klien Python stdlib (`NiuraClient` + CLI status/uptime/flush/send/wait) dan pola tool wrapper function-calling untuk agent framework di `examples/README.md`.
+- Quickstart Docker Compose (read-only rootfs, secrets read-only, `/v1/uptime`) di README/USER-GUIDE/examples; test `tests/test_examples.py`.
+
 ## Next
 
 ### v2.0 — Scale & polish
