@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-31
+
+### Added
+
+- Verifikasi pasca-deadline pada produksi v1.18.0: `audit-zdr.sh` PASS; `resilience_test.py` PASS (kill -9 15/15, spool 429 restart, rotasi audit 0600, quota deferred); `load_test.py --events 300 --burst 50` PASS (300 sent / 0 failed / 0 deferred, spool 0, ZDR pass, p95 988,3 ms, HTTP 202 semua); `oauth_e2e.py --check` ok (gmail_api, daemon v1.18.0); uptime SLA 100%, raw 99,99003%, downtime non-maintenance 0 dtk, watchdog 0, probes_ok 2890 / 17 maintenance. Bukti dicatat di `docs/audit-zdr.md` + `docs/RESILIENCE.md`.
+
+### Changed
+
+- Tidak ada perubahan kode produk; 204 stdlib test; rilis ini membawa dokumentasi bukti verifikasi + artefak rilis baru.
+
+
 ## [1.18.0] - 2026-12-31
 
 ### Added

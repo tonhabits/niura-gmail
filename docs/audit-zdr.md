@@ -153,3 +153,15 @@ Audit dijalankan ulang 31 Des 2026 09:54 UTC pada produksi v1.12.0:
 - Retensi audit: `NIURA_AUDIT_RETENTION_DAYS` (default 0 = nonaktif) hanya menghapus backup `.N` lama, `audit.log` aktif tidak dihapus; backup tetap 0600.
 - Live: `/healthz` up v1.12.0 transport `gmail_api` pending 0 failed 0 kuota 477/480 alerts []; `/v1/uptime` quota profile consumer limit 480 provider_errors 0/0 inbound source history errors 0; `/panel` memuat account profile + inbound poll.
 - Kesimpulan: tidak ada temuan; audit berkala + polish dokumentasi komunitas dirilis sebagai v1.13.0.
+
+
+## Audit ZDR berkala & verifikasi pasca-deadline 2026-12-31 (v1.19.0, produksi v1.18.0)
+
+Dijalankan 31 Des 2026 23:35–23:40 UTC pada produksi v1.18.0:
+
+- `bash ops/audit-zdr.sh` → **PASS** (dir 0700; token/client_secret/gmail-access/router.env 0600; spool 0700/0600 + 0 file; secret scan repo/log/journal bersih; tidak ada kredensial ter-track git; SQLite metadata saja).
+- `python3 ops/resilience_test.py` → **PASS**: A kill -9 mid-queue 15/15 sent spool 0; B spool 202,202,429 → 429 restart + alert `spool_high` + spool 0; C rotasi audit `.1`–`.3` 0600; D quota deferred lintas restart (1 sent/2 deferred).
+- `python3 ops/load_test.py --events 300 --burst 50 --port 8798` → burst 50 dalam 1,607 dtk (31,1 enq/s, p95 988,3 ms, semua HTTP 202), antrean **300 sent / 0 failed / 0 deferred**, kuota 300/480, spool 0, **ZDR pass=true**.
+- `python3 ops/oauth_e2e.py --check` → ok, `daemon_ok=true`, `daemon_version=1.18.0`, transport `gmail_api`.
+- Uptime: `uptime_pct` 100,0%, `uptime_pct_total` 99,99003%, downtime non-maintenance 0 dtk, downtime total 17 dtk (maintenance v1.2.0), maintenance 25 dtk, watchdog 0, probes_ok 2890 / probes_fail 17 (semua maintenance), probe terakhir 2026-12-31T23:35:00Z.
+- Kesimpulan: tidak ada temuan blocking; bukti dicatat untuk rilis v1.19.0.
