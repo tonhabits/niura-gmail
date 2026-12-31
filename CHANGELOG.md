@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-31
+
+### Added
+
+- Panel lokal: pilihan auto-refresh (off/10s/30s/60s, tersimpan di localStorage) dan tombol **Export status**, **Export uptime**, **Export audit** yang mengunduh JSON via Blob (tanpa framework eksternal).
+
+### Changed
+
+- Test panel HTML memverifikasi kontrol auto-refresh + export; 203 stdlib test; docs API/README/ROADMAP diperbarui.
+
+
 ## [1.15.0] - 2026-12-31
 
 ### Added

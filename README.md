@@ -124,7 +124,7 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `GET /v1/spool` | ZDR spool files, bytes, limits. |
 | `POST /v1/spool/purge` | Shred all pending spool payloads (events → `failed`, `spool_purged`). |
 | `POST /v1/spool/cleanup` | Shred unreferenced orphan spool files older than grace (also automatic on ticks). |
-| `GET /panel` | Self-contained local HTML panel. |
+| `GET /panel` | Self-contained local HTML panel (auto-refresh selectable, JSON export status/uptime/audit). |
 
 Set `NIURA_API_TOKEN` to require `Authorization: Bearer <token>` on every endpoint except `/healthz`.
 

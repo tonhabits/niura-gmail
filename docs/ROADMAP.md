@@ -112,6 +112,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - `examples/client.py`: klien Python stdlib (`NiuraClient` + CLI status/uptime/flush/send/wait) dan pola tool wrapper function-calling untuk agent framework di `examples/README.md`.
 - Quickstart Docker Compose (read-only rootfs, secrets read-only, `/v1/uptime`) di README/USER-GUIDE/examples; test `tests/test_examples.py`.
 
+### v1.16.0 — Panel auto-refresh & JSON export (2026-12-31)
+
+- Panel: pilihan auto-refresh (off/10s/30s/60s, tersimpan di localStorage) dan tombol Export status / uptime / audit yang mengunduh JSON.
+- Test panel HTML diperbarui; docs API/README/ROADMAP.
+
 ## Next
 
 ### v2.0 — Scale & polish

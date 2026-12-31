@@ -46,6 +46,16 @@ PANEL_HTML = """<!DOCTYPE html>
     <button onclick="action('/v1/replay', {statuses: ['failed','deferred']})">Replay failed/deferred</button>
     <button onclick="action('/v1/spool/cleanup', {})">Cleanup orphan spool</button>
     <button onclick="purgeSpool()">Purge spool (ZDR)</button>
+    <label class="muted" for="autoRefresh">Auto-refresh:</label>
+    <select id="autoRefresh" onchange="setAutoRefresh()">
+      <option value="0">off</option>
+      <option value="10" selected>10s</option>
+      <option value="30">30s</option>
+      <option value="60">60s</option>
+    </select>
+    <button onclick="exportJson('/v1/status','niura-status.json')">Export status</button>
+    <button onclick="exportJson('/v1/uptime','niura-uptime.json')">Export uptime</button>
+    <button onclick="exportJson('/v1/audit?limit=200','niura-audit.json')">Export audit</button>
     <span id="msg" class="muted"></span>
   </div>
   <div class="grid">
@@ -132,9 +142,32 @@ function purgeSpool() {
   if (!confirm('Shred all pending spool payloads and mark queued events failed?')) return;
   action('/v1/spool/purge', {});
 }
+let refreshTimer = null;
+function setAutoRefresh() {
+  const v = parseInt($('autoRefresh').value, 10) || 0;
+  localStorage.setItem('niura_auto_refresh', String(v));
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = v > 0 ? setInterval(refresh, v * 1000) : null;
+}
+async function exportJson(path, name) {
+  try {
+    const data = await api(path);
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    $('msg').textContent = 'exported ' + name;
+  } catch (e) { $('msg').textContent = 'error: ' + e.message; }
+}
+const savedAuto = localStorage.getItem('niura_auto_refresh');
+if (savedAuto !== null) $('autoRefresh').value = savedAuto;
 $('token').value = token();
 refresh();
-setInterval(refresh, 10000);
+setAutoRefresh();
 </script>
 </body>
 </html>
