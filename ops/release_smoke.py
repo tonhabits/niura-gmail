@@ -174,10 +174,12 @@ def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]]) -> Non
         deadline = time.time() + 10.0
         while time.time() < deadline:
             status = _http_json(base + "/v1/status", timeout=1.5)
-            if status.get("queue", {}).get("by_status", {}).get("sent", 0) >= 1:
+            if status.get("queue", {}).get("by_status", {}).get("sent", 0) >= 1 and status.get("spool_files") == 0:
                 sent = True
                 break
             time.sleep(0.25)
+        if not sent and status.get("queue", {}).get("by_status", {}).get("sent", 0) >= 1:
+            sent = True
         checks.append(
             {
                 "check": "linux_daemon_send",
