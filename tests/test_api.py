@@ -90,6 +90,17 @@ class ApiFlowTests(ApiTestBase):
         self.assertIn("features", body)
         self.assertNotIn("token", json.dumps(body).lower())
 
+    def test_uptime_endpoint(self):
+        code, body, _ = http_json(self.base, "GET", "/v1/uptime")
+        self.assertEqual(code, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["service"], "niura-gmaild")
+        self.assertEqual(body["transport"], "mock")
+        self.assertEqual(body["quota"]["profile"], "consumer")
+        self.assertEqual(body["quota"]["limit"], 480)
+        self.assertEqual(body["alert_count"], len(body["alerts"]))
+        self.assertIn("last_poll_source", body["inbound"])
+
     def test_healthz(self):
         code, body, _ = http_json(self.base, "GET", "/healthz")
         self.assertEqual(code, 200)

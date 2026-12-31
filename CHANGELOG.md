@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-31
+
+### Added
+
+- `GET /v1/uptime`: ringkasan read-only untuk monitor (versi, uptime, transport_ready, profil akun, pending/failed, kuota + `quota_profile`, daftar alert, provider error, status inbound poll terakhir).
+- Panel lokal menampilkan profil akun, sumber/error inbound poll terakhir, dan profil kuota.
+
+### Changed
+
+- 201 stdlib test (test endpoint `/v1/uptime`); docs API/README/ROADMAP diperbarui.
+
 ## [1.11.0] - 2026-12-31
 
 ### Added

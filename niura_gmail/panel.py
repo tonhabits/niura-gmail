@@ -84,6 +84,8 @@ async function refresh() {
     $('health').innerHTML = row('version', st.version) + row('uptime (s)', st.uptime_s) + row('transport', st.transport) +
       row('transport ready', st.transport_ready ? 'yes' : 'no') + row('daemon', 'up') +
       row('last tick', st.worker.last_tick || '—') + row('oldest pending', st.oldest_pending_at || '—') +
+      row('account profile', st.profile || 'default') + row('inbound poll', ((st.inbound || {}).last_poll || {}).source || '—') +
+      row('inbound errors', ((st.inbound || {}).last_poll || {}).errors || 0) +
       row('provider errors', ((st.provider_errors || {}).rate_limit_403 || 0) + ' 403 / ' + ((st.provider_errors || {}).quota_exceeded || 0) + ' quota');
     const q = st.quota;
     $('quota').innerHTML = '<div class="big">' + esc(q.remaining) + ' / ' + esc(q.limit) + '</div>' +

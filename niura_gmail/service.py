@@ -1173,6 +1173,40 @@ class NiuraService:
             "time": _iso(now),
         }
 
+    def uptime(self, now: Optional[float] = None) -> Dict[str, Any]:
+        now = float(self.clock()) if now is None else float(now)
+        snap = self.quota.snapshot(now)
+        by_status, _, _ = self._queue_counts()
+        alerts = self.alerts(now)
+        last_poll = self._inbound_last or {}
+        return {
+            "service": "niura-gmaild",
+            "version": __version__,
+            "uptime_s": round(max(0.0, now - self._started_at), 3),
+            "transport": self.transport_name,
+            "transport_ready": self.transport_name not in ("unconfigured", "mock")
+            and not self._transport_error,
+            "profile": self.config.profile or None,
+            "pending": by_status["queued"] + by_status["deferred"],
+            "failed": by_status["failed"],
+            "quota": {
+                "profile": self.config.quota_profile,
+                "limit": snap.limit,
+                "remaining": snap.remaining,
+                "day": snap.day,
+                "exhausted": snap.exhausted,
+            },
+            "alerts": [a["code"] for a in alerts],
+            "alert_count": len(alerts),
+            "provider_errors": dict(self._provider_errors),
+            "inbound": {
+                "last_poll_source": last_poll.get("source"),
+                "last_poll_errors": last_poll.get("errors", 0),
+                "last_poll_at": last_poll.get("at"),
+            },
+            "time": _iso(now),
+        }
+
     def healthz(self, now: Optional[float] = None) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
         snap = self.quota.snapshot(now)
