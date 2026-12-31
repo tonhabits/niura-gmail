@@ -41,3 +41,10 @@ python3 ops/resilience_test.py --json   # JSON lengkap
 - `ops/resilience_test.py` → PASS semua skenario (A 15/15 sent spool 0; B 429 + restart + spool 0; C audit `.1`–`.3` 0600; D 1 sent/2 deferred lintas restart).
 - `ops/load_test.py --events 300 --burst 50` → 300 sent, 0 failed, 0 deferred, spool 0, ZDR pass, burst 50 dalam 1,615 dtk (31,0 enq/s, p95 883 ms, HTTP 202 semua).
 - `ops/audit-zdr.sh` → PASS; SLA uptime 100% non-maintenance (raw 99,98398%, 17 dtk maintenance lama, watchdog 0).
+
+
+## Verifikasi pasca-deadline 2026-12-31 (produksi v1.18.0, rilis v1.19.0)
+
+- `ops/resilience_test.py` PASS: kill -9 mid-queue 15/15 sent spool 0; spool limit 202,202,429 → 429 setelah restart + alert `spool_high` + spool 0; rotasi audit 0600 (4 file); quota deferred lintas restart.
+- `ops/load_test.py --events 300 --burst 50` PASS: 300 sent / 0 failed / 0 deferred, spool 0, ZDR pass, burst 50 dalam 1,607 dtk (31,1 enq/s), p95 988,3 ms, semua HTTP 202.
+- `ops/audit-zdr.sh` PASS; `ops/oauth_e2e.py --check` ok (daemon v1.18.0, `gmail_api`); uptime SLA non-maintenance 100%, raw 99,99003%, watchdog 0, probes_ok 2890.

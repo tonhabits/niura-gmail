@@ -127,6 +127,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - CLI `niura-gmail-ctl events --status --kind --limit [--direct]` (HTTP + direct).
 - Panel Recent events punya filter status/kind + tombol Apply + penghitung `shown`; test CLI/panel.
 
+### v1.19.0 — Verifikasi pasca-deadline & audit ZDR berkala (2026-12-31)
+
+- Audit ZDR, resilience (kill -9, spool limit, rotasi audit, quota deferred), load 300/burst 50 (300 sent, 0 failed, spool 0, ZDR pass, p95 988 ms), oauth --check, uptime (SLA 100%, raw 99,99003%, watchdog 0, probes 2890) dijalankan pada produksi v1.18.0; bukti di docs/audit-zdr.md + docs/RESILIENCE.md.
+
 ## Next
 
 ### v2.0 — Scale & polish
