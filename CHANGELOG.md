@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-31
+
+### Added
+
+- `examples/client.py`: klien Python stdlib tanpa dependensi (`NiuraClient` + CLI `status|uptime|flush|send|wait`), plus pola tool wrapper function-calling di `examples/README.md` untuk integrasi agent framework (dedupe_key idempoten).
+- Quickstart Docker Compose (read-only rootfs, secrets read-only, `/healthz`, `/v1/uptime`, catatan `NIURA_QUOTA_PROFILE=workspace`) di README, USER-GUIDE, dan examples.
+
+### Changed
+
+- 203 stdlib test (test `tests/test_examples.py` untuk `--help` kedua contoh klien); docs API/README/ROADMAP/examples diperbarui.
+
+
 ## [1.14.0] - 2026-12-31
 
 ### Added

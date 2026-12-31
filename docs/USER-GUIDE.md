@@ -203,7 +203,10 @@ Full playbook: `docs/OPERATIONS.md`.
 ```bash
 # Docker (Linux/macOS)
 docker compose up -d --build
-# put token.json / config.env / router.env (0600) into the niura-data volume
+# put token.json / config.env / router.env (0600) into ./secrets/ (mount read-only) or the niura-data volume
+curl -s http://127.0.0.1:8790/healthz
+curl -s http://127.0.0.1:8790/v1/uptime
+# Workspace account: set NIURA_QUOTA_PROFILE=workspace in compose environment (default limit 2.000/day)
 ```
 
 ```powershell

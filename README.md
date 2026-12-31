@@ -54,6 +54,15 @@ docker run -d --name niura-gmail -p 127.0.0.1:8790:8790 \
 
 The image runs as non-root uid 10001, reads `/data/niura` for state/OAuth token, and exposes `/healthz` on port 8790. Images are published on every `v*` release tag by `.github/workflows/ghcr.yml`.
 
+With Compose (read-only rootfs, non-root, `cap_drop: ALL`, 256 MB):
+
+```bash
+docker compose up -d --build
+curl -s http://127.0.0.1:8790/v1/uptime
+```
+
+See `examples/README.md` for the dependency-free Python client (`examples/client.py`) and agent-framework tool wrapper pattern.
+
 ### From source
 
 ```bash
