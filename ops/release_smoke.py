@@ -47,6 +47,7 @@ REQUIRED_LINUX = [
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
+    "install.sh",
 ]
 REQUIRED_WINDOWS = REQUIRED_LINUX + [
     "packaging/windows/install-task.ps1",

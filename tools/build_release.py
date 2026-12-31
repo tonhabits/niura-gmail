@@ -51,6 +51,7 @@ INCLUDE_FILES = [
     ".gitignore",
     "Dockerfile",
     "docker-compose.yml",
+    "install.sh",
 ]
 EXCLUDE_NAMES = {"__pycache__", ".pytest_cache", "dist", "build"}
 EXCLUDE_SUFFIXES = (".pyc", ".pyo", ".db", ".db-wal", ".db-shm", ".log")

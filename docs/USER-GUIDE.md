@@ -12,7 +12,13 @@ Download the release for your platform from GitHub Releases:
 - Windows: `niura-gmail-<version>-windows-x86_64.zip` (+ `.sha256`)
 
 ```bash
-# Linux
+# Linux one-line installer (downloads latest release, verifies sha256, installs into ~/.niura-gmail)
+curl -fsSL https://raw.githubusercontent.com/tonhabits/niura-gmail/main/install.sh -o install.sh
+bash install.sh
+export PATH="$HOME/.local/bin:$PATH"
+niura-gmail --version
+
+# Or manual download
 sha256sum -c niura-gmail-1.2.0-linux-x86_64.tar.gz.sha256
 tar xzf niura-gmail-1.2.0-linux-x86_64.tar.gz
 cd niura-gmail-1.2.0

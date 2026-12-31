@@ -441,6 +441,7 @@ RELEASE_FILES = (
     ".gitignore",
     "Dockerfile",
     "docker-compose.yml",
+    "install.sh",
 )
 
 
