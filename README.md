@@ -105,6 +105,7 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `GET /v1/info` | Version, transport readiness, limits and feature flags (gmail_api, fallback, labels). |
 | `GET /v1/events` | Metadata-only event listing (`?status=sent&limit=100`). |
 | `GET /v1/quota` | Current quota day snapshot. |
+| `GET /v1/uptime` | Compact read-only monitor summary (version, uptime, transport, profile, queue, quota, alerts, inbound poll). |
 | `GET /healthz` | Liveness probe (never requires auth; `503` if storage fails). |
 | `GET /metrics` | Prometheus text exposition. |
 | `GET /v1/alerts` | Active alert codes (`quota_exhausted`, `transport_unconfigured`, `queue_stalled`, `spool_high`, `recent_failures`). |

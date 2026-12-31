@@ -92,6 +92,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - `NIURA_QUOTA_PROFILE=consumer|workspace` (default `consumer`): workspace profile defaults `NIURA_DAILY_LIMIT` to 2000/day; explicit `NIURA_DAILY_LIMIT` always wins; invalid profile rejected; `/v1/info` reports `limits.quota_profile`.
 - Local panel shows quota profile and provider error counters (403 rate-limit / quota exceeded) alongside existing cards.
 
+### v1.12.0 — Monitor endpoint & panel details (2026-12-31)
+
+- Read-only `GET /v1/uptime` untuk monitor: versi, uptime, transport, profil akun, pending/failed, kuota + profil, alert, provider error, status inbound poll terakhir.
+- Panel menampilkan profil akun, sumber/error inbound poll, dan profil kuota.
+
 ## Next
 
 ### v2.0 — Scale & polish
