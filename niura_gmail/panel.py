@@ -80,11 +80,14 @@ function badge(ok, text) { return '<span class="pill ' + (ok ? 'ok' : 'warn') + 
 async function refresh() {
   try {
     const st = await api('/v1/status');
+    try { const inf = await api('/v1/info'); st.info = inf; } catch (e) {}
     $('health').innerHTML = row('version', st.version) + row('uptime (s)', st.uptime_s) + row('transport', st.transport) +
       row('transport ready', st.transport_ready ? 'yes' : 'no') + row('daemon', 'up') +
-      row('last tick', st.worker.last_tick || '—') + row('oldest pending', st.oldest_pending_at || '—');
+      row('last tick', st.worker.last_tick || '—') + row('oldest pending', st.oldest_pending_at || '—') +
+      row('provider errors', ((st.provider_errors || {}).rate_limit_403 || 0) + ' 403 / ' + ((st.provider_errors || {}).quota_exceeded || 0) + ' quota');
     const q = st.quota;
     $('quota').innerHTML = '<div class="big">' + esc(q.remaining) + ' / ' + esc(q.limit) + '</div>' +
+      row('profile', (st.info && st.info.limits && st.info.limits.quota_profile) || '—') +
       row('used', q.used) + row('day', q.day) + row('reset', q.reset_at) + row('exhausted', q.exhausted ? 'yes' : 'no');
     const b = st.queue.by_status;
     $('queue').innerHTML = row('queued', b.queued) + row('deferred', b.deferred) + row('sent', b.sent) + row('failed', b.failed) +

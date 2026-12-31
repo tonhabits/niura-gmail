@@ -211,6 +211,7 @@ class AlertTests(TempDirTestCase):
         self.assertTrue(info["features"]["deterministic_ids"])
         self.assertTrue(info["features"]["drafts"])
         self.assertEqual(info["limits"]["daily_limit"], 480)
+        self.assertEqual(info["limits"]["quota_profile"], "consumer")
         metrics = self.svc.metrics()
         self.assertIn('niura_transport_info{transport="mock"} 1', metrics)
         self.assertIn("niura_spool_oldest_file_seconds 0.000", metrics)

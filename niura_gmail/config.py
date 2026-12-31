@@ -95,6 +95,7 @@ class Config:
     host: str = "127.0.0.1"
     port: int = 8790
     daily_limit: int = 480
+    quota_profile: str = "consumer"
     reset_utc_hour: int = 8
     batch_max: int = 8
     batch_reserve: int = 60
@@ -134,6 +135,8 @@ class Config:
             raise ValueError("NIURA_RESET_UTC_HOUR must be 0..23")
         if self.daily_limit < 1:
             raise ValueError("NIURA_DAILY_LIMIT must be >= 1")
+        if self.quota_profile not in ("consumer", "workspace"):
+            raise ValueError("NIURA_QUOTA_PROFILE must be consumer or workspace")
         if self.batch_max < 1:
             raise ValueError("NIURA_BATCH_MAX must be >= 1")
         if self.batch_reserve < 0:
@@ -220,6 +223,11 @@ class Config:
         if listen and ":" in listen:
             listen_host, _, listen_port = listen.rpartition(":")
 
+        quota_profile = get("NIURA_QUOTA_PROFILE", "consumer").lower()
+        default_limit = 2000 if quota_profile == "workspace" else 480
+        raw_limit = get("NIURA_DAILY_LIMIT", "")
+        daily_limit = _as_int(raw_limit, default_limit) if raw_limit else default_limit
+
         cfg = cls(
             home=home_path,
             db_path=db_path,
@@ -227,7 +235,8 @@ class Config:
             audit_log=audit_log,
             host=get("NIURA_HOST", listen_host or "127.0.0.1"),
             port=_as_int(get("NIURA_PORT", listen_port or "8790"), 8790),
-            daily_limit=_as_int(get("NIURA_DAILY_LIMIT", "480"), 480),
+            daily_limit=daily_limit,
+            quota_profile=quota_profile,
             reset_utc_hour=_as_int(get("NIURA_RESET_UTC_HOUR", "8"), 8),
             batch_max=_as_int(get("NIURA_BATCH_MAX", "8"), 8),
             batch_reserve=_as_int(get("NIURA_BATCH_RESERVE", "60"), 60),
