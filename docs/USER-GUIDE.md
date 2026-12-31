@@ -221,6 +221,10 @@ docker compose up -d --build
 | `oauth_state_mismatch` | Restart `oauth start` and complete consent within 5 minutes (state is time-bucketed). |
 | `oauth_no_refresh_token` | Revoke access at myaccount.google.com/permissions and run `oauth start` again (`prompt=consent`). |
 | Version switch fails | `versions list` to see installed versions; archives must match `niura-gmail-<version>-*`. |
+| `403 User rate limit exceeded` | Per-minute API rate limit — daemon backs off automatically; see `provider_errors.rate_limit_403` in `/v1/status` or panel. |
+| `429` / `quota_exhausted` | Daily mailbox quota — queue defers to 08:00 UTC reset; set `NIURA_QUOTA_PROFILE=workspace` (default 2.000/day) or explicit `NIURA_DAILY_LIMIT` only up to your Gmail plan limit. |
+| Need a quick monitor summary | `GET /v1/uptime` returns version, uptime, transport, profile, queue, quota, alerts, provider errors, and last inbound poll in one small JSON. |
+| Want to verify ZDR/security | Run `bash ops/audit-zdr.sh`; it checks file modes, secret scan of repo/log/journal, spool residue, and metadata-only SQLite schema. |
 
 ## 11. Uninstall
 

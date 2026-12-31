@@ -97,6 +97,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Read-only `GET /v1/uptime` untuk monitor: versi, uptime, transport, profil akun, pending/failed, kuota + profil, alert, provider error, status inbound poll terakhir.
 - Panel menampilkan profil akun, sumber/error inbound poll, dan profil kuota.
 
+### v1.13.0 — Audit ZDR berkala & polish docs komunitas (2026-12-31)
+
+- Audit ZDR/keamanan berkala pada produksi v1.12.0: `ops/audit-zdr.sh` PASS (mode 0700/0600, 0 spool, secret scan repo/log/journal bersih, SQLite metadata saja); hasil dicatat di `docs/audit-zdr.md`.
+- `docs/INSIGHTS.md` diperbarui (profil Workspace, `/v1/uptime`, GHCR/install.sh, celah ZDR tersisa); `docs/USER-GUIDE.md` troubleshooting 403 vs 429, `/v1/uptime`, `audit-zdr.sh`.
+
 ## Next
 
 ### v2.0 — Scale & polish

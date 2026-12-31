@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-31
+
+### Added
+
+- Audit ZDR/keamanan berkala 2026-12-31 pada produksi v1.12.0 (`ops/audit-zdr.sh` PASS: dir 0700, token/client_secret/gmail-access/router.env 0600, spool 0700/0600 + 0 file, secret scan repo/log/journal bersih, SQLite metadata saja); hasil dicatat di `docs/audit-zdr.md`.
+- Polish dokumentasi komunitas: `docs/INSIGHTS.md` diperbarui (profil Workspace, `/v1/uptime`, GHCR + `install.sh`, retensi audit, celah ZDR tersisa); `docs/USER-GUIDE.md` troubleshooting `403` rate limit vs `429` kuota, `/v1/uptime`, dan `ops/audit-zdr.sh`.
+
+### Changed
+
+- Tidak ada perubahan kode produk; 201 stdlib test tetap lulus; rilis ini membawa dokumentasi audit/polish + artefak rilis baru.
+
+
 ## [1.12.0] - 2026-12-31
 
 ### Added

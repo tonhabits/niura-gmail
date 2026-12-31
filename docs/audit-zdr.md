@@ -143,3 +143,13 @@ Checklist lengkap dijalankan ulang pada 31 Des 2026 05:40–05:42 UTC terhadap k
 - Uptime: `python3 ops/uptime-report.py` → **SLA non-maintenance 100,0%** (`uptime_pct`), raw `uptime_pct_total` 99,98398%, `downtime_seconds` 0, `downtime_seconds_total` 17 dtk (maintenance window v1.2.0), `maintenance_seconds` 25 dtk, `watchdog_restarts` 0, probes_ok 1804 / probes_fail 17 (semua dalam maintenance), probe terakhir 2026-12-31T05:41:00Z.
 - Live produksi: `/v1/status` v1.9.0, transport `gmail_api`, queue queued 0 / sent 8 / failed 0 / deferred 0, kuota sisa 477/480, alerts [], `inbound.last_poll` source `history`, checked 1, skipped 1, metadata_fetches 1, full_fetches 0, errors 0.
 - Kesimpulan: tidak ada temuan blocking; rilis v1.10.0 membawa dokumentasi bukti validasi ini + smoke arsip unduhan.
+
+
+## Audit ZDR berkala 2026-12-31 (v1.13.0, produksi v1.12.0)
+
+Audit dijalankan ulang 31 Des 2026 09:54 UTC pada produksi v1.12.0:
+
+- `bash ops/audit-zdr.sh` → **PASS**: `~/.capy/niura` 0700; `token.json`, `client_secret.json`, `gmail-access.json`, `router.env` 0600; spool dir 0700 file 0600; 0 file spool tersisa; secret scan repo/log/journal bersih; tidak ada kredensial ter-track git; skema `queue.db` metadata saja.
+- Retensi audit: `NIURA_AUDIT_RETENTION_DAYS` (default 0 = nonaktif) hanya menghapus backup `.N` lama, `audit.log` aktif tidak dihapus; backup tetap 0600.
+- Live: `/healthz` up v1.12.0 transport `gmail_api` pending 0 failed 0 kuota 477/480 alerts []; `/v1/uptime` quota profile consumer limit 480 provider_errors 0/0 inbound source history errors 0; `/panel` memuat account profile + inbound poll.
+- Kesimpulan: tidak ada temuan; audit berkala + polish dokumentasi komunitas dirilis sebagai v1.13.0.
