@@ -55,6 +55,8 @@ PANEL_HTML = """<!DOCTYPE html>
     <div class="card"><h2>Alerts</h2><div id="alerts">loading…</div></div>
     <div class="card"><h2>Gmail labels (Niura/*)</h2><div id="labels">loading…</div></div>
     <div class="card"><h2>ZDR spool</h2><div id="spool">loading…</div></div>
+    <div class="card"><h2>Quota history</h2><div id="quotaHistory">loading…</div></div>
+    <div class="card"><h2>Recent audit (metadata only)</h2><div id="audit">loading…</div></div>
   </div>
   <div class="card" style="margin-top:12px;"><h2>Recent events (metadata only)</h2><div id="events">loading…</div></div>
 <script>
@@ -103,6 +105,16 @@ async function refresh() {
       $('labels').innerHTML = lb.labels.map((l) => '<div class="row"><span>' + esc(l.name) + '</span>' + badge(l.present, l.present ? 'present' : 'missing') + '</div>').join('') +
         (lb.error ? '<div class="muted">note: ' + esc(lb.error) + '</div>' : '');
     } catch (e) { $('labels').innerHTML = '<span class="muted">' + esc(e.message) + '</span>'; }
+    try {
+      const qh = await api('/v1/quota/history?limit=7');
+      $('quotaHistory').innerHTML = qh.days.length ? '<table><tr><th>day</th><th>used</th><th>remaining</th><th>exhausted</th></tr>' +
+        qh.days.map((d) => '<tr><td>' + esc(d.day) + '</td><td>' + esc(d.used) + '</td><td>' + esc(d.remaining) + '</td><td>' + esc(d.exhausted ? 'yes' : 'no') + '</td></tr>').join('') + '</table>' : '<span class="muted">no quota usage yet</span>';
+    } catch (e) { $('quotaHistory').innerHTML = '<span class="muted">' + esc(e.message) + '</span>'; }
+    try {
+      const au = await api('/v1/audit?limit=20');
+      $('audit').innerHTML = au.entries.length ? '<table><tr><th>ts</th><th>action</th><th>event</th><th>status</th></tr>' +
+        au.entries.slice().reverse().map((a) => '<tr><td>' + esc(a.ts || '') + '</td><td>' + esc(a.action || '') + '</td><td>' + esc(a.event_id || '') + '</td><td>' + esc(a.status || '') + '</td></tr>').join('') + '</table>' : '<span class="muted">no audit entries yet</span>';
+    } catch (e) { $('audit').innerHTML = '<span class="muted">' + esc(e.message) + '</span>'; }
     const ev = await api('/v1/events?limit=15');
     $('events').innerHTML = '<table><tr><th>id</th><th>kind</th><th>status</th><th>attempts</th><th>last_error</th><th>batch</th></tr>' +
       ev.events.map((e) => '<tr><td>' + esc(e.id) + '</td><td>' + esc(e.kind) + '</td><td>' + esc(e.status) + '</td><td>' + esc(e.attempts) + '</td><td>' + esc(e.last_error || '') + '</td><td>' + esc(e.batch_id || '') + '</td></tr>').join('') + '</table>';

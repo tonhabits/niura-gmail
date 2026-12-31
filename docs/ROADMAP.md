@@ -102,6 +102,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Audit ZDR/keamanan berkala pada produksi v1.12.0: `ops/audit-zdr.sh` PASS (mode 0700/0600, 0 spool, secret scan repo/log/journal bersih, SQLite metadata saja); hasil dicatat di `docs/audit-zdr.md`.
 - `docs/INSIGHTS.md` diperbarui (profil Workspace, `/v1/uptime`, GHCR/install.sh, celah ZDR tersisa); `docs/USER-GUIDE.md` troubleshooting 403 vs 429, `/v1/uptime`, `audit-zdr.sh`.
 
+### v1.14.0 — Panel quota history & audit metadata (2026-12-31)
+
+- `GET /v1/quota/history?limit=7` (riwayat pemakaian kuota harian, maks 90 hari) dan `GET /v1/audit?limit=50` (metadata audit terbaru, tanpa konten).
+- Panel menampilkan kartu Quota history dan Recent audit (metadata only) tanpa framework eksternal.
+
 ## Next
 
 ### v2.0 — Scale & polish

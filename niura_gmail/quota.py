@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from .db import Database
 
@@ -72,6 +72,27 @@ class QuotaGovernor:
             exhausted=exhausted,
             reset_at=next_reset(now, self.reset_hour),
         )
+
+    def history(self, limit: int = 7) -> List[Dict[str, Any]]:
+        limit = max(1, min(int(limit), 90))
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT day, used, exhausted FROM quota_usage ORDER BY day DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        out: List[Dict[str, Any]] = []
+        for row in rows:
+            used = int(row["used"])
+            out.append(
+                {
+                    "day": row["day"],
+                    "limit": self.daily_limit,
+                    "used": used,
+                    "remaining": max(0, self.daily_limit - used),
+                    "exhausted": bool(row["exhausted"]),
+                }
+            )
+        return out
 
     def record_sent(self, now: float, count: int = 1) -> QuotaSnapshot:
         day = quota_day(now, self.reset_hour)

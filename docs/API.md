@@ -99,6 +99,22 @@ Query: `status` (optional), `limit` (1–500, default 100). Returns metadata onl
 {"ok": true, "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0}}
 ```
 
+## GET /v1/quota/history
+
+Riwayat pemakaian kuota per hari (maks 90 hari terakhir, default 7). `limit` opsional 1–90.
+
+```json
+{"ok": true, "days": [{"day": "2026-12-30", "limit": 480, "used": 3, "remaining": 477, "exhausted": false}], "limit": 480, "profile": "consumer"}
+```
+
+## GET /v1/audit
+
+Metadata audit terbaru dari `audit.log` (hanya field whitelist, tanpa konten email). `limit` opsional 1–500, default 50; urutan lama → baru.
+
+```json
+{"ok": true, "entries": [{"ts": "2026-12-31T06:25:32Z", "action": "sent", "event_id": "evt_…", "status": "sent"}], "limit": 50}
+```
+
 ## GET /v1/uptime
 
 Ringkasan read-only untuk monitor uptime/dashboard: versi, uptime daemon, transport, profil akun & profil kuota, antrean, kuota, alert, provider error, dan status inbound poll terakhir. Tidak memuat payload atau secret.

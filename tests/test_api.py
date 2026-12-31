@@ -90,6 +90,18 @@ class ApiFlowTests(ApiTestBase):
         self.assertIn("features", body)
         self.assertNotIn("token", json.dumps(body).lower())
 
+    def test_quota_history_and_audit_endpoints(self):
+        code, body, _ = http_json(self.base, "GET", "/v1/quota/history?limit=7")
+        self.assertEqual(code, 200)
+        self.assertTrue(body["ok"])
+        self.assertIsInstance(body["days"], list)
+        self.assertEqual(body["profile"], "consumer")
+        self.assertEqual(body["limit"], 480)
+        code, body, _ = http_json(self.base, "GET", "/v1/audit?limit=5")
+        self.assertEqual(code, 200)
+        self.assertTrue(body["ok"])
+        self.assertIsInstance(body["entries"], list)
+
     def test_uptime_endpoint(self):
         code, body, _ = http_json(self.base, "GET", "/v1/uptime")
         self.assertEqual(code, 200)
