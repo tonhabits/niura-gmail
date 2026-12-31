@@ -176,6 +176,20 @@ def cmd_audit(args: argparse.Namespace, config: Config, base_url: str) -> int:
     return 0 if code < 400 else 1
 
 
+def cmd_events(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    if args.direct:
+        _print_json({"ok": True, **NiuraService(config).events(status=args.status, limit=args.limit, kind=args.kind)})
+        return 0
+    params: Dict[str, str] = {"limit": str(args.limit)}
+    if args.status:
+        params["status"] = args.status
+    if args.kind:
+        params["kind"] = args.kind
+    code, result = _http_request(config, base_url, "GET", "/v1/events?" + urllib.parse.urlencode(params))
+    _print_json(result)
+    return 0 if code < 400 else 1
+
+
 def cmd_quota(args: argparse.Namespace, config: Config, base_url: str) -> int:
     if args.direct:
         service = NiuraService(config)
@@ -433,6 +447,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--action", default=None, help="filter by audit action (e.g. sent, shred, inbound)")
     p_audit.add_argument("--direct", action="store_true")
 
+    p_events = sub.add_parser("events", help="list metadata-only events with optional filters")
+    p_events.add_argument("--status", default=None, choices=["queued", "sent", "failed", "deferred"])
+    p_events.add_argument("--kind", default=None, choices=["request", "summary", "report"])
+    p_events.add_argument("--limit", type=int, default=100)
+    p_events.add_argument("--direct", action="store_true")
+
     p_replay = sub.add_parser("replay", help="requeue failed/deferred events that still have payloads")
     p_replay.add_argument("--id", action="append", default=None, help="event id (repeatable)")
     p_replay.add_argument("--status", action="append", default=None, help="status filter (repeatable)")
@@ -463,6 +483,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "quota": cmd_quota,
         "uptime": cmd_uptime,
         "audit": cmd_audit,
+        "events": cmd_events,
         "replay": cmd_replay,
         "doctor": cmd_doctor,
     }

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-31
+
+### Added
+
+- CLI: `niura-gmail-ctl events [--status ...] [--kind ...] [--limit N] [--direct]`.
+- Panel: filter status/kind + tombol Apply + penghitung `shown` di kartu Recent events (memakai `/v1/events?status=&kind=`).
+
+### Changed
+
+- 204 stdlib test (assertion CLI events direct + kontrol filter panel); docs API/README/ROADMAP diperbarui.
+
+
 ## [1.17.0] - 2026-12-31
 
 ### Added

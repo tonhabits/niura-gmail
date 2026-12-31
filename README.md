@@ -124,7 +124,7 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `GET /v1/spool` | ZDR spool files, bytes, limits. |
 | `POST /v1/spool/purge` | Shred all pending spool payloads (events → `failed`, `spool_purged`). |
 | `POST /v1/spool/cleanup` | Shred unreferenced orphan spool files older than grace (also automatic on ticks). |
-| `GET /panel` | Self-contained local HTML panel (auto-refresh selectable, JSON export status/uptime/audit). |
+| `GET /panel` | Self-contained local HTML panel (auto-refresh selectable, JSON export status/uptime/audit, event status/kind filters). |
 
 Set `NIURA_API_TOKEN` to require `Authorization: Bearer <token>` on every endpoint except `/healthz`.
 
@@ -185,6 +185,7 @@ niura-gmail-ctl status
 niura-gmail-ctl quota
 niura-gmail-ctl uptime
 niura-gmail-ctl audit --limit 20 --action sent
+niura-gmail-ctl events --status sent --kind request --limit 20
 niura-gmail-ctl flush --max-batches 5
 niura-gmail-ctl replay --status failed
 niura-gmail-ctl doctor --json
