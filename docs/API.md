@@ -87,7 +87,7 @@ Skip reasons: `already_sent`, `payload_shredded`.
 
 ## GET /v1/events
 
-Query: `status` (optional), `limit` (1–500, default 100). Returns metadata only — never subject/body/options.
+Query: `status` (optional: `queued|sent|failed|deferred`), `kind` (optional: `request|summary|report`), `limit` (1–500, default 100). Returns metadata only — never subject/body/options.
 
 ```json
 {"ok": true, "count": 1, "events": [{"id": "evt_…", "dedupe_key": null, "kind": "request", "priority": 30, "status": "sent", "payload_sha256": "…", "payload_size": 412, "payload_available": false, "attempts": 1, "created_at": "…", "updated_at": "…", "next_attempt_at": null, "sent_at": "…", "transport": "apps_script", "last_error": null, "batch_id": null}]}
@@ -109,7 +109,7 @@ Riwayat pemakaian kuota per hari (maks 90 hari terakhir, default 7). `limit` ops
 
 ## GET /v1/audit
 
-Metadata audit terbaru dari `audit.log` (hanya field whitelist, tanpa konten email). `limit` opsional 1–500, default 50; urutan lama → baru.
+Metadata audit terbaru dari `audit.log` (hanya field whitelist, tanpa konten email). `limit` opsional 1–500, default 50; `action` opsional memfilter aksi (mis. `sent`, `shred`, `inbound`); urutan lama → baru; respons memuat `action` filter.
 
 ```json
 {"ok": true, "entries": [{"ts": "2026-12-31T06:25:32Z", "action": "sent", "event_id": "evt_…", "status": "sent"}], "limit": 50}

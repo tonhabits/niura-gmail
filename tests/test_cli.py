@@ -136,6 +136,18 @@ class DirectCliTests(CliTestBase):
         self.assertEqual(events["events"][0]["id"], event_id)
         self.assertNotIn("Pilih langkah", json.dumps(events))
 
+    def test_direct_uptime_and_audit_commands(self):
+        code, out, err = self.run_cli(["uptime", "--direct"])
+        self.assertEqual(code, 0, err)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertIn("quota", data)
+        code, out, err = self.run_cli(["audit", "--direct", "--limit", "5", "--action", "enqueue"])
+        self.assertEqual(code, 0, err)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["action"], "enqueue")
+
     def test_enqueue_validation_error(self):
         code, out, err = self.run_cli(["enqueue", "--direct", "--kind", "summary", "--title", "", "--sender", "Capy Agent"])
         self.assertEqual(code, 2)

@@ -112,10 +112,10 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `POST /v1/replay` | Requeue `failed`/`deferred` events that still have a spool payload (`{ids?: [], statuses?: []}`). |
 | `GET /v1/status` | Queue counts, quota snapshot, transport, worker state. |
 | `GET /v1/info` | Version, transport readiness, limits and feature flags (gmail_api, fallback, labels). |
-| `GET /v1/events` | Metadata-only event listing (`?status=sent&limit=100`). |
+| `GET /v1/events` | Metadata-only event listing (`?status=sent&kind=request&limit=100`). |
 | `GET /v1/quota` | Current quota day snapshot. |
 | `GET /v1/quota/history` | Per-day quota usage history (`?limit=7`, max 90). |
-| `GET /v1/audit` | Recent metadata-only audit entries (`?limit=50`, max 500). |
+| `GET /v1/audit` | Recent metadata-only audit entries (`?limit=50&action=sent`, max 500). |
 | `GET /v1/uptime` | Compact read-only monitor summary (version, uptime, transport, profile, queue, quota, alerts, inbound poll). |
 | `GET /healthz` | Liveness probe (never requires auth; `503` if storage fails). |
 | `GET /metrics` | Prometheus text exposition. |
@@ -183,6 +183,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design, [docs/APP.
 niura-gmail-ctl enqueue --kind request --title "..." --body-file report.md --options-json opts.json
 niura-gmail-ctl status
 niura-gmail-ctl quota
+niura-gmail-ctl uptime
+niura-gmail-ctl audit --limit 20 --action sent
 niura-gmail-ctl flush --max-batches 5
 niura-gmail-ctl replay --status failed
 niura-gmail-ctl doctor --json
