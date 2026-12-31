@@ -130,3 +130,16 @@ daemon v1.2.0 otomatis memakai transport `gmail_api`.
 - `python3 ops/resilience_test.py` → **PASS** (kill -9 mid-queue, spool 429 + restart, rotasi audit 0600, quota deferred lintas restart).
 - `python3 ops/load_test.py --events 300 --burst 50` → **PASS** (300 sent, 0 failed, spool 0, ZDR marker bersih).
 - Retensi audit opsional `NIURA_AUDIT_RETENTION_DAYS` hanya menghapus backup `.N` lama, bukan `audit.log` aktif (default 0 = nonaktif); `audit-zdr.sh` tetap memeriksa mode 0600 seluruh backup.
+
+## Validasi akhir bulan 2026-12-31 (v1.10.0, produksi v1.9.0)
+
+Checklist lengkap dijalankan ulang pada 31 Des 2026 05:40–05:42 UTC terhadap kode v1.9.0 (produksi) sebelum rilis v1.10.0:
+
+- Unit test: `python3 -m unittest discover -s tests` → **199 OK** (stdlib, hermetik).
+- OAuth/transport: `python3 ops/oauth_e2e.py --check` → **ok**, scope `gmail.send` + `gmail.modify`, token valid, `daemon_transport=gmail_api`, `daemon_ok=true`, daemon v1.9.0.
+- Resilience: `python3 ops/resilience_test.py` → **PASS** (A kill -9 mid-queue 15/15 sent spool 0; B spool limit 202,202,429 → 429 setelah restart + alert `spool_high` + spool 0; C rotasi audit `.1`–`.3` 0600; D quota deferred lintas restart 1 sent/2 deferred).
+- Load/ZDR: `python3 ops/load_test.py --events 300 --burst 50 --port 8798` → burst 50 dalam 1,615 dtk (31,0 enqueue/s; p95 883 ms; semua HTTP 202), antrean **300 sent / 0 failed / 0 deferred**, spool 0, **ZDR pass=true**.
+- Audit ZDR produksi: `bash ops/audit-zdr.sh` → **PASS** (dir 0700, token/client_secret/gmail-access/router.env 0600, spool 0700/0600, 0 file spool, secret scan repo/log/journal bersih, tidak ada kredensial ter-track git, skema `queue.db` metadata saja).
+- Uptime: `python3 ops/uptime-report.py` → **SLA non-maintenance 100,0%** (`uptime_pct`), raw `uptime_pct_total` 99,98398%, `downtime_seconds` 0, `downtime_seconds_total` 17 dtk (maintenance window v1.2.0), `maintenance_seconds` 25 dtk, `watchdog_restarts` 0, probes_ok 1804 / probes_fail 17 (semua dalam maintenance), probe terakhir 2026-12-31T05:41:00Z.
+- Live produksi: `/v1/status` v1.9.0, transport `gmail_api`, queue queued 0 / sent 8 / failed 0 / deferred 0, kuota sisa 477/480, alerts [], `inbound.last_poll` source `history`, checked 1, skipped 1, metadata_fetches 1, full_fetches 0, errors 0.
+- Kesimpulan: tidak ada temuan blocking; rilis v1.10.0 membawa dokumentasi bukti validasi ini + smoke arsip unduhan.
