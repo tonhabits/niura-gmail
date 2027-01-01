@@ -147,6 +147,7 @@ class NiuraService:
         self._last_worker_error_at: Optional[float] = None
         self._last_orphan_sweep: Optional[float] = None
         self._inbound_last: Optional[Dict[str, Any]] = None
+        self._inbound_last_epoch: Optional[float] = None
         self._provider_errors: Dict[str, int] = {"rate_limit_403": 0, "quota_exceeded": 0}
         self._transport_error: Optional[str] = None
         if transport is not None:
@@ -853,6 +854,7 @@ class NiuraService:
                 "forwarded": bool(item.get("forwarded")),
                 "webhook_status": item.get("webhook_status"),
             }
+        self._inbound_last_epoch = now
         self._inbound_last = {
             "at": _iso(now),
             "checked": int(result.get("checked", 0)),
@@ -1381,6 +1383,10 @@ class NiuraService:
                 "# HELP niura_inbound_last_poll_errors Errors reported by the last inbound poll",
                 "# TYPE niura_inbound_last_poll_errors gauge",
                 "niura_inbound_last_poll_errors %d" % int((self._inbound_last or {}).get("errors", 0) or 0),
+                "# HELP niura_inbound_last_poll_age_seconds Seconds since the last inbound poll",
+                "# TYPE niura_inbound_last_poll_age_seconds gauge",
+                "niura_inbound_last_poll_age_seconds %.3f"
+                % (max(0.0, now - self._inbound_last_epoch) if self._inbound_last_epoch is not None else 0.0),
             ]
         )
         active_alerts = {a["code"] for a in self.alerts(now)}

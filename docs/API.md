@@ -191,7 +191,7 @@ Prometheus text format:
 - `niura_quota_used`, `niura_quota_limit`, `niura_quota_remaining`, `niura_quota_exhausted`
 - `niura_build_info{version}`, `niura_quota_profile_info{profile}`
 - `niura_worker_errors_total`, `niura_worker_last_tick_age_seconds`, `niura_worker_stalled`
-- `niura_inbound_last_poll_errors`
+- `niura_inbound_last_poll_errors`, `niura_inbound_last_poll_age_seconds`
 - `niura_spool_files`, `niura_uptime_seconds`
 - `niura_http_requests_total{method,endpoint,code}`
 - `niura_daemon_start_time_seconds`, `niura_queue_pending`, `niura_queue_oldest_pending_seconds`, `niura_spool_bytes`, `niura_last_tick_timestamp_seconds`, `niura_last_sent_timestamp_seconds`, `niura_alert_state{code}`
