@@ -257,13 +257,19 @@ def cmd_status(args: argparse.Namespace, config: Config, base_url: str) -> int:
             _print_status_brief(status)
         else:
             _print_json(status)
+        if getattr(args, "fail_on_alert", False) and status.get("alerts"):
+            return 3
         return 0
     code, result = _http_request(config, base_url, "GET", "/v1/status")
     if code < 400 and getattr(args, "brief", False):
         _print_status_brief(result)
     else:
         _print_json(result)
-    return 0 if code < 400 else 1
+    if code >= 400:
+        return 1
+    if getattr(args, "fail_on_alert", False) and result.get("alerts"):
+        return 3
+    return 0
 
 
 def cmd_uptime(args: argparse.Namespace, config: Config, base_url: str) -> int:
@@ -687,6 +693,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_status = sub.add_parser("status", help="show queue, quota and transport status")
     p_status.add_argument("--direct", action="store_true")
     p_status.add_argument("--brief", action="store_true", help="one-line status summary")
+    p_status.add_argument("--fail-on-alert", action="store_true", help="exit 3 when alerts are present")
 
     p_flush = sub.add_parser("flush", help="process due queue events now")
     p_flush.add_argument("--max-batches", type=int, default=None)
