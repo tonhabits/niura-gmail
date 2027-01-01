@@ -189,6 +189,41 @@ class DirectCliTests(CliTestBase):
         self.assertFalse(data["timed_out"])
         self.assertEqual(data["flush"]["sent_events"], 1)
 
+    def test_flush_wait_fail_on_timeout(self):
+        code, out, err = self.run_cli(
+            [
+                "enqueue",
+                "--direct",
+                "--sender",
+                "Capy Agent",
+                "--kind",
+                "summary",
+                "--title",
+                "timeout test",
+                "--body",
+                "### Done",
+            ]
+        )
+        self.assertEqual(code, 0, err + out)
+        with mock.patch.object(
+            NiuraService, "process_once", return_value={"sent_events": 0, "sent_emails": 0}
+        ):
+            code, out, err = self.run_cli(
+                ["flush", "--direct", "--wait", "--timeout", "0.05", "--interval", "0.01", "--fail-on-timeout"]
+            )
+            self.assertEqual(code, 2, err + out)
+            data = json.loads(out)
+            self.assertTrue(data["timed_out"])
+            self.assertGreater(data["pending"], 0)
+            code, out, err = self.run_cli(
+                ["enqueue", "--direct", "--wait", "--timeout", "0.05", "--interval", "0.01", "--fail-on-timeout",
+                 "--sender", "Capy Agent", "--kind", "summary", "--title", "timeout enqueue", "--body", "### Done"]
+            )
+            self.assertEqual(code, 2, err + out)
+            data = json.loads(out)
+            self.assertTrue(data["timed_out"])
+            self.assertEqual(data["status"], "queued")
+
     def test_enqueue_wait_direct(self):
         code, out, err = self.run_cli(
             [

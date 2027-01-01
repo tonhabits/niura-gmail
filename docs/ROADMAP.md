@@ -181,6 +181,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `/v1/status` `worker` memuat `tick_age_s` + `stalled`; helper bersama `_worker_tick_age`/`_worker_stalled` dipakai status, uptime, alerts, metrics; `status --brief` tidak lagi memanggil `/v1/uptime` terpisah.
 
+### v1.32.0 — CLI --fail-on-timeout pada mode --wait (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-timeout` untuk `flush`, `enqueue`/`mail`, dan `replay` dengan `--wait`; exit code 2 saat `timed_out=true`, exit 0 saat tuntas (default lama tetap 0); test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish

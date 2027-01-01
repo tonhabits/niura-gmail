@@ -167,6 +167,7 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
             if state["status"] in ("sent", "failed") or time.monotonic() >= deadline:
                 break
             time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+        timed_out = state["status"] not in ("sent", "failed")
         _print_json(
             {
                 "ok": True,
@@ -176,11 +177,11 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
                 "attempts": state["attempts"],
                 "last_error": state["last_error"],
                 "pending": pending,
-                "timed_out": state["status"] not in ("sent", "failed"),
+                "timed_out": timed_out,
                 "enqueue": result,
             }
         )
-        return 0
+        return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
     code, result = _http_request(config, base_url, "POST", "/v1/send", payload)
     if not wait or code >= 400:
         _print_json(result)
@@ -207,6 +208,7 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
         if state["status"] in ("sent", "failed") or time.monotonic() >= deadline:
             break
         time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+    timed_out = state["status"] not in ("sent", "failed")
     _print_json(
         {
             "ok": True,
@@ -216,11 +218,11 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
             "attempts": state["attempts"],
             "last_error": state["last_error"],
             "pending": pending,
-            "timed_out": state["status"] not in ("sent", "failed"),
+            "timed_out": timed_out,
             "enqueue": result,
         }
     )
-    return 0
+    return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
 
 
 def _print_status_brief(status: Dict[str, Any]) -> None:
@@ -329,17 +331,18 @@ def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
                 if pending == 0 or time.monotonic() >= deadline:
                     break
                 time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+            timed_out = pending != 0
             _print_json(
                 {
                     "ok": True,
                     "waited": True,
                     "pending": pending,
                     "failed": status["queue"]["by_status"]["failed"],
-                    "timed_out": pending != 0,
+                    "timed_out": timed_out,
                     "flush": last,
                 }
             )
-            return 0
+            return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
         result = service.process_once(max_batches=args.max_batches)
         _print_json({"ok": True, **result})
         return 0
@@ -361,17 +364,18 @@ def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
         if pending == 0 or time.monotonic() >= deadline:
             break
         time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+    timed_out = pending != 0
     _print_json(
         {
             "ok": True,
             "waited": True,
             "pending": pending,
             "failed": status.get("queue", {}).get("by_status", {}).get("failed", 0),
-            "timed_out": pending != 0,
+            "timed_out": timed_out,
             "flush": result,
         }
     )
-    return 0
+    return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
 
 
 def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
@@ -394,18 +398,19 @@ def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
                 if pending == 0 or time.monotonic() >= deadline:
                     break
                 time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+            timed_out = pending != 0
             _print_json(
                 {
                     "ok": True,
                     "waited": True,
                     "pending": pending,
                     "failed": status["queue"]["by_status"]["failed"],
-                    "timed_out": pending != 0,
+                    "timed_out": timed_out,
                     "replay": result,
                     "flush": flush_result,
                 }
             )
-            return 0
+            return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
         result = service.replay(ids=ids, statuses=statuses)
         _print_json({"ok": True, **result})
         return 0
@@ -426,18 +431,19 @@ def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
         if pending == 0 or time.monotonic() >= deadline:
             break
         time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+    timed_out = pending != 0
     _print_json(
         {
             "ok": True,
             "waited": True,
             "pending": pending,
             "failed": status.get("queue", {}).get("by_status", {}).get("failed", 0),
-            "timed_out": pending != 0,
+            "timed_out": timed_out,
             "replay": result,
             "flush": flush_result,
         }
     )
-    return 0
+    return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
 
 
 def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
@@ -652,6 +658,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_enq.add_argument("--wait", action="store_true", help="flush and wait until the event is sent/failed or timeout")
     p_enq.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
     p_enq.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
+    p_enq.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
 
     p_mail = sub.add_parser("mail", help="owner-mail.py compatible card enqueue")
     p_mail.add_argument("--sender", default="Capy Agent")
@@ -672,6 +679,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_mail.add_argument("--wait", action="store_true", help="flush and wait until the event is sent/failed or timeout")
     p_mail.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
     p_mail.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
+    p_mail.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
 
     p_poll = sub.add_parser("poll", help="poll Gmail for owner replies and forward to router webhook")
     p_poll.add_argument("--webhook", default=None, help="override NIURA_ROUTER_WEBHOOK")
@@ -686,6 +694,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_flush.add_argument("--wait", action="store_true", help="wait until pending queue is empty or timeout")
     p_flush.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
     p_flush.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
+    p_flush.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
 
     p_quota = sub.add_parser("quota", help="show quota usage for the current quota day")
     p_quota.add_argument("--direct", action="store_true")
@@ -711,6 +720,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_replay.add_argument("--wait", action="store_true", help="wait until pending queue is empty or timeout")
     p_replay.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
     p_replay.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
+    p_replay.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
 
     p_doctor = sub.add_parser("doctor", help="run configuration and health checks")
     p_doctor.add_argument("--json", action="store_true")

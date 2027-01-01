@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.32.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-timeout` pada `flush`, `enqueue`/`mail`, dan `replay` mode `--wait` — exit code 2 bila polling berakhir `timed_out=true` (default tetap 0), memudahkan cron/script mendeteksi antrean yang belum tuntas.
+- Test CLI `--fail-on-timeout` (flush + enqueue timeout direct) dan docs OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.31.0] - 2027-01-01
 
 ### Changed
