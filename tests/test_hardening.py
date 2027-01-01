@@ -198,8 +198,10 @@ class AlertTests(TempDirTestCase):
         self.assertEqual(self.svc.status()["worker"]["tick_age_s"], 61.0)
         self.assertIn('niura_alert_state{code="worker_stalled"} 1', self.svc.metrics())
         self.assertIn("niura_worker_last_tick_age_seconds 61.000", self.svc.metrics())
+        self.assertIn("niura_worker_stalled 1", self.svc.metrics())
         self.svc.process_once()
         self.assertNotIn("worker_stalled", self.codes())
+        self.assertIn("niura_worker_stalled 0", self.svc.metrics())
 
     def test_recent_failures_alert(self):
         self.transport.script.append(PermanentTransportError("bad", code="http_400"))

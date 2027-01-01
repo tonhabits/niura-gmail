@@ -233,6 +233,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `/metrics` menambahkan `niura_build_info{version}` dan `niura_quota_profile_info{profile}`; test + docs.
 
+### v1.45.0 — gauge niura_worker_stalled di /metrics (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `/metrics` menambahkan gauge `niura_worker_stalled` (1/0); test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish
