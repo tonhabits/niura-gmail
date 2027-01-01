@@ -141,6 +141,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Produk utama (daemon/CLI/reliabilitas): `QueueWorker` mencatat exception tick ke service (`record_worker_error`), `/v1/status` `worker` memuat `errors_total`, `last_error`, `last_error_at`, dan `/metrics` mengekspor `niura_worker_errors_total`; shutdown daemon join `InboundWorker` (timeout 2 dtk) setelah worker join agar berhenti rapi.
 - Test worker errors di status + metrics; docs API/ROADMAP.
 
+### v1.22.0 — Alert worker_errors & worker summary in uptime (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): alert `worker_errors` (warning) saat `QueueWorker` exception dalam 15 menit terakhir; `/v1/uptime` memuat `worker` (`errors_total`, `last_error`, `last_error_at`); `niura_alert_state{code="worker_errors"}` di `/metrics`; test window 900 dtk.
+
 ## Next
 
 ### v2.0 — Scale & polish

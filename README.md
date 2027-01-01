@@ -119,7 +119,7 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `GET /v1/uptime` | Compact read-only monitor summary (version, uptime, transport, profile, queue, quota, alerts, inbound poll). |
 | `GET /healthz` | Liveness probe (never requires auth; `503` if storage fails). |
 | `GET /metrics` | Prometheus text exposition. |
-| `GET /v1/alerts` | Active alert codes (`quota_exhausted`, `transport_unconfigured`, `queue_stalled`, `spool_high`, `recent_failures`). |
+| `GET /v1/alerts` | Active alert codes (`quota_exhausted`, `transport_unconfigured`, `queue_stalled`, `spool_high`, `recent_failures`, `worker_errors`). |
 | `GET /v1/labels` | `Niura/Request`, `Niura/Summary`, `Niura/Daily` presence. |
 | `GET /v1/spool` | ZDR spool files, bytes, limits. |
 | `POST /v1/spool/purge` | Shred all pending spool payloads (events → `failed`, `spool_purged`). |

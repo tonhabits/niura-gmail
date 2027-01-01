@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.22.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): alert `worker_errors` (warning) muncul bila `QueueWorker` exception dalam 15 menit terakhir (`worker.errors_total`), otomatis hilang setelah window; `niura_alert_state{code="worker_errors"}` di `/metrics`.
+- `/v1/uptime` kini memuat `worker` (`errors_total`, `last_error`, `last_error_at`) selain ringkasan quota/queue/inbound.
+
+### Changed
+
+- 205 stdlib test (assertion alert `worker_errors`, window 900 dtk, `/v1/uptime` worker); docs API/OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.21.0] - 2027-01-01
 
 ### Added

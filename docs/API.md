@@ -120,7 +120,7 @@ Metadata audit terbaru dari `audit.log` (hanya field whitelist, tanpa konten ema
 Ringkasan read-only untuk monitor uptime/dashboard: versi, uptime daemon, transport, profil akun & profil kuota, antrean, kuota, alert, provider error, dan status inbound poll terakhir. Tidak memuat payload atau secret.
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.12.0", "uptime_s": 120.5, "transport": "gmail_api", "transport_ready": true, "profile": null, "pending": 0, "failed": 0, "quota": {"profile": "consumer", "limit": 480, "remaining": 468, "day": "2026-12-30", "exhausted": false}, "alerts": [], "alert_count": 0, "provider_errors": {"rate_limit_403": 0, "quota_exceeded": 0}, "inbound": {"last_poll_source": "history", "last_poll_errors": 0, "last_poll_at": "2026-12-30T05:45:00Z"}, "time": "2026-12-30T05:47:00Z"}
+{"ok": true, "service": "niura-gmaild", "version": "1.12.0", "uptime_s": 120.5, "transport": "gmail_api", "transport_ready": true, "profile": null, "pending": 0, "failed": 0, "quota": {"profile": "consumer", "limit": 480, "remaining": 468, "day": "2026-12-30", "exhausted": false}, "alerts": [], "alert_count": 0, "provider_errors": {"rate_limit_403": 0, "quota_exceeded": 0}, "worker": {"errors_total": 0, "last_error": null, "last_error_at": null}, "inbound": {"last_poll_source": "history", "last_poll_errors": 0, "last_poll_at": "2026-12-30T05:45:00Z"}, "time": "2026-12-30T05:47:00Z"}
 ```
 
 ## GET /v1/info
@@ -137,7 +137,7 @@ Safe runtime summary (no secrets): version, transport, limits (quota, batch, ret
 {"ok": true, "alerts": [{"code": "queue_stalled", "severity": "critical", "message": "3 pending events older than 600s"}]}
 ```
 
-Alert codes: `quota_exhausted` (info), `transport_unconfigured` (warning), `queue_stalled` (critical), `spool_high` (warning), `recent_failures` (warning).
+Alert codes: `quota_exhausted` (info), `transport_unconfigured` (warning), `queue_stalled` (critical), `spool_high` (warning), `recent_failures` (warning), `worker_errors` (warning, worker tick exceptions within the last 15 minutes).
 
 ## GET /v1/labels
 

@@ -203,7 +203,13 @@ class AlertTests(TempDirTestCase):
         self.assertEqual(worker["errors_total"], 1)
         self.assertEqual(worker["last_error"], "Boom")
         self.assertIsNotNone(worker["last_error_at"])
+        self.assertIn("worker_errors", self.codes())
+        self.assertIn('niura_alert_state{code="worker_errors"} 1', self.svc.metrics())
         self.assertIn("niura_worker_errors_total 1", self.svc.metrics())
+        self.assertEqual(self.svc.uptime()["worker"]["errors_total"], 1)
+        self.assertEqual(self.svc.uptime()["worker"]["last_error"], "Boom")
+        self.clock.advance(901)
+        self.assertNotIn("worker_errors", self.codes())
 
     def test_status_provider_errors_default_zero(self):
         self.assertEqual(self.svc.status()["provider_errors"], {"rate_limit_403": 0, "quota_exceeded": 0})
