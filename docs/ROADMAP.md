@@ -201,6 +201,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl doctor --brief` satu baris ringkasan `ok/checks/ok/info/warn/fail/warn_names/fail_names`; test + docs.
 
+### v1.37.0 — CLI doctor --fail-on-warn (exit 5) (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `doctor --fail-on-warn` exit 5 saat ada check warn tanpa fail (fail tetap 1, bersih 0); test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish

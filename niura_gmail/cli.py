@@ -626,7 +626,11 @@ def cmd_doctor(args: argparse.Namespace, config: Config, base_url: str) -> int:
         for check in report["checks"]:
             print("[%s] %s: %s" % (check["status"], check["name"], check["detail"]))
         print("doctor: %s" % ("OK" if report["ok"] else "FAILED"))
-    return 0 if report["ok"] else 1
+    if not report["ok"]:
+        return 1
+    if getattr(args, "fail_on_warn", False) and any(c.get("status") == "warn" for c in report["checks"]):
+        return 5
+    return 0
 
 
 def cmd_poll(args: argparse.Namespace, config: Config, base_url: str) -> int:
@@ -770,6 +774,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_doctor = sub.add_parser("doctor", help="run configuration and health checks")
     p_doctor.add_argument("--json", action="store_true")
     p_doctor.add_argument("--brief", action="store_true", help="one-line doctor summary")
+    p_doctor.add_argument("--fail-on-warn", action="store_true", help="exit 5 when any check is warn (and none fail)")
 
     return parser
 

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.37.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-warn` pada `niura-gmail-ctl doctor` (mode teks, `--brief`, `--json`) — exit code 5 bila ada check `warn` tanpa `fail`, exit 1 tetap untuk `fail`, 0 bila bersih; cocok untuk cron/monitoring status degraded.
+- Test CLI `doctor --fail-on-warn` (warn -> 5, fail -> 1, bersih -> 0, default warn -> 0) dan docs OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.36.0] - 2027-01-01
 
 ### Added
