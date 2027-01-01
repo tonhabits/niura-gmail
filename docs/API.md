@@ -137,7 +137,7 @@ Safe runtime summary (no secrets): version, transport, limits (quota, batch, ret
 {"ok": true, "alerts": [{"code": "queue_stalled", "severity": "critical", "message": "3 pending events older than 600s"}]}
 ```
 
-Alert codes: `quota_exhausted` (info), `transport_unconfigured` (warning), `queue_stalled` (critical), `spool_high` (warning), `recent_failures` (warning), `worker_errors` (warning, worker tick exceptions within the last 15 minutes).
+Alert codes: `quota_exhausted` (info), `transport_unconfigured` (warning), `queue_stalled` (critical), `spool_high` (warning), `recent_failures` (warning), `worker_errors` (warning, worker tick exceptions within the last 15 minutes), `worker_stalled` (critical, last worker tick older than `max(60s, 10 * NIURA_TICK_SECONDS)`).
 
 ## GET /v1/labels
 

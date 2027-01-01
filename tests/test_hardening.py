@@ -186,6 +186,16 @@ class AlertTests(TempDirTestCase):
         self.clock.advance(120)
         self.assertNotIn("queue_stalled", self.codes())
 
+    def test_worker_stalled_alert_and_tick_age_metric(self):
+        self.svc.process_once()
+        self.assertNotIn("worker_stalled", self.codes())
+        self.clock.advance(61)
+        self.assertIn("worker_stalled", self.codes())
+        self.assertIn('niura_alert_state{code="worker_stalled"} 1', self.svc.metrics())
+        self.assertIn("niura_worker_last_tick_age_seconds 61.000", self.svc.metrics())
+        self.svc.process_once()
+        self.assertNotIn("worker_stalled", self.codes())
+
     def test_recent_failures_alert(self):
         self.transport.script.append(PermanentTransportError("bad", code="http_400"))
         self.svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "x", "context": "y"})
