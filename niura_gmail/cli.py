@@ -381,8 +381,9 @@ def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
             result = service.replay(ids=ids, statuses=statuses)
             deadline = time.monotonic() + timeout
             status: Dict[str, Any] = {}
+            flush_result: Dict[str, Any] = {}
             while True:
-                service.process_once()
+                flush_result = service.process_once()
                 status = service.status()
                 pending = int(status["queue"]["pending"])
                 if pending == 0 or time.monotonic() >= deadline:
@@ -396,6 +397,7 @@ def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
                     "failed": status["queue"]["by_status"]["failed"],
                     "timed_out": pending != 0,
                     "replay": result,
+                    "flush": flush_result,
                 }
             )
             return 0

@@ -226,6 +226,7 @@ class DirectCliTests(CliTestBase):
         self.assertEqual(data["failed"], 0)
         self.assertFalse(data["timed_out"])
         self.assertIn("replay", data)
+        self.assertIn("flush", data)
 
     def test_enqueue_validation_error(self):
         code, out, err = self.run_cli(["enqueue", "--direct", "--kind", "summary", "--title", "", "--sender", "Capy Agent"])
