@@ -1,0 +1,48 @@
+# Niura Gmail — Quality checklist (main product)
+
+Owner directive (1 Jan 2027): every active project keeps a quality checklist for its **main product** and closes **at least one material item per cycle with evidence**. For Niura Gmail the main product is the **daemon `niura-gmaild` + CLI + reliability/SLA**; the panel/integrations are secondary, community is optional.
+
+## Main product: what the user must feel
+A self-hosted gateway that a developer can install, connect to their own Gmail, and trust with real email traffic within minutes — without reading the source, without a terminal babysitter, and without ever leaking content to disk.
+
+| # | Core experience item | Standard / benchmark | Status | Evidence |
+|---|---|---|---|---|
+| Q1 | One-line install, verified checksum | `install.sh` pinned version + SHA-256, no root | **PASS** | `install.sh` + release `.sha256`, smoke from downloaded archives each release |
+| Q2 | Version manager / launcher | list, install, switch, reinstall, rollback; user data safe | **PASS** | `niura-gmail versions …` (`niura_gmail/app.py` cmd_versions, `tests/test_app.py`), live `versions list` rc 0; data stays in `$NIURA_HOME` |
+| Q3 | OAuth connect once | Desktop OAuth loopback, token 0600, `oauth status/logout` | **PASS** | `ops/oauth_e2e.py --check` per release (`daemon_ok true`), `docs/oauth-setup.md` |
+| Q4 | Start/stop/status in one command | one-line `--brief` summaries, `--json` for machines | **PASS** | `status --brief --fail-on-alert` (rc 0/3), `uptime --brief`, `quota --brief`, `doctor --brief` (13 checks, `--fail-on-warn` exit 5) |
+| Q5 | Real-time health at a glance | `/healthz` exposes version, worker and inbound health; `/metrics` Prometheus text format | **PASS** | live `/healthz` `inbound {last_poll_errors, last_poll_age_s}`, `/metrics` gauges `niura_build_info`, `niura_worker_stalled`, `niura_inbound_last_poll_*` |
+| Q6 | Never exceed the user's Gmail quota | consumer default 480/day (below Google's 500/day), reset 08:00 UTC, digest batching under pressure | **PASS** | quota governor tests + live `quota=480/480 quota_day=2027-01-01`, `/v1/quota/history` |
+| Q7 | ZDR guarantee | payload only in 0600 spool, zeroed + unlinked after send; audit metadata only | **PASS** | `ops/audit-zdr.sh` PASS each release; resilience test C (audit rotation 0600) |
+| Q8 | Survive restarts and kills | queued mail survives kill -9, spool limits, deferred quota | **PASS** | `ops/resilience_test.py` 4/4 PASS each release |
+| Q9 | Inbound replies routed back | metadata-first poller + history sync, no content stored | **PASS** | live `/v1/status` inbound `{last_poll_errors 0, last_poll_age_s}`, `tests/test_inbound.py` |
+| Q10 | Desktop app you can double-click | real desktop app, no console window, embedded assets, clear error log/dialog | **GAP** | `niura-gmail panel` prints URL and relies on a browser; `bin/niura-gmail-app` is a CLI alias; `.desktop` launcher added in this PR; native wrapper + embedded icon pending builder (v1.53) |
+| Q11 | Attractive app icon everywhere | SVG source + PNG 256/512 + `.ico`, used in app, panel/favicon, README, release assets | **PARTIAL** | `docs/assets/icon.svg`, `icon-256.png`, `icon-512.png`, `icon.ico` added in this PR; integration into panel/favicon/app/release archives pending builder |
+| Q12 | README shows the product | screenshot + short WebM/MP4 clip + GIF/APNG/animated SVG visible directly in README, `docs/assets/` | **PARTIAL** | `docs/assets/flow.svg`, `status-terminal.png`, `panel.png` (builder v1.53) + `demo.gif`, `demo.webm` (this PR); README section added in this PR |
+| Q13 | Onboarding in under 5 minutes | copy-paste quickstart → first sent card | **PARTIAL** | README Quick start + `docs/USER-GUIDE.md`; a guided `niura-gmail quickstart` (one command) is a candidate material item |
+| Q14 | Panel that an operator can read | queue, quota, alerts, events, quota history, recent audit, auto-refresh, export JSON | **PASS** | live `/panel` + docs/APP.md; favicon/icon pending Q11 |
+| Q15 | Uptime you can promise | 99.99% non-maintenance, watchdog, maintenance-aware deploys | **PASS** | live: SLA 100.00000% non-maintenance (0 s downtime), raw 99.99269%, 0 watchdog restarts |
+
+## Domain benchmark standards (what "good" looks like)
+- **Gmail API consumer limits**: 500 recipients/day for consumer accounts; Niura defaults to 480/day with a reset at 08:00 UTC (midnight Pacific) and digest batching under pressure. Source: Google Workspace/Gmail API quota documentation.
+- **Prometheus exposition format**: every metric carries `# HELP` and `# TYPE`; stable names, no high-cardinality labels (`niura_http_requests_total` bounded by endpoint/method/code).
+- **systemd service hardening**: `NoNewPrivileges`, `ProtectSystem=strict`, `PrivateTmp`, `Restart=always`; maintenance-aware deploys keep SLA accounting honest.
+- **ZDR (zero data retention)**: content never survives on disk after delivery — 0600 temp spool, overwrite-with-zeros + unlink, metadata-only audit (SHA-256, size, status, time).
+- **CLI conventions**: machine-readable `--json`, human one-line `--brief`, meaningful exit codes (1 error, 2 timeout, 3 alert, 4 failed, 5 warn), `--help` on every subcommand.
+- **Desktop UX (owner directive 15:38 UTC)**: double-click launches the product with no console window, embedded assets, clear errors in log/dialog, a version manager that never loses user data, and an icon used consistently across app, README and release assets.
+- **Determinism**: no RNG; IDs derived from SHA-256 of canonical payloads; reproducible archives (`SOURCE_DATE_EPOCH`, uniform mtime); `ops/determinism_test.py` byte-identical outputs.
+
+## Material items queue (close ≥1 per cycle, with evidence)
+1. **Desktop app sejati** (Q10) — native wrapper without a console window, embedded assets, error log/dialog, icon embedded; smoke test from release archive under `xvfb-run`. *Owner: builder HOME-10; ops verifies.*
+2. **Icon everywhere** (Q11) — favicon in `/panel`, icon in app window, `.ico` in Windows archive, PNG/ICO in release assets and README. *Assets: ops (this PR); integration: builder.*
+3. **README visual documentation** (Q12) — screenshot, animated SVG/GIF, short WebM clip visible in README; refreshed each major release. *Builder + ops (this PR).*
+4. **Guided quickstart** (Q13) — one command that checks Python, starts the daemon, prints the panel URL and a ready-to-send sample card. *Builder.*
+5. **Panel polish** — favicon, clearer alert banners, copy-ready commands for each alert. *Builder.*
+6. **Evidence discipline** — every release verified from downloaded archives, live endpoint sweep includes **all** documented endpoints (`/healthz`, `/v1/info`, `/v1/status`, `/v1/uptime`, `/v1/quota`, `/v1/alerts`, `/v1/spool`, `/metrics`), HTTP codes checked. *Ops (updated after the v1.52.0 `/v1/info` regression).*
+
+## Evidence log (per cycle)
+| Date (UTC) | Item closed | Evidence |
+|---|---|---|
+| 2027-01-01 | Q11 icon assets created | `docs/assets/icon.svg`, `icon-256.png`, `icon-512.png`, `icon.ico` (16–256 px) |
+| 2027-01-01 | Q12 animation + clip assets created | `docs/assets/demo.gif` (≤5 MB), `docs/assets/demo.webm` |
+| 2027-01-01 | Q10 Linux launcher entry | `packaging/linux/niura-gmail.desktop` (Terminal=false, Icon=niura-gmail) |
