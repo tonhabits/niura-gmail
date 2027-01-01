@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.47.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): gauge Prometheus `niura_inbound_last_poll_age_seconds` di `/metrics` (umur poll inbound terakhir, 0 bila belum pernah poll), memakai epoch yang disimpan saat `record_inbound_result`; mendeteksi poller inbound macet.
+- Test inbound assertion umur poll (0 -> 12 dtk -> 0 setelah poll baru) dan docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.46.0] - 2027-01-01
 
 ### Added

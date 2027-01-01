@@ -241,6 +241,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `/metrics` menambahkan gauge `niura_inbound_last_poll_errors`; test + docs.
 
+### v1.47.0 — gauge niura_inbound_last_poll_age_seconds di /metrics (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `/metrics` menambahkan gauge `niura_inbound_last_poll_age_seconds`; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish

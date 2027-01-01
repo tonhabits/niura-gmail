@@ -270,8 +270,12 @@ class PollerHardeningTests(TempDirTestCase):
         self.assertNotIn("rahasia owner", repr(status))
         self.assertNotIn("isi_sendiri", repr(status))
         self.assertIn("niura_inbound_last_poll_errors 0", svc.metrics())
+        self.assertIn("niura_inbound_last_poll_age_seconds 0.000", svc.metrics())
+        svc.clock.advance(12)
+        self.assertIn("niura_inbound_last_poll_age_seconds 12.000", svc.metrics())
         svc.record_inbound_result({"checked": 1, "parsed": 0, "forwarded": 0, "skipped": 0, "errors": 2})
         self.assertIn("niura_inbound_last_poll_errors 2", svc.metrics())
+        self.assertIn("niura_inbound_last_poll_age_seconds 0.000", svc.metrics())
 
 
 class MetadataFirstPollTests(TempDirTestCase):
