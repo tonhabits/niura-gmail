@@ -25,6 +25,8 @@ PANEL_HTML = """<!DOCTYPE html>
   .big { font-size:26px; font-weight:700; }
   .row { display:flex; justify-content:space-between; font-size:13px; padding:3px 0; border-bottom:1px dashed #f0f0f2; }
   .row:last-child { border-bottom:0; }
+  .alert-row { padding:6px 0; border-bottom:1px dashed #f0f0f2; font-size:13px; }
+  .alert-row:last-child { border-bottom:0; }
   .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
   .ok { background:#dcfce7; color:#166534; }
   .warn { background:#fef3c7; color:#92400e; }
@@ -37,6 +39,17 @@ PANEL_HTML = """<!DOCTYPE html>
   table { width:100%; border-collapse:collapse; font-size:12px; }
   td, th { text-align:left; padding:4px 6px; border-bottom:1px solid #f0f0f2; }
   th { color:var(--muted); font-weight:600; }
+  .banners { display:none; margin-bottom:12px; }
+  .banner { display:flex; gap:10px; align-items:flex-start; padding:11px 13px; border-radius:12px; border:1px solid; margin-bottom:8px; font-size:13px; }
+  .banner:last-child { margin-bottom:0; }
+  .banner.sev-info { background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a; }
+  .banner.sev-warning { background:#fffbeb; border-color:#fde68a; color:#78350f; }
+  .banner.sev-critical { background:#fef2f2; border-color:#fecaca; color:#7f1d1d; }
+  .banner .body { flex:1; min-width:0; }
+  .banner .code { font-weight:700; }
+  .banner .hint { font-size:12px; opacity:.88; margin-top:3px; }
+  .banner code { display:inline-block; background:rgba(255,255,255,.75); padding:3px 7px; border-radius:7px; font-size:12px; margin-top:6px; word-break:break-all; }
+  .banner button { padding:4px 9px; font-size:12px; margin:6px 0 0 4px; }
 </style>
 </head>
 <body>
@@ -62,6 +75,7 @@ PANEL_HTML = """<!DOCTYPE html>
     <button onclick="exportJson('/v1/audit?limit=200','niura-audit.json')">Export audit</button>
     <span id="msg" class="muted"></span>
   </div>
+  <div id="banners" class="banners"></div>
   <div class="grid">
     <div class="card"><h2>Health &amp; transport</h2><div id="health">loading…</div></div>
     <div class="card"><h2>Quota</h2><div id="quota">loading…</div></div>
@@ -115,6 +129,73 @@ async function api(path, opts) {
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function row(k, v) { return '<div class="row"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
 function badge(ok, text) { return '<span class="pill ' + (ok ? 'ok' : 'warn') + '">' + esc(text) + '</span>'; }
+function alertHelp(a) {
+  const code = (a && a.code) || '';
+  const map = {
+    quota_exhausted: {
+      command: 'niura-gmail-ctl quota --brief',
+      hint: 'Daily quota budget used; deferred events resume automatically after the 08:00 UTC reset. Do not resend.'
+    },
+    transport_unconfigured: {
+      command: 'niura-gmail oauth start --client-json client_secret.json',
+      hint: 'Connect Gmail with OAuth (or configure the Apps Script webhook); queued events stay pending until a transport is ready.'
+    },
+    queue_stalled: {
+      command: 'niura-gmail-ctl flush --wait --timeout 60',
+      hint: 'Pending events are older than the stall threshold; inspect transport health and flush manually.'
+    },
+    spool_high: {
+      command: 'niura-gmail-ctl spool cleanup --grace 0',
+      hint: 'Spool is above 90% of its limit; clean orphaned payloads or purge pending spool.'
+    },
+    recent_failures: {
+      command: 'niura-gmail-ctl replay --status failed --wait --timeout 60',
+      hint: 'Events failed permanently in the last hour; inspect last_error in Recent events, then replay.'
+    },
+    worker_errors: {
+      command: 'niura-gmail-ctl doctor --brief --fail-on-warn',
+      hint: 'Worker tick raised exceptions in the last 15 minutes; check logs/daemon.log and run doctor.'
+    },
+    worker_stalled: {
+      command: 'niura-gmail status',
+      hint: 'Worker has not ticked recently; check daemon health and restart if needed (niura-gmail restart).'
+    }
+  };
+  return map[code] || {
+    command: 'niura-gmail-ctl doctor --brief --fail-on-warn',
+    hint: 'Inspect status, metrics and the daemon log for details.'
+  };
+}
+function alertBanner(a) {
+  const sev = a.severity === 'critical' ? 'critical' : (a.severity === 'warning' ? 'warning' : 'info');
+  const help = alertHelp(a);
+  const pill = sev === 'critical' ? 'bad' : (sev === 'warning' ? 'warn' : 'ok');
+  return '<div class="banner sev-' + sev + '"><div class="body"><div><span class="pill ' + pill + '">' + esc(a.severity || 'info') + '</span> <span class="code">' + esc(a.code) + '</span> — ' + esc(a.message) + '</div>' +
+    '<div class="hint">' + esc(help.hint) + '</div>' +
+    '<div><code>' + esc(help.command) + '</code> <button type="button" data-cmd="' + esc(help.command) + '" onclick="copyCmd(this)">Copy</button></div></div></div>';
+}
+function fallbackCopy(text, done) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    done();
+  } catch (e) { $('msg').textContent = 'copy failed: ' + e.message; }
+}
+function copyCmd(btn) {
+  const text = btn.getAttribute('data-cmd') || '';
+  const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
 async function refresh() {
   try {
     const st = await api('/v1/status');
@@ -133,7 +214,10 @@ async function refresh() {
     $('queue').innerHTML = row('queued', b.queued) + row('deferred', b.deferred) + row('sent', b.sent) + row('failed', b.failed) +
       row('pending', st.queue.pending) + row('spool files', st.spool_files) + row('spool bytes', st.spool_bytes);
     const al = st.alerts || [];
-    $('alerts').innerHTML = al.length ? al.map((a) => '<div class="row"><span>' + badge(a.severity === 'info', a.severity) + ' ' + esc(a.code) + '</span><span class="muted">' + esc(a.message) + '</span></div>').join('') : badge(true, 'no alerts');
+    $('alerts').innerHTML = al.length ? al.map((a) => '<div class="alert-row"><div>' + badge(a.severity === 'info', a.severity) + ' <b>' + esc(a.code) + '</b></div><div class="muted">' + esc(a.message) + '</div></div>').join('') : badge(true, 'no alerts');
+    const banners = $('banners');
+    banners.innerHTML = al.length ? al.map(alertBanner).join('') : '';
+    banners.style.display = al.length ? 'block' : 'none';
     $('spool').innerHTML = row('files', st.spool_files) + row('bytes', st.spool_bytes) +
       row('max files', st.spool_limits.max_files) + row('max bytes', st.spool_limits.max_bytes);
     try {

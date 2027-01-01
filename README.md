@@ -31,6 +31,10 @@
 
 ![Niura Gmail local control panel: health, quota, queue, alerts, labels, ZDR spool, quota history, audit and events](docs/assets/panel.png)
 
+The panel shows active alerts as full-width banners with a severity badge, an action hint, a copy-ready command and a **Copy** button (v1.55.0). Example with a real `quota_exhausted` alert on an isolated mock daemon (`NIURA_DAILY_LIMIT=1`):
+
+![Niura Gmail panel showing a quota_exhausted alert banner with copy-ready command and Copy button](docs/assets/panel-alert.png)
+
 **Native desktop app** — `niura-gmail-desktop` (GTK3/WebKit2 window, no console, embedded icon):
 
 ![Niura Gmail desktop app window showing the local panel and app icon](docs/assets/desktop-app.png)
@@ -129,7 +133,7 @@ python3 bin/niura-gmail-ctl quota   # add --brief for a one-line summary
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (224 tests, stdlib `unittest`, no network):
+Run the whole test suite (225 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v
