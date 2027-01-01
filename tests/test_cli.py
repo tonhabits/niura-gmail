@@ -121,6 +121,7 @@ class DirectCliTests(CliTestBase):
         self.assertIn("tick_age_s=", out_sb)
         self.assertIn("pending=0", out_sb)
         self.assertIn("quota_profile=consumer", out_sb)
+        self.assertIn("quota_day=20", out_sb)
 
         code_d, out_d, err_d = self.run_cli(["doctor", "--json"])
         self.assertEqual(code_d, 0, out_d + err_d)
@@ -297,6 +298,7 @@ class DirectCliTests(CliTestBase):
         self.assertTrue(line.startswith("version="), line)
         self.assertIn(" uptime_s=", line)
         self.assertIn(" quota_profile=consumer", line)
+        self.assertIn(" quota_day=20", line)
         self.assertIn(" worker_errors=", line)
         self.assertIn(" worker_stalled=false", line)
         self.assertIn(" tick_age_s=", line)

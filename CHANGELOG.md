@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.42.0] - 2027-01-01
+
+### Changed
+
+- Produk utama (daemon/CLI/reliabilitas): `status --brief` dan `uptime --brief` (HTTP + `--direct`) kini menampilkan `quota_day=YYYY-MM-DD`, konsisten dengan `quota --brief` dan `/healthz`.
+- Test CLI assertion `quota_day` pada kedua brief dan docs OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.41.0] - 2027-01-01
 
 ### Changed
