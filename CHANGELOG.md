@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.48.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): `/v1/uptime` blok `inbound` kini memuat `last_poll_age_s` numerik (null bila belum pernah poll), konsisten dengan gauge Prometheus `niura_inbound_last_poll_age_seconds`.
+- Test API + inbound assertion `last_poll_age_s` dan docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.47.0] - 2027-01-01
 
 ### Added

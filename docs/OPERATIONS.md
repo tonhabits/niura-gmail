@@ -44,7 +44,7 @@ Daemon logs alert transitions (`alerts raised` / `alerts cleared`) without conte
 
 Once the gateway is live, run a light periodic routine (no content is ever stored):
 
-- **Monitor**: `GET /v1/uptime` (compact JSON for dashboards: version, uptime, transport readiness, account/quota profile, pending/failed, quota, alert codes, provider errors, last inbound poll) and `GET /healthz` for liveness. `niura-gmail-ctl uptime` wraps the same summary.
+- **Monitor**: `GET /v1/uptime` (compact JSON for dashboards: version, uptime, transport readiness, account/quota profile, pending/failed, quota, alert codes, provider errors, last inbound poll including `last_poll_age_s`) and `GET /healthz` for liveness. `niura-gmail-ctl uptime` wraps the same summary.
 - **Weekly audit**: `bash ops/audit-zdr.sh` checks directory/file modes (0700/0600), leftover spool files, secret scan of repo/log/journal, git-tracked credentials, and metadata-only SQLite schema; record results in `docs/audit-zdr.md`.
 - **Periodic verification**: `python3 ops/resilience_test.py`, `python3 ops/load_test.py --events 300 --burst 50 --port 8798`, `python3 ops/oauth_e2e.py --check`, `python3 ops/uptime-report.py`; evidence goes to `docs/RESILIENCE.md` + `docs/audit-zdr.md`.
 - **Audit retention**: set `NIURA_AUDIT_RETENTION_DAYS` (e.g. 30) to prune rotated `.N` backups; the active `audit.log` is never deleted. `NIURA_AUDIT_MAX_BYTES`/`NIURA_AUDIT_BACKUPS` bound disk use.

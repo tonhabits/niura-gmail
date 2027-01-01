@@ -1268,6 +1268,9 @@ class NiuraService:
                 "last_poll_source": last_poll.get("source"),
                 "last_poll_errors": last_poll.get("errors", 0),
                 "last_poll_at": last_poll.get("at"),
+                "last_poll_age_s": round(max(0.0, now - self._inbound_last_epoch), 3)
+                if self._inbound_last_epoch is not None
+                else None,
             },
             "time": _iso(now),
         }
