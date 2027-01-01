@@ -16,6 +16,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Produk utama (onboarding Q13): `niura-gmail quickstart [--json|--no-start]` cek Python/home, start daemon, cetak panel URL + sample card siap kirim (tidak mengirim otomatis); refactor `_start_daemon()`; 2 tes baru.
 - Visual: `panel.png` live v1.53.0 (logo + favicon), `status-terminal.png` v1.53.0, `desktop-app.png` (jendela GTK/WebKit2 nyata) ditampilkan di README Visual tour + diwajibkan di arsip rilis; `docs/QUALITY.md` Q13 PASS + evidence.
 
+### v1.55.0 — panel alert banners copy-ready (2027-01-02)
+
+- Produk utama (panel polish): banner alert penuh-lebar per alert aktif dengan severity, hint tindakan, perintah copy-ready + tombol Copy (clipboard + fallback), semua kode alert dipetakan; tes `test_panel_alert_banners_copy_ready`; `docs/QUALITY.md` item 5 CLOSED.
+
 ### v1.0.0 — Gmail-native core (2026-12-30)
 
 - Python stdlib + SQLite WAL daemon (`niura-gmaild`) on `127.0.0.1:8790`.

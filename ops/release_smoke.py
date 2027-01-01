@@ -56,6 +56,7 @@ REQUIRED_LINUX = [
     "docs/assets/demo.webm",
     "docs/assets/flow.svg",
     "docs/assets/desktop-app.png",
+    "docs/assets/panel-alert.png",
     "docs/assets/panel.png",
     "docs/assets/status-terminal.png",
     "packaging/linux/niura-gmail.desktop",

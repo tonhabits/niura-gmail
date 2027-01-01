@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.55.0] - 2027-01-02
+
+### Added
+
+- Produk utama (panel polish — pengalaman operator): `/panel` kini menampilkan **alert banners** penuh-lebar di atas grid untuk setiap alert aktif (`quota_exhausted`, `transport_unconfigured`, `queue_stalled`, `spool_high`, `recent_failures`, `worker_errors`, `worker_stalled`) dengan severity berwarna, pesan, hint tindakan, **perintah copy-ready** per alert, dan tombol **Copy** (`navigator.clipboard` + fallback `execCommand`); banner disembunyikan saat tidak ada alert, kartu Alerts tetap merangkum.
+- Tes: 225 stdlib tests (baru `test_panel_alert_banners_copy_ready` memverifikasi semua kode alert + perintah copy-ready + helper clipboard).
+- Screenshot nyata `docs/assets/panel-alert.png` (jendela desktop dengan banner `quota_exhausted` + tombol Copy dari daemon mock terisolasi `NIURA_DAILY_LIMIT=1`) ditambahkan ke README + diwajibkan di arsip rilis.
+- `docs/QUALITY.md` item panel polish CLOSED + evidence log; docs/APP.md/API.md/README diperbarui.
+
 ## [1.54.0] - 2027-01-02
 
 ### Added

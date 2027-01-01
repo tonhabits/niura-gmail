@@ -180,7 +180,13 @@ HTML panel with no external assets:
 - actions: refresh, flush queue (`POST /v1/flush`), replay failed/deferred
   (`POST /v1/replay`), purge spool (`POST /v1/spool/purge` with confirm);
 - optional API token field (stored in browser `localStorage`) when
-  `NIURA_API_TOKEN` is enabled.
+  `NIURA_API_TOKEN` is enabled;
+- full-width **alert banners** for every active alert (`quota_exhausted`,
+  `transport_unconfigured`, `queue_stalled`, `spool_high`, `recent_failures`,
+  `worker_errors`, `worker_stalled`) with colored severity, a short action
+  hint, a copy-ready `niura-gmail-ctl` / `niura-gmail` command, and a **Copy**
+  button (`navigator.clipboard` with `execCommand` fallback). Banners are
+  hidden when there are no alerts.
 
 ## Determinism contract
 

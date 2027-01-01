@@ -172,6 +172,27 @@ class ApiFlowTests(ApiTestBase):
         with urllib.request.urlopen(self.base + "/favicon.svg", timeout=5) as resp:
             self.assertIn(b"<svg", resp.read())
 
+    def test_panel_alert_banners_copy_ready(self):
+        code, body, _ = http_raw(self.base, "/panel")
+        self.assertEqual(code, 200)
+        self.assertIn('id="banners"', body)
+        self.assertIn("function alertBanner", body)
+        self.assertIn("function copyCmd", body)
+        self.assertIn("navigator.clipboard", body)
+        self.assertIn("data-cmd=", body)
+        expected = {
+            "quota_exhausted": "niura-gmail-ctl quota --brief",
+            "transport_unconfigured": "niura-gmail oauth start --client-json client_secret.json",
+            "queue_stalled": "niura-gmail-ctl flush --wait --timeout 60",
+            "spool_high": "niura-gmail-ctl spool cleanup --grace 0",
+            "recent_failures": "niura-gmail-ctl replay --status failed --wait --timeout 60",
+            "worker_errors": "niura-gmail-ctl doctor --brief --fail-on-warn",
+            "worker_stalled": "niura-gmail status",
+        }
+        for alert_code, command in expected.items():
+            self.assertIn(alert_code + ":", body)
+            self.assertIn(command, body)
+
     def test_send_dedupe_flush_and_status(self):
         code, body, _ = http_json(self.base, "POST", "/v1/send", self.sample(dedupe_key="req-1"))
         self.assertEqual(code, 202)
