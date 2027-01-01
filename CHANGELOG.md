@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.56.0] - 2027-01-02
+
+### Added
+
+- Produk utama (desktop UX material): jendela native GTK3/WebKit2 kini punya **header bar** dengan judul + subtitle `desktop v<versi> · daemon v<versi> · <transport>`, tombol **Reload** (F5/Ctrl+R), **Copy URL** (clipboard + feedback), **Logs** (dialog berisi tail `desktop.log` + `daemon.log`), dan **Restart** (konfirmasi; restart daemon via `niura-gmail restart --wait`, update subtitle versi, reload panel; menolak dengan pesan jelas bila daemon dikelola systemd tanpa pid file). Semua aksi tercatat di `desktop.log`.
+- Helper `_header_subtitle()`, `_logs_tail()`, `_restart_daemon()`; tes baru `tests/test_desktop.py` (header subtitle, logs tail, restart butuh pid file, restart daemon mock terisolasi sungguhan); total 229 stdlib tests.
+- Screenshot `docs/assets/desktop-app.png` diperbarui menampilkan header bar + versi; docs/APP.md/USER-GUIDE/INSIGHTS/QUALITY/README/ROADMAP diperbarui.
+
 ## [1.55.0] - 2027-01-02
 
 ### Added

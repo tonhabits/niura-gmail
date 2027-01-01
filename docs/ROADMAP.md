@@ -20,6 +20,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (panel polish): banner alert penuh-lebar per alert aktif dengan severity, hint tindakan, perintah copy-ready + tombol Copy (clipboard + fallback), semua kode alert dipetakan; tes `test_panel_alert_banners_copy_ready`; `docs/QUALITY.md` item 5 CLOSED.
 
+### v1.56.0 — desktop header bar actions + version subtitle (2027-01-02)
+
+- Produk utama (desktop UX): header bar native dengan Reload, Copy URL, Logs (dialog tail desktop+daemon), Restart (konfirmasi; pid file check; update subtitle + reload), subtitle versi desktop/daemon/transport; helper `_restart_daemon()` dites dengan daemon mock terisolasi; 4 tes baru (total 229); screenshot desktop-app.png diperbarui.
+
 ### v1.0.0 — Gmail-native core (2026-12-30)
 
 - Python stdlib + SQLite WAL daemon (`niura-gmaild`) on `127.0.0.1:8790`.
