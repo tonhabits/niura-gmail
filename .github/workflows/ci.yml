@@ -41,6 +41,17 @@ jobs:
           kill $DAEMON_PID
           wait $DAEMON_PID || true
 
+  desktop-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Xvfb + GTK/WebKit2
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb python3-gi gir1.2-webkit2-4.1
+      - name: Desktop app smoke under Xvfb (no console, icon, panel loaded)
+        run: python3 ops/desktop_smoke.py --python /usr/bin/python3
+
   lint:
     runs-on: ubuntu-latest
     steps:

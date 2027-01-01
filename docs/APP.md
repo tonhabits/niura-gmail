@@ -8,14 +8,16 @@ versions, labels, the ZDR spool, and the local panel.
 
 | Launcher | Purpose |
 | --- | --- |
-| `bin/niura-gmail` | Main app CLI (start/stop/status/panel/oauth/versions/spool/labels + delegated queue commands) |
-| `bin/niura-gmail-app` | Alias of `bin/niura-gmail` |
+| `bin/niura-gmail` | Main app CLI (start/stop/status/panel/desktop/oauth/versions/spool/labels + delegated queue commands) |
+| `bin/niura-gmail-desktop` | Native desktop app window (GTK3/WebKit2, no console; auto-starts daemon, embeds icon, logs + error dialog) |
+| `niura-gmail-app.pyw` | Windows desktop launcher (double-click runs under `pythonw`, no console) |
+| `bin/niura-gmail-app` | Alias of `bin/niura-gmail` (CLI) |
 | `bin/niura-gmaild` | Daemon only (used by `start`, systemd, or `niura-gmail daemon`) |
 | `bin/niura-gmail-ctl` | Low-level queue CLI (enqueue/status/flush/quota/replay/poll/doctor) |
 | `bin/owner-mail-niura` | Drop-in `owner-mail.py` flag adapter |
 
 Installed via `pip install .` the entrypoints are `niura-gmail`,
-`niura-gmaild`, and `niura-gmail-ctl`.
+`niura-gmaild`, `niura-gmail-ctl`, and `niura-gmail-desktop`.
 
 ## App commands
 
@@ -25,6 +27,7 @@ niura-gmail stop
 niura-gmail restart
 niura-gmail status            # daemon pid, health, transport, quota, queue, alerts, panel URL
 niura-gmail panel [--start]   # print http://127.0.0.1:8790/panel (optionally start daemon)
+niura-gmail desktop           # open the native desktop app window (no console)
 niura-gmail daemon            # run in foreground (for systemd or debugging)
 
 niura-gmail oauth start --client-json client.json [--port 8791] [--manual] [--no-browser]
@@ -59,6 +62,7 @@ $NIURA_HOME/                     (0700)
   config.env                     optional key=value config (0600)
   run/niura-gmaild.pid           background daemon pid (0600)
   logs/daemon.log                background daemon log (0600)
+  logs/desktop.log               desktop app log (0600): startup, panel load, errors
   versions/
     <version>/                   installed app copies (release manifest + version.json)
     current -> <version>         active version symlink (POSIX) + current.json fallback
@@ -81,6 +85,31 @@ or settings.
 - The first installed version becomes `current`; later installs require
   `--activate` or an explicit `switch`.
 - `rollback` returns to the previous installed version from `history.json`.
+
+## Desktop app
+
+`niura-gmail-desktop` (or `niura-gmail desktop`) is the double-click desktop
+experience: it starts the daemon when needed, opens `/panel` inside a native
+GTK3/WebKit2 window titled **Niura Gmail** with the embedded app icon, injects
+the local API token from config so the panel is authenticated immediately, and
+supports F5/Ctrl+R reload and Ctrl+Q quit. Failures never exit silently: the
+desktop log lives at `$NIURA_HOME/logs/desktop.log` (0600) and an error dialog
+explains what failed (with the daemon log tail on start failure).
+
+- Linux: `install.sh` writes `niura-gmail-desktop` + `niura-gmail-app` wrappers
+  to `~/.local/bin`, installs the `niura-gmail` icons into the hicolor theme
+  (256/512 PNG + SVG + ICO) and writes `~/.local/share/applications/niura-gmail.desktop`
+  (`Exec=<bin>/niura-gmail-desktop`, `Terminal=false`, `Icon=niura-gmail`).
+- Windows: double-click `niura-gmail-app.pyw` (Python's `pythonw` runs it with
+  no console window); the app uses Edge `--app=<url>` when available for an
+  app-style window, otherwise the default browser.
+- Fallback: if GTK/WebKit2 is not installed, the launcher opens the panel in an
+  app-style browser window and records the fallback in `desktop.log`.
+- Diagnostics without opening a window: `niura-gmail-desktop --check` prints
+  JSON (`version`, `home`, `panel`, `daemon_running`, `icon`, `log`).
+- Smoke: `python3 ops/desktop_smoke.py --python /usr/bin/python3` runs under
+  `xvfb-run`, waits for the window to load the panel, keeps it alive ≥8 s, and
+  checks daemon health, `/panel`, `/favicon.ico`, and embedded icon.
 
 ## Native Gmail OAuth
 

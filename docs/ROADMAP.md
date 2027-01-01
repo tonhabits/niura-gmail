@@ -4,6 +4,13 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 ## Shipped
 
+### v1.53.0 — app desktop sejati + ikon + dokumentasi visual + QUALITY (2027-01-02)
+
+- Produk utama (pengalaman user): `niura-gmail-desktop` jendela native GTK3/WebKit2 tanpa konsol, auto-start daemon, token lokal tersuntik, log `$NIURA_HOME/logs/desktop.log`, dialog error; `niura-gmail-app.pyw` untuk Windows (pythonw); fallback app-style browser.
+- Ikon terintegrasi: route `/favicon.ico|/favicon.svg|/favicon.png|/assets/icon-*`, logo panel, ikon jendela GTK, `.desktop` `Exec=niura-gmail-desktop` + `Icon=niura-gmail`, `install.sh` pasang ikon hicolor + entri aplikasi + wrapper desktop.
+- README visual: `docs/assets/flow.svg`, `status-terminal.png`, `panel.png`, `demo.gif`, `demo.webm`, ikon; `docs/QUALITY.md` Q10/Q11/Q12 PASS; `docs/INSIGHTS.md` catatan domain desktop.
+- Verifikasi: `ops/desktop_smoke.py` di CI + release smoke (`--require-desktop-gui`), arsip Linux/Windows memuat ikon/desktop/QUALITY/semua aset visual.
+
 ### v1.0.0 — Gmail-native core (2026-12-30)
 
 - Python stdlib + SQLite WAL daemon (`niura-gmaild`) on `127.0.0.1:8790`.

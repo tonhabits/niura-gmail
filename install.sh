@@ -88,9 +88,40 @@ WRAPPER
 write_wrapper niura-gmail
 write_wrapper niura-gmaild
 write_wrapper niura-gmail-ctl
+write_wrapper niura-gmail-app
+write_wrapper niura-gmail-desktop
+
+current_real="$(cd "$current" && pwd -P)"
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+icon_root="${data_dir}/icons/hicolor"
+apps_dir="${data_dir}/applications"
+install_icon() {
+  local src="$1" dst="$2"
+  [ -f "$src" ] || return 0
+  mkdir -p "$(dirname "$dst")"
+  cp "$src" "$dst"
+  chmod 644 "$dst"
+}
+install_icon "${current_real}/docs/assets/icon-256.png" "${icon_root}/256x256/apps/niura-gmail.png"
+install_icon "${current_real}/docs/assets/icon-512.png" "${icon_root}/512x512/apps/niura-gmail.png"
+install_icon "${current_real}/docs/assets/icon.svg" "${icon_root}/scalable/apps/niura-gmail.svg"
+install_icon "${current_real}/docs/assets/icon.ico" "${icon_root}/256x256/apps/niura-gmail.ico"
+desktop_src="${current_real}/packaging/linux/niura-gmail.desktop"
+if [ -f "$desktop_src" ]; then
+  mkdir -p "$apps_dir"
+  sed "s|^Exec=.*|Exec=${NIURA_BIN_DIR}/niura-gmail-desktop|" "$desktop_src" > "${apps_dir}/niura-gmail.desktop"
+  chmod 644 "${apps_dir}/niura-gmail.desktop"
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$apps_dir" >/dev/null 2>&1 || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t "$icon_root" >/dev/null 2>&1 || true
+  fi
+fi
 
 echo "install.sh: installed Niura Gmail v${VERSION} into ${NIURA_HOME}"
-echo "  launchers: ${NIURA_BIN_DIR}/niura-gmail{,d,-ctl}"
+echo "  launchers: ${NIURA_BIN_DIR}/niura-gmail{,d,-ctl,-app,-desktop}"
+echo "  desktop entry: ${apps_dir}/niura-gmail.desktop (icon niura-gmail)"
 echo "  next:"
 echo "    export NIURA_HOME=\"${NIURA_HOME}\""
 echo "    export PATH=\"${NIURA_BIN_DIR}:\$PATH\""

@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.53.0] - 2027-01-02
+
+### Added
+
+- Produk utama (pengalaman user — desktop app sejati): `bin/niura-gmail-desktop` + `niura-gmail desktop` membuka panel di jendela native GTK3/WebKit2 tanpa konsol, menyalakan daemon bila belum jalan, menyuntik token API lokal ke panel, menulis log ke `$NIURA_HOME/logs/desktop.log`, dan menampilkan dialog error jelas bila gagal start/render; shortcut F5/Ctrl+R reload, Ctrl+Q close. Fallback app-style browser (Edge `--app` di Windows, `xdg-open` di Linux) bila GTK/WebKit2 tidak tersedia.
+- Windows tanpa konsol: `niura-gmail-app.pyw` (dijalankan `pythonw` saat dobel-klik; tidak ada jendela konsol).
+- Ikon aplikasi dipakai menyeluruh: `/favicon.ico`, `/favicon.svg`, `/favicon.png`, `/assets/icon-{256,512}.png`, `/assets/icon.svg`, `/assets/icon.ico`; panel memuat favicon + logo; jendela GTK memakai `docs/assets/icon-256.png`; `.desktop` `Icon=niura-gmail`; `install.sh` memasang ikon ke hicolor + entri `~/.local/share/applications/niura-gmail.desktop` (Exec launcher desktop) + wrapper `niura-gmail-desktop`/`niura-gmail-app`.
+- `packaging/linux/niura-gmail.desktop` kini `Exec=niura-gmail-desktop`, `Terminal=false`, `StartupWMClass=niura-gmail-desktop`.
+- Smoke GUI desktop `ops/desktop_smoke.py` (xvfb-run: proses hidup ≥8 dtk, daemon health, panel loaded, panel+favicon HTTP 200, ikon ter-embed) dijalankan di CI job `desktop-smoke` dan release smoke (`--require-desktop-gui`).
+- Dokumentasi visual README: ikon, animasi pipeline `docs/assets/demo.gif`, diagram animasi `docs/assets/flow.svg`, screenshot `status-terminal.png` + `panel.png`, klip `docs/assets/demo.webm`; `docs/QUALITY.md` Q10/Q11/Q12 PASS + bukti; catatan domain desktop di `docs/INSIGHTS.md`.
+
+### Changed
+
+- `tools/build_release.py` + `niura_gmail/app.py` menyertakan `niura-gmail-app.pyw` dan seluruh `docs/assets/` (ikon, screenshot, animasi, klip) di arsip Linux + Windows; `ops/release_smoke.py` mewajibkan aset ikon/desktop/QUALITY + smoke GUI desktop.
+- Tes: 222 stdlib tests (baru `tests/test_desktop.py`, `test_panel_icon_assets`, `test_info_endpoint` inbound).
+
 ## [1.52.1] - 2027-01-01
 
 ### Fixed

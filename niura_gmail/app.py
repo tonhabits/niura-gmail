@@ -301,6 +301,12 @@ def cmd_panel(args: argparse.Namespace, config: Config) -> int:
     return 0
 
 
+def cmd_desktop(args: argparse.Namespace, config: Config) -> int:
+    from .desktop import run
+
+    return run(config)
+
+
 def cmd_oauth(args: argparse.Namespace, config: Config) -> int:
     from . import oauth
 
@@ -442,6 +448,7 @@ RELEASE_FILES = (
     "Dockerfile",
     "docker-compose.yml",
     "install.sh",
+    "niura-gmail-app.pyw",
 )
 
 
@@ -719,6 +726,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_panel = sub.add_parser("panel", help="print the local panel URL (optionally start daemon)")
     p_panel.add_argument("--start", action="store_true")
 
+    sub.add_parser("desktop", help="open the native desktop app window (no console)")
+
     p_oauth = sub.add_parser("oauth", help="connect Gmail via native OAuth (Desktop flow)")
     oauth_sub = p_oauth.add_subparsers(dest="oauth_action", required=True)
     p_os = oauth_sub.add_parser("start", help="run consent flow and write token file")
@@ -826,6 +835,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "status": cmd_status,
         "daemon": cmd_daemon,
         "panel": cmd_panel,
+        "desktop": cmd_desktop,
         "oauth": cmd_oauth,
         "versions": cmd_versions,
         "spool": cmd_spool,

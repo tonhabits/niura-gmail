@@ -34,13 +34,17 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           python tools/build_release.py --version "$VERSION" --out dist
           ls -la dist
-      - name: Smoke test release archives (extracted Linux daemon + Windows contents)
+      - name: Install Xvfb + GTK/WebKit2 for desktop GUI smoke
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb python3-gi gir1.2-webkit2-4.1
+      - name: Smoke test release archives (extracted Linux daemon + desktop GUI + Windows contents)
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           python ops/release_smoke.py \
             --linux-archive "dist/niura-gmail-${VERSION}-linux-x86_64.tar.gz" \
             --windows-archive "dist/niura-gmail-${VERSION}-windows-x86_64.zip" \
-            --version "$VERSION"
+            --version "$VERSION" --require-desktop-gui
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:

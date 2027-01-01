@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">Niura Gmail flow: agents enqueue cards, daemon batches and enforces quota, Gmail delivers, spool is shredded</title>
+  <desc id="desc">Animated diagram showing email card events flowing from agents and scripts into the SQLite queue and ZDR spool, through niura-gmaild with quota governor and digest batching, out to Gmail API or Apps Script, and finally to the owner inbox.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="1" stop-color="#172033"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#22c55e"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <path id="p1" d="M 270 180 C 330 180, 350 180, 405 180"/>
+    <path id="p2" d="M 585 180 C 645 180, 665 180, 720 180"/>
+    <path id="p3" d="M 900 180 C 960 180, 980 180, 1035 180"/>
+  </defs>
+
+  <rect width="1200" height="420" rx="24" fill="url(#bg)"/>
+  <g opacity="0.35" stroke="#334155" stroke-width="1">
+    <path d="M0 70 H1200 M0 140 H1200 M0 210 H1200 M0 280 H1200 M0 350 H1200"/>
+    <path d="M100 0 V420 M200 0 V420 M300 0 V420 M400 0 V420 M500 0 V420 M600 0 V420 M700 0 V420 M800 0 V420 M900 0 V420 M1000 0 V420 M1100 0 V420"/>
+  </g>
+
+  <text x="40" y="48" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="24" font-weight="700">Niura Gmail — email card routing flow</text>
+  <text x="40" y="72" fill="#94a3b8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14">Deterministic · zero dependencies · ZDR spool shred after send</text>
+
+  <!-- Node 1: Agents -->
+  <g>
+    <rect x="40" y="125" width="230" height="130" rx="18" fill="url(#card)" stroke="#38bdf8" stroke-width="2"/>
+    <circle cx="72" cy="158" r="8" fill="#38bdf8">
+      <animate attributeName="opacity" values="1;0.35;1" dur="2.4s" repeatCount="indefinite"/>
+    </circle>
+    <text x="90" y="163" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="700">Agents / scripts</text>
+    <text x="62" y="196" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">enqueue card (kind, title, body)</text>
+    <text x="62" y="218" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">dedupe_key · priority lane</text>
+    <text x="62" y="240" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">POST /v1/send · niura-gmail-ctl</text>
+  </g>
+
+  <!-- Node 2: Queue + spool -->
+  <g>
+    <rect x="405" y="125" width="180" height="130" rx="18" fill="url(#card)" stroke="#a78bfa" stroke-width="2"/>
+    <circle cx="437" cy="158" r="8" fill="#a78bfa">
+      <animate attributeName="opacity" values="0.4;1;0.4" dur="2.8s" repeatCount="indefinite"/>
+    </circle>
+    <text x="455" y="163" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="700">Queue + spool</text>
+    <text x="427" y="196" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">SQLite WAL metadata</text>
+    <text x="427" y="218" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">ZDR payload 0600 spool</text>
+    <text x="427" y="240" fill="#a78bfa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">retry + backoff</text>
+  </g>
+
+  <!-- Node 3: Daemon -->
+  <g>
+    <rect x="720" y="125" width="180" height="130" rx="18" fill="url(#card)" stroke="#22c55e" stroke-width="2"/>
+    <circle cx="752" cy="158" r="8" fill="#22c55e">
+      <animate attributeName="r" values="8;12;8" dur="2.2s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="1;0.5;1" dur="2.2s" repeatCount="indefinite"/>
+    </circle>
+    <text x="770" y="163" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="700">niura-gmaild</text>
+    <text x="742" y="196" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">quota governor 480/day</text>
+    <text x="742" y="218" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">digest batching · worker</text>
+    <text x="742" y="240" fill="#22c55e" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">alerts · /metrics · panel</text>
+  </g>
+
+  <!-- Node 4: Gmail -->
+  <g>
+    <rect x="1035" y="125" width="125" height="130" rx="18" fill="url(#card)" stroke="#f59e0b" stroke-width="2"/>
+    <text x="1057" y="163" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="700">Gmail</text>
+    <text x="1053" y="196" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">API / Apps</text>
+    <text x="1053" y="218" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Script</text>
+    <text x="1053" y="240" fill="#f59e0b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">owner inbox</text>
+  </g>
+
+  <!-- Animated flow paths -->
+  <g fill="none" stroke="url(#accent)" stroke-width="3" stroke-linecap="round" opacity="0.55">
+    <use href="#p1"/><use href="#p2"/><use href="#p3"/>
+  </g>
+  <g fill="#38bdf8" filter="url(#glow)">
+    <circle r="6"><animateMotion dur="3.2s" repeatCount="indefinite" begin="0s"><mpath href="#p1"/></animateMotion></circle>
+    <circle r="6" fill="#a78bfa"><animateMotion dur="3.2s" repeatCount="indefinite" begin="0.5s"><mpath href="#p2"/></animateMotion></circle>
+    <circle r="6" fill="#22c55e"><animateMotion dur="3.2s" repeatCount="indefinite" begin="1.0s"><mpath href="#p3"/></animateMotion></circle>
+  </g>
+
+  <!-- Shred loop -->
+  <path d="M 810 255 C 810 330, 540 330, 540 255" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 7">
+    <animate attributeName="stroke-dashoffset" values="0;-28" dur="1.6s" repeatCount="indefinite"/>
+  </path>
+  <rect x="590" y="305" width="170" height="42" rx="21" fill="#0f172a" stroke="#475569"/>
+  <text x="675" y="331" text-anchor="middle" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">ZDR: zero + unlink after send</text>
+
+  <!-- Footer labels -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">
+    <rect x="40" y="355" width="250" height="30" rx="15" fill="#0f172a" stroke="#334155"/>
+    <text x="60" y="375" fill="#94a3b8">niura-gmail-ctl status --brief</text>
+    <rect x="310" y="355" width="260" height="30" rx="15" fill="#0f172a" stroke="#334155"/>
+    <text x="330" y="375" fill="#94a3b8">/v1/uptime · /v1/status · /healthz</text>
+    <rect x="590" y="355" width="180" height="30" rx="15" fill="#0f172a" stroke="#334155"/>
+    <text x="610" y="375" fill="#94a3b8">/metrics (Prometheus)</text>
+    <rect x="790" y="355" width="150" height="30" rx="15" fill="#0f172a" stroke="#334155"/>
+    <text x="810" y="375" fill="#94a3b8">/panel (read-only)</text>
+  </g>
+</svg>

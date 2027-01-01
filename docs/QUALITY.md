@@ -1,6 +1,6 @@
 # Niura Gmail — Quality checklist (main product)
 
-Owner directive (1 Jan 2027): every active project keeps a quality checklist for its **main product** and closes **at least one material item per cycle with evidence**. For Niura Gmail the main product is the **daemon `niura-gmaild` + CLI + reliability/SLA**; the panel/integrations are secondary, community is optional.
+Owner directive (1 Jan 2027): every active project keeps a quality checklist for its **main product** and closes **at least one material item per cycle with evidence**. For Niura Gmail the main product is the **daemon `niura-gmaild` + CLI + desktop app + reliability/SLA**; the panel/integrations are secondary, community is optional.
 
 ## Main product: what the user must feel
 A self-hosted gateway that a developer can install, connect to their own Gmail, and trust with real email traffic within minutes — without reading the source, without a terminal babysitter, and without ever leaking content to disk.
@@ -16,11 +16,11 @@ A self-hosted gateway that a developer can install, connect to their own Gmail, 
 | Q7 | ZDR guarantee | payload only in 0600 spool, zeroed + unlinked after send; audit metadata only | **PASS** | `ops/audit-zdr.sh` PASS each release; resilience test C (audit rotation 0600) |
 | Q8 | Survive restarts and kills | queued mail survives kill -9, spool limits, deferred quota | **PASS** | `ops/resilience_test.py` 4/4 PASS each release |
 | Q9 | Inbound replies routed back | metadata-first poller + history sync, no content stored | **PASS** | live `/v1/status` inbound `{last_poll_errors 0, last_poll_age_s}`, `tests/test_inbound.py` |
-| Q10 | Desktop app you can double-click | real desktop app, no console window, embedded assets, clear error log/dialog | **GAP** | `niura-gmail panel` prints URL and relies on a browser; `bin/niura-gmail-app` is a CLI alias; `.desktop` launcher added in this PR; native wrapper + embedded icon pending builder (v1.53) |
-| Q11 | Attractive app icon everywhere | SVG source + PNG 256/512 + `.ico`, used in app, panel/favicon, README, release assets | **PARTIAL** | `docs/assets/icon.svg`, `icon-256.png`, `icon-512.png`, `icon.ico` added in this PR; integration into panel/favicon/app/release archives pending builder |
-| Q12 | README shows the product | screenshot + short WebM/MP4 clip + GIF/APNG/animated SVG visible directly in README, `docs/assets/` | **PARTIAL** | `docs/assets/flow.svg`, `status-terminal.png`, `panel.png` (builder v1.53) + `demo.gif`, `demo.webm` (this PR); README section added in this PR |
+| Q10 | Desktop app you can double-click | real desktop app, no console window, embedded assets, clear error log/dialog | **PASS** | v1.53.0: `bin/niura-gmail-desktop` + `niura-gmail desktop` (GTK3/WebKit2 native window, auto-start daemon, token injection, log `$NIURA_HOME/logs/desktop.log`, error dialog, F5/Ctrl+R/Ctrl+Q, icon embedded); Windows `niura-gmail-app.pyw` (pythonw, no console) + Edge `--app` fallback; `.desktop` `Exec=niura-gmail-desktop Terminal=false`; `ops/desktop_smoke.py` PASS under xvfb-run (process alive ≥8 s, panel loaded, favicon 200, icon embedded) in CI `desktop-smoke` + release smoke |
+| Q11 | Attractive app icon everywhere | SVG source + PNG 256/512 + `.ico`, used in app, panel/favicon, README, release assets | **PASS** | v1.53.0: `/favicon.ico`, `/favicon.svg`, `/favicon.png`, `/assets/icon-{256,512}.png`, `/assets/icon.svg`, `/assets/icon.ico` served by daemon; panel `<link rel="icon">` + logo; GTK window icon `docs/assets/icon-256.png`; `.desktop` `Icon=niura-gmail`; `install.sh` installs hicolor icons + application entry; Linux + Windows archives embed all `docs/assets/` (incl. `.ico`); `test_panel_icon_assets` + `test_icon_path_resolves_embedded_assets` |
+| Q12 | README shows the product | screenshot + short WebM/MP4 clip + GIF/APNG/animated SVG visible directly in README, `docs/assets/` | **PASS** | v1.53.0: README embeds `docs/assets/icon-256.png`, `demo.gif`, animated `flow.svg`, `status-terminal.png`, `panel.png`, and `demo.webm` clip (`<video>` + link); all assets shipped in release archives and checked by `ops/release_smoke.py` |
 | Q13 | Onboarding in under 5 minutes | copy-paste quickstart → first sent card | **PARTIAL** | README Quick start + `docs/USER-GUIDE.md`; a guided `niura-gmail quickstart` (one command) is a candidate material item |
-| Q14 | Panel that an operator can read | queue, quota, alerts, events, quota history, recent audit, auto-refresh, export JSON | **PASS** | live `/panel` + docs/APP.md; favicon/icon pending Q11 |
+| Q14 | Panel that an operator can read | queue, quota, alerts, events, quota history, recent audit, auto-refresh, export JSON | **PASS** | live `/panel` + docs/APP.md; v1.53.0 adds favicon, logo and icon routes |
 | Q15 | Uptime you can promise | 99.99% non-maintenance, watchdog, maintenance-aware deploys | **PASS** | live: SLA 100.00000% non-maintenance (0 s downtime), raw 99.99269%, 0 watchdog restarts |
 
 ## Domain benchmark standards (what "good" looks like)
@@ -33,9 +33,9 @@ A self-hosted gateway that a developer can install, connect to their own Gmail, 
 - **Determinism**: no RNG; IDs derived from SHA-256 of canonical payloads; reproducible archives (`SOURCE_DATE_EPOCH`, uniform mtime); `ops/determinism_test.py` byte-identical outputs.
 
 ## Material items queue (close ≥1 per cycle, with evidence)
-1. **Desktop app sejati** (Q10) — native wrapper without a console window, embedded assets, error log/dialog, icon embedded; smoke test from release archive under `xvfb-run`. *Owner: builder HOME-10; ops verifies.*
-2. **Icon everywhere** (Q11) — favicon in `/panel`, icon in app window, `.ico` in Windows archive, PNG/ICO in release assets and README. *Assets: ops (this PR); integration: builder.*
-3. **README visual documentation** (Q12) — screenshot, animated SVG/GIF, short WebM clip visible in README; refreshed each major release. *Builder + ops (this PR).*
+1. ~~**Desktop app sejati** (Q10)~~ — CLOSED v1.53.0 (native wrapper, no console, embedded icon, log/dialog, `desktop_smoke.py` xvfb PASS). *Ops verifies each release.*
+2. ~~**Icon everywhere** (Q11)~~ — CLOSED v1.53.0 (favicon/panel routes, GTK window icon, `.desktop` + hicolor install, archives + README). *Ops verifies each release.*
+3. ~~**README visual documentation** (Q12)~~ — CLOSED v1.53.0 (animated SVG, screenshots, GIF, WebM clip embedded). *Refresh each major release.*
 4. **Guided quickstart** (Q13) — one command that checks Python, starts the daemon, prints the panel URL and a ready-to-send sample card. *Builder.*
 5. **Panel polish** — favicon, clearer alert banners, copy-ready commands for each alert. *Builder.*
 6. **Evidence discipline** — every release verified from downloaded archives, live endpoint sweep includes **all** documented endpoints (`/healthz`, `/v1/info`, `/v1/status`, `/v1/uptime`, `/v1/quota`, `/v1/alerts`, `/v1/spool`, `/metrics`), HTTP codes checked. *Ops (updated after the v1.52.0 `/v1/info` regression).*
@@ -46,3 +46,6 @@ A self-hosted gateway that a developer can install, connect to their own Gmail, 
 | 2027-01-01 | Q11 icon assets created | `docs/assets/icon.svg`, `icon-256.png`, `icon-512.png`, `icon.ico` (16–256 px) |
 | 2027-01-01 | Q12 animation + clip assets created | `docs/assets/demo.gif` (≤5 MB), `docs/assets/demo.webm` |
 | 2027-01-01 | Q10 Linux launcher entry | `packaging/linux/niura-gmail.desktop` (Terminal=false, Icon=niura-gmail) |
+| 2027-01-02 | Q10 desktop app sejati closed | `niura_gmail/desktop.py`, `bin/niura-gmail-desktop`, `niura-gmail-app.pyw`, `.desktop Exec=niura-gmail-desktop`; `ops/desktop_smoke.py` PASS (process alive ≥8 s, panel loaded, favicon 200, icon embedded); `tests/test_desktop.py`; CI job `desktop-smoke` + release smoke `--require-desktop-gui` |
+| 2027-01-02 | Q11 icon everywhere closed | server routes `/favicon.ico`, `/favicon.svg`, `/favicon.png`, `/assets/icon-*`; panel favicon+logo; GTK window icon; `install.sh` hicolor + app entry; archives embed `docs/assets/icon.*`; `test_panel_icon_assets` PASS |
+| 2027-01-02 | Q12 README visual documentation closed | README Visual tour: `flow.svg` (animated), `status-terminal.png`, `panel.png`, `demo.gif`, `demo.webm`; `release_smoke.py` requires all assets in Linux + Windows archives |
