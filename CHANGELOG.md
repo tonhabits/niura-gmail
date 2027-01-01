@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.25.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): alert critical `worker_stalled` saat tick terakhir worker lebih tua dari `max(60 dtk, 10 * NIURA_TICK_SECONDS)` (setelah tick pertama); metrik `niura_worker_last_tick_age_seconds` dan `niura_alert_state{code="worker_stalled"}` di `/metrics`; `/healthz` ikut memuat kode alert.
+
+### Changed
+
+- 207 stdlib test (test alert `worker_stalled`, age metric 61 dtk, auto-clear setelah tick baru); docs API/OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.24.0] - 2027-01-01
 
 ### Added

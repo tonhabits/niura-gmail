@@ -1136,6 +1136,16 @@ class NiuraService:
                     "message": "worker tick exceptions in the last 15 minutes (%d total)" % self._worker_errors,
                 }
             )
+        if self._last_tick is not None:
+            stale_after = max(60.0, self.config.tick_seconds * 10.0)
+            if now - self._last_tick > stale_after:
+                out.append(
+                    {
+                        "code": "worker_stalled",
+                        "severity": "critical",
+                        "message": "worker last tick older than %ds" % int(stale_after),
+                    }
+                )
         return out
 
     def _last_failure_within(self, now: float, window: float) -> bool:
@@ -1337,10 +1347,14 @@ class NiuraService:
                 "# HELP niura_worker_errors_total Worker tick exceptions",
                 "# TYPE niura_worker_errors_total counter",
                 "niura_worker_errors_total %d" % self._worker_errors,
+                "# HELP niura_worker_last_tick_age_seconds Seconds since the worker last completed a tick",
+                "# TYPE niura_worker_last_tick_age_seconds gauge",
+                "niura_worker_last_tick_age_seconds %.3f"
+                % (max(0.0, now - self._last_tick) if self._last_tick is not None else 0.0),
             ]
         )
         active_alerts = {a["code"] for a in self.alerts(now)}
-        for code in ("quota_exhausted", "transport_unconfigured", "queue_stalled", "spool_high", "recent_failures", "worker_errors"):
+        for code in ("quota_exhausted", "transport_unconfigured", "queue_stalled", "spool_high", "recent_failures", "worker_errors", "worker_stalled"):
             lines.append('niura_alert_state{code="%s"} %d' % (code, 1 if code in active_alerts else 0))
         return "\n".join(lines) + "\n"
 
