@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.21.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): exception pada `QueueWorker` dicatat via `NiuraService.record_worker_error`; `/v1/status` `worker` memuat `errors_total`, `last_error`, `last_error_at`; `/metrics` mengekspor `niura_worker_errors_total`.
+- Shutdown daemon lebih rapi: `InboundWorker` di-join (timeout 2 dtk) setelah `QueueWorker` di-join sebelum `server_close`.
+
+### Changed
+
+- 205 stdlib test (test worker errors di status + metrics); docs API/ROADMAP diperbarui.
+
+
 ## [1.20.0] - 2027-01-01
 
 ### Added

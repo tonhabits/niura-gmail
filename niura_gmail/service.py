@@ -142,6 +142,9 @@ class NiuraService:
         self._started_at = float(self.clock())
         self._last_tick: Optional[float] = None
         self._last_result: Optional[Dict[str, Any]] = None
+        self._worker_errors = 0
+        self._last_worker_error: Optional[str] = None
+        self._last_worker_error_at: Optional[float] = None
         self._last_orphan_sweep: Optional[float] = None
         self._inbound_last: Optional[Dict[str, Any]] = None
         self._provider_errors: Dict[str, int] = {"rate_limit_403": 0, "quota_exceeded": 0}
@@ -1162,6 +1165,9 @@ class NiuraService:
             "worker": {
                 "last_tick": _iso(self._last_tick),
                 "last_result": self._last_result,
+                "errors_total": self._worker_errors,
+                "last_error": self._last_worker_error,
+                "last_error_at": _iso(self._last_worker_error_at),
             },
             "provider_errors": dict(self._provider_errors),
             "spool_files": self.spool.count(),
@@ -1184,6 +1190,11 @@ class NiuraService:
         limit = max(1, min(int(limit), 500))
         action_filter = action.strip() if isinstance(action, str) and action.strip() else None
         return {"entries": self.audit.tail(limit, action=action_filter), "limit": limit, "action": action_filter}
+
+    def record_worker_error(self, error_name: str) -> None:
+        self._worker_errors += 1
+        self._last_worker_error = str(error_name)
+        self._last_worker_error_at = float(self.clock())
 
     def uptime(self, now: Optional[float] = None) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
@@ -1306,6 +1317,9 @@ class NiuraService:
                 "# TYPE niura_provider_errors_total counter",
                 'niura_provider_errors_total{kind="rate_limit_403"} %d' % self._provider_errors["rate_limit_403"],
                 'niura_provider_errors_total{kind="quota_exceeded"} %d' % self._provider_errors["quota_exceeded"],
+                "# HELP niura_worker_errors_total Worker tick exceptions",
+                "# TYPE niura_worker_errors_total counter",
+                "niura_worker_errors_total %d" % self._worker_errors,
             ]
         )
         active_alerts = {a["code"] for a in self.alerts(now)}
