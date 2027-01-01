@@ -330,13 +330,19 @@ def cmd_uptime(args: argparse.Namespace, config: Config, base_url: str) -> int:
             _print_uptime_brief(result)
         else:
             _print_json(result)
+        if getattr(args, "fail_on_alert", False) and result.get("alerts"):
+            return 3
         return 0
     code, result = _http_request(config, base_url, "GET", "/v1/uptime")
     if code < 400 and getattr(args, "brief", False):
         _print_uptime_brief(result)
     else:
         _print_json(result)
-    return 0 if code < 400 else 1
+    if code >= 400:
+        return 1
+    if getattr(args, "fail_on_alert", False) and result.get("alerts"):
+        return 3
+    return 0
 
 
 def cmd_audit(args: argparse.Namespace, config: Config, base_url: str) -> int:
@@ -810,6 +816,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_uptime = sub.add_parser("uptime", help="show compact monitor summary (/v1/uptime)")
     p_uptime.add_argument("--direct", action="store_true")
     p_uptime.add_argument("--brief", action="store_true", help="one-line uptime summary")
+    p_uptime.add_argument("--fail-on-alert", action="store_true", help="exit 3 when alerts are present")
 
     p_audit = sub.add_parser("audit", help="show recent metadata-only audit entries")
     p_audit.add_argument("--limit", type=int, default=50)

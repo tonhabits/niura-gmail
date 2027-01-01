@@ -185,7 +185,7 @@ niura-gmail-ctl enqueue --kind request --title "..." --body-file report.md --opt
 niura-gmail-ctl enqueue --wait --timeout 60 --kind request --title "..." --body "..."   # flush + wait until sent/failed
 niura-gmail-ctl status
 niura-gmail-ctl quota
-niura-gmail-ctl uptime   # add --brief for a one-line summary
+niura-gmail-ctl uptime   # add --brief for a one-line summary (--fail-on-alert exits 3)
 niura-gmail-ctl audit --limit 20 --action sent
 niura-gmail-ctl events --status sent --kind request --limit 20
 niura-gmail-ctl flush --max-batches 5
