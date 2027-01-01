@@ -1378,6 +1378,9 @@ class NiuraService:
                 "# HELP niura_worker_stalled Whether the queue worker is stalled",
                 "# TYPE niura_worker_stalled gauge",
                 "niura_worker_stalled %d" % (1 if self._worker_stalled(now) else 0),
+                "# HELP niura_inbound_last_poll_errors Errors reported by the last inbound poll",
+                "# TYPE niura_inbound_last_poll_errors gauge",
+                "niura_inbound_last_poll_errors %d" % int((self._inbound_last or {}).get("errors", 0) or 0),
             ]
         )
         active_alerts = {a["code"] for a in self.alerts(now)}

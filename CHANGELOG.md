@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.46.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): gauge Prometheus `niura_inbound_last_poll_errors` di `/metrics` (nilai `errors` poll inbound terakhir dari `record_inbound_result`), melengkapi `/v1/uptime` inbound.
+- Test inbound assertion gauge (0 -> 2) dan docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.45.0] - 2027-01-01
 
 ### Added
