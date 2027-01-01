@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.41.0] - 2027-01-01
+
+### Changed
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl uptime --brief` (HTTP + `--direct`) kini menampilkan `quota_profile=...`; `/healthz` menambahkan field `quota_profile` — menyamakan konsistensi profil kuota di semua permukaan monitor.
+- Test CLI `uptime --brief` quota_profile + test API `/healthz` quota_profile; docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.40.0] - 2027-01-01
 
 ### Changed

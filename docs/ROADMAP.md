@@ -217,6 +217,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `/v1/status` quota menyertakan `profile`; `status --brief` menampilkan `quota_profile=...`; test + docs.
 
+### v1.41.0 — quota_profile di uptime --brief + /healthz (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `uptime --brief` menampilkan `quota_profile=...`; `/healthz` memuat `quota_profile`; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish

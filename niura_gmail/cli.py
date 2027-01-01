@@ -301,7 +301,7 @@ def _print_uptime_brief(uptime: Dict[str, Any]) -> None:
     alerts = uptime.get("alerts") or []
     tick_age = worker.get("tick_age_s")
     print(
-        "version=%s uptime_s=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s "
+        "version=%s uptime_s=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s quota_profile=%s "
         "alerts=%s worker_errors=%s worker_stalled=%s tick_age_s=%s"
         % (
             uptime.get("version", "?"),
@@ -312,6 +312,7 @@ def _print_uptime_brief(uptime: Dict[str, Any]) -> None:
             uptime.get("failed", "?"),
             quota.get("remaining", "?"),
             quota.get("limit", "?"),
+            quota.get("profile", "-"),
             ",".join(str(a) for a in alerts) if alerts else "none",
             worker.get("errors_total", 0),
             "true" if worker.get("stalled") else "false",
