@@ -20,6 +20,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -137,14 +138,26 @@ def _daemon_alive(config: Config) -> Optional[Dict[str, Any]]:
     return None
 
 
-def cmd_start(args: argparse.Namespace, config: Config) -> int:
+def _start_daemon(
+    config: Config,
+    host: Optional[str] = None,
+    port: Optional[int] = None,
+    transport: Optional[str] = None,
+    wait: float = 10.0,
+) -> Tuple[int, Dict[str, Any]]:
     existing = _daemon_alive(config)
     pid = _read_pid(config)
-    if existing and pid and _pid_alive(pid):
-        _print({"ok": True, "already_running": True, "pid": pid, "url": _base_url(config), "version": existing.get("version")})
-        return 0
-    host = args.host or config.host
-    port = args.port if args.port is not None else config.port
+    if existing:
+        return 0, {
+            "ok": True,
+            "already_running": True,
+            "pid": pid if (pid and _pid_alive(pid)) else None,
+            "url": _base_url(config),
+            "version": existing.get("version"),
+            "transport": existing.get("transport"),
+        }
+    host = host or config.host
+    port = port if port is not None else config.port
     log_path = _log_dir(config) / "daemon.log"
     log_fd = os.open(str(log_path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     try:
@@ -165,8 +178,8 @@ def cmd_start(args: argparse.Namespace, config: Config) -> int:
         "--port",
         str(port),
     ]
-    if args.transport:
-        cmd.extend(["--transport", args.transport])
+    if transport:
+        cmd.extend(["--transport", transport])
     popen_kwargs: Dict[str, Any] = {
         "stdout": log_fd,
         "stderr": log_fd,
@@ -183,7 +196,7 @@ def cmd_start(args: argparse.Namespace, config: Config) -> int:
     finally:
         os.close(log_fd)
     _write_pid(config, proc.pid)
-    deadline = time.time() + float(args.wait)
+    deadline = time.time() + float(wait)
     health = None
     while time.time() < deadline:
         health = _daemon_alive(config)
@@ -193,20 +206,28 @@ def cmd_start(args: argparse.Namespace, config: Config) -> int:
             break
         time.sleep(0.15)
     if not health:
-        _print({"ok": False, "error": "start_failed", "pid": proc.pid, "log": str(log_path)})
-        return 1
-    _print(
-        {
-            "ok": True,
-            "started": True,
-            "pid": proc.pid,
-            "url": _base_url(config),
-            "version": health.get("version"),
-            "transport": health.get("transport"),
-            "log": str(log_path),
-        }
+        return 1, {"ok": False, "error": "start_failed", "pid": proc.pid, "log": str(log_path)}
+    return 0, {
+        "ok": True,
+        "started": True,
+        "pid": proc.pid,
+        "url": _base_url(config),
+        "version": health.get("version"),
+        "transport": health.get("transport"),
+        "log": str(log_path),
+    }
+
+
+def cmd_start(args: argparse.Namespace, config: Config) -> int:
+    code, result = _start_daemon(
+        config,
+        host=args.host,
+        port=args.port,
+        transport=args.transport,
+        wait=float(args.wait),
     )
-    return 0
+    _print(result)
+    return code
 
 
 def cmd_stop(args: argparse.Namespace, config: Config) -> int:
@@ -305,6 +326,109 @@ def cmd_desktop(args: argparse.Namespace, config: Config) -> int:
     from .desktop import run
 
     return run(config)
+
+
+def _home_writable(config: Config) -> Tuple[bool, str]:
+    home = config.home
+    try:
+        existed = home.exists()
+        home.mkdir(parents=True, exist_ok=True)
+        if not existed:
+            try:
+                os.chmod(home, 0o700)
+            except OSError:
+                pass
+        fd, path = tempfile.mkstemp(prefix=".quickstart-", dir=str(home))
+        os.close(fd)
+        os.unlink(path)
+        return True, ""
+    except OSError as exc:
+        return False, "%s: %s" % (type(exc).__name__, str(exc)[:120])
+
+
+def cmd_quickstart(args: argparse.Namespace, config: Config) -> int:
+    python_version = "%d.%d.%d" % sys.version_info[:3]
+    python_ok = sys.version_info >= (3, 9)
+    home_ok, home_err = _home_writable(config)
+    checks: List[Dict[str, Any]] = [
+        {"name": "python", "ok": python_ok, "detail": python_version + (" (>=3.9)" if python_ok else " (need >=3.9)")},
+        {"name": "home", "ok": home_ok, "detail": str(config.home) + ("" if home_ok else " (%s)" % home_err)},
+    ]
+    daemon: Dict[str, Any] = {"running": False, "started": False}
+    existing = _daemon_alive(config)
+    if existing:
+        pid = _read_pid(config)
+        daemon = {
+            "running": True,
+            "started": False,
+            "pid": pid if (pid and _pid_alive(pid)) else None,
+            "version": existing.get("version"),
+            "transport": existing.get("transport"),
+        }
+        checks.append({"name": "daemon", "ok": True, "detail": "already running v%s" % existing.get("version")})
+    elif args.no_start:
+        checks.append({"name": "daemon", "ok": True, "detail": "not running (--no-start)"})
+    else:
+        code, res = _start_daemon(config, wait=float(args.wait))
+        if code == 0 and res.get("ok"):
+            daemon = {
+                "running": True,
+                "started": bool(res.get("started")),
+                "pid": res.get("pid"),
+                "version": res.get("version"),
+                "transport": res.get("transport"),
+                "log": res.get("log"),
+            }
+            checks.append({"name": "daemon", "ok": True, "detail": "started v%s" % res.get("version")})
+        else:
+            daemon = {"running": False, "started": False, "error": res.get("error", "start_failed"), "log": res.get("log")}
+            checks.append({"name": "daemon", "ok": False, "detail": "start failed: %s" % res.get("error", "start_failed")})
+    panel_url = _base_url(config) + "/panel"
+    sample_commands = [
+        'niura-gmail-ctl enqueue --sender "Niura Gmail" --kind request --title "Hello from Niura" --body "Quickstart sample card" --dedupe-key quickstart-hello',
+        "niura-gmail-ctl flush",
+    ]
+    sample_card = {
+        "sender": "Niura Gmail",
+        "kind": "request",
+        "title": "Hello from Niura",
+        "body": "Quickstart sample card",
+        "dedupe_key": "quickstart-hello",
+        "commands": sample_commands,
+    }
+    ok = python_ok and home_ok and all(bool(c["ok"]) for c in checks)
+    result: Dict[str, Any] = {
+        "ok": ok,
+        "version": __version__,
+        "python": python_version,
+        "home": str(config.home),
+        "home_writable": home_ok,
+        "daemon": daemon,
+        "panel": panel_url,
+        "desktop_command": "niura-gmail-desktop",
+        "sample_card": sample_card,
+        "checks": checks,
+        "docs": ["README.md", "docs/USER-GUIDE.md", "docs/APP.md"],
+    }
+    if not ok:
+        result["error"] = "python_too_old" if not python_ok else ("home_not_writable" if not home_ok else "daemon_start_failed")
+    if args.json:
+        _print(result)
+        return 0 if ok else 1
+    print("Niura Gmail quickstart — v%s" % __version__)
+    for check in checks:
+        print("  [%s] %s: %s" % ("ok" if check["ok"] else "FAIL", check["name"], check["detail"]))
+    print("  panel: %s" % panel_url)
+    print("  desktop app: niura-gmail-desktop (native window, no console)")
+    print("  sample card (ready to send):")
+    for command in sample_commands:
+        print("    " + command)
+    print("  docs: README.md · docs/USER-GUIDE.md · docs/APP.md")
+    if not ok:
+        print("Quickstart incomplete: %s" % result.get("error"))
+        return 1
+    print("Quickstart ready.")
+    return 0
 
 
 def cmd_oauth(args: argparse.Namespace, config: Config) -> int:
@@ -728,6 +852,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("desktop", help="open the native desktop app window (no console)")
 
+    p_qs = sub.add_parser("quickstart", help="check setup, start daemon, print panel URL + ready sample card")
+    p_qs.add_argument("--no-start", action="store_true", help="skip starting the daemon")
+    p_qs.add_argument("--wait", type=float, default=10.0, help="seconds to wait for daemon startup")
+    p_qs.add_argument("--json", action="store_true", help="print machine-readable JSON")
+
     p_oauth = sub.add_parser("oauth", help="connect Gmail via native OAuth (Desktop flow)")
     oauth_sub = p_oauth.add_subparsers(dest="oauth_action", required=True)
     p_os = oauth_sub.add_parser("start", help="run consent flow and write token file")
@@ -836,6 +965,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "daemon": cmd_daemon,
         "panel": cmd_panel,
         "desktop": cmd_desktop,
+        "quickstart": cmd_quickstart,
         "oauth": cmd_oauth,
         "versions": cmd_versions,
         "spool": cmd_spool,

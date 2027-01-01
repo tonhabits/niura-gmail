@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.54.0] - 2027-01-02
+
+### Added
+
+- Produk utama (onboarding Q13): `niura-gmail quickstart [--json|--no-start] [--wait S]` — cek Python ≥3.9 dan `$NIURA_HOME` writable, auto-start daemon bila belum jalan, cetak panel URL + `niura-gmail-desktop` + kartu contoh siap kirim (`niura-gmail-ctl enqueue ... --dedupe-key quickstart-hello` + `niura-gmail-ctl flush`; tidak pernah mengirim otomatis); `--json` untuk skrip, `--no-start` untuk inspeksi tanpa start. Refactor internal `_start_daemon()` dipakai `start` + `quickstart`.
+- Tes: 224 stdlib tests (baru 2 tes quickstart di `tests/test_app.py`).
+- Dokumentasi visual diperbarui ke v1.53.0: `docs/assets/panel.png` (logo + favicon live), `docs/assets/status-terminal.png` (output live v1.53.0), `docs/assets/desktop-app.png` (screenshot jendela GTK/WebKit2 nyata dengan ikon); README Visual tour menampilkan desktop app; `ops/release_smoke.py` mewajibkan `docs/assets/desktop-app.png` di arsip Linux + Windows.
+- `docs/QUALITY.md` Q13 PASS + evidence log; docs/APP.md/USER-GUIDE/INSIGHTS/README diperbarui.
+
 ## [1.53.0] - 2027-01-02
 
 ### Added

@@ -11,6 +11,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - README visual: `docs/assets/flow.svg`, `status-terminal.png`, `panel.png`, `demo.gif`, `demo.webm`, ikon; `docs/QUALITY.md` Q10/Q11/Q12 PASS; `docs/INSIGHTS.md` catatan domain desktop.
 - Verifikasi: `ops/desktop_smoke.py` di CI + release smoke (`--require-desktop-gui`), arsip Linux/Windows memuat ikon/desktop/QUALITY/semua aset visual.
 
+### v1.54.0 — guided quickstart + refresh visual README (2027-01-02)
+
+- Produk utama (onboarding Q13): `niura-gmail quickstart [--json|--no-start]` cek Python/home, start daemon, cetak panel URL + sample card siap kirim (tidak mengirim otomatis); refactor `_start_daemon()`; 2 tes baru.
+- Visual: `panel.png` live v1.53.0 (logo + favicon), `status-terminal.png` v1.53.0, `desktop-app.png` (jendela GTK/WebKit2 nyata) ditampilkan di README Visual tour + diwajibkan di arsip rilis; `docs/QUALITY.md` Q13 PASS + evidence.
+
 ### v1.0.0 — Gmail-native core (2026-12-30)
 
 - Python stdlib + SQLite WAL daemon (`niura-gmaild`) on `127.0.0.1:8790`.
