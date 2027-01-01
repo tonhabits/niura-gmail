@@ -1136,17 +1136,26 @@ class NiuraService:
                     "message": "worker tick exceptions in the last 15 minutes (%d total)" % self._worker_errors,
                 }
             )
-        if self._last_tick is not None:
+        if self._worker_stalled(now):
             stale_after = max(60.0, self.config.tick_seconds * 10.0)
-            if now - self._last_tick > stale_after:
-                out.append(
-                    {
-                        "code": "worker_stalled",
-                        "severity": "critical",
-                        "message": "worker last tick older than %ds" % int(stale_after),
-                    }
-                )
+            out.append(
+                {
+                    "code": "worker_stalled",
+                    "severity": "critical",
+                    "message": "worker last tick older than %ds" % int(stale_after),
+                }
+            )
         return out
+
+    def _worker_tick_age(self, now: float) -> Optional[float]:
+        if self._last_tick is None:
+            return None
+        return round(max(0.0, now - self._last_tick), 3)
+
+    def _worker_stalled(self, now: float) -> bool:
+        if self._last_tick is None:
+            return False
+        return (now - self._last_tick) > max(60.0, self.config.tick_seconds * 10.0)
 
     def _last_failure_within(self, now: float, window: float) -> bool:
         with self.db.connect() as conn:
@@ -1190,6 +1199,8 @@ class NiuraService:
                 "errors_total": self._worker_errors,
                 "last_error": self._last_worker_error,
                 "last_error_at": _iso(self._last_worker_error_at),
+                "tick_age_s": self._worker_tick_age(now),
+                "stalled": self._worker_stalled(now),
             },
             "provider_errors": dict(self._provider_errors),
             "spool_files": self.spool.count(),
@@ -1248,11 +1259,8 @@ class NiuraService:
                 "errors_total": self._worker_errors,
                 "last_error": self._last_worker_error,
                 "last_error_at": _iso(self._last_worker_error_at),
-                "tick_age_s": round(max(0.0, now - self._last_tick), 3) if self._last_tick is not None else None,
-                "stalled": bool(
-                    self._last_tick is not None
-                    and now - self._last_tick > max(60.0, self.config.tick_seconds * 10.0)
-                ),
+                "tick_age_s": self._worker_tick_age(now),
+                "stalled": self._worker_stalled(now),
             },
             "inbound": {
                 "last_poll_source": last_poll.get("source"),
@@ -1354,8 +1362,7 @@ class NiuraService:
                 "niura_worker_errors_total %d" % self._worker_errors,
                 "# HELP niura_worker_last_tick_age_seconds Seconds since the worker last completed a tick",
                 "# TYPE niura_worker_last_tick_age_seconds gauge",
-                "niura_worker_last_tick_age_seconds %.3f"
-                % (max(0.0, now - self._last_tick) if self._last_tick is not None else 0.0),
+                "niura_worker_last_tick_age_seconds %.3f" % (self._worker_tick_age(now) or 0.0),
             ]
         )
         active_alerts = {a["code"] for a in self.alerts(now)}

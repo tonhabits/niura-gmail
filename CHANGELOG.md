@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.31.0] - 2027-01-01
+
+### Changed
+
+- Produk utama (daemon/CLI/reliabilitas): `/v1/status` `worker` kini memuat `tick_age_s` + `stalled`; helper bersama `_worker_tick_age`/`_worker_stalled` dipakai oleh status, `/v1/uptime`, alert, dan metrics; `status --brief` membaca langsung dari `/v1/status` tanpa panggilan `/v1/uptime` terpisah.
+- 209 stdlib test (assertion `/v1/status` worker `tick_age_s`/`stalled`); docs API/ROADMAP diperbarui.
+
+
 ## [1.30.0] - 2027-01-01
 
 ### Changed
