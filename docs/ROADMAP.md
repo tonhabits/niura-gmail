@@ -149,6 +149,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl doctor` membaca `/v1/uptime` dan melaporkan check `worker` (errors_total/last_error) + `uptime` (transport_ready/pending/failed/alerts); `status --brief` mencetak ringkasan satu baris (version, transport, pending/failed, quota, alerts, worker_errors).
 
+### v1.24.0 — CLI flush --wait --timeout (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl flush --wait --timeout N [--interval S]` melakukan flush lalu polling `/v1/status` (HTTP) atau loop `process_once` (direct) sampai pending 0 / timeout; output `waited`, `pending`, `failed`, `timed_out`, `flush`.
+
 ## Next
 
 ### v2.0 — Scale & polish

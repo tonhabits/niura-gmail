@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.24.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl flush --wait --timeout N [--interval S]` — flush lalu polling sampai antrean pending 0 atau timeout; melaporkan `waited`, `pending`, `failed`, `timed_out`, `flush`; bekerja untuk HTTP maupun `--direct`.
+
+### Changed
+
+- 206 stdlib test (test `flush --direct --wait --timeout`); docs README/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.23.0] - 2027-01-01
 
 ### Added
