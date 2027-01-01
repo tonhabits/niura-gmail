@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.45.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): gauge Prometheus `niura_worker_stalled` (1 bila worker stalled, 0 bila tidak) di `/metrics`, melengkapi `niura_worker_errors_total` dan `niura_worker_last_tick_age_seconds`.
+- Test hardening assertion gauge `niura_worker_stalled` (0 -> 1 saat stalled -> 0 setelah tick) dan docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.44.0] - 2027-01-01
 
 ### Added

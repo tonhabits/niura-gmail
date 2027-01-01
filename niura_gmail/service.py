@@ -1375,6 +1375,9 @@ class NiuraService:
                 "# HELP niura_worker_last_tick_age_seconds Seconds since the worker last completed a tick",
                 "# TYPE niura_worker_last_tick_age_seconds gauge",
                 "niura_worker_last_tick_age_seconds %.3f" % (self._worker_tick_age(now) or 0.0),
+                "# HELP niura_worker_stalled Whether the queue worker is stalled",
+                "# TYPE niura_worker_stalled gauge",
+                "niura_worker_stalled %d" % (1 if self._worker_stalled(now) else 0),
             ]
         )
         active_alerts = {a["code"] for a in self.alerts(now)}
