@@ -173,6 +173,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `/v1/uptime` `worker` memuat `tick_age_s` dan `stalled`; check `worker` di doctor memberi warn bila stalled (`tick_age_s` + `errors_total`); test assertion uptime + alert window.
 
+### v1.30.0 — status --brief includes worker_stalled + tick_age_s (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl status --brief` (HTTP dan `--direct`) menampilkan `worker_stalled` dan `tick_age_s` dari `/v1/uptime`; test assertion + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish

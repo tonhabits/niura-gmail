@@ -81,7 +81,7 @@ python3 bin/niura-gmail-ctl enqueue --sender "Capy Agent · niura-gmail-core(1)"
 
 # 3. Look at the queue and flush explicitly
 python3 bin/niura-gmail-ctl status
-niura-gmail-ctl status --brief   # one-line summary incl. worker_errors
+niura-gmail-ctl status --brief   # one-line summary incl. worker_errors, worker_stalled, tick_age_s
 python3 bin/niura-gmail-ctl quota
 python3 bin/niura-gmail-ctl flush
 ```

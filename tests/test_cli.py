@@ -117,6 +117,8 @@ class DirectCliTests(CliTestBase):
         self.assertEqual(code_sb, 0, err_sb)
         self.assertIn("version=", out_sb)
         self.assertIn("worker_errors=", out_sb)
+        self.assertIn("worker_stalled=false", out_sb)
+        self.assertIn("tick_age_s=", out_sb)
         self.assertIn("pending=0", out_sb)
 
         code_d, out_d, err_d = self.run_cli(["doctor", "--json"])
