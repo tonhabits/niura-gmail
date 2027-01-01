@@ -195,7 +195,12 @@ Purge zero-fills and deletes every pending spool file, marks those events
 `quota_exhausted`, `transport_unconfigured`, `queue_stalled`, `spool_high`,
 `recent_failures`. Metrics: `GET /metrics` (`niura_queue_events`,
 `niura_quota_*`, `niura_spool_*`, `niura_alert_state`, latency/timestamps).
-`niura-gmail doctor` checks permissions, storage, transport, daemon and disk.
+`GET /v1/uptime` (or `niura-gmail-ctl uptime`) gives a compact monitor summary
+(version, uptime, transport, profile, queue, quota, alerts, provider errors,
+last inbound poll). `niura-gmail doctor` checks permissions, storage, transport,
+daemon and disk. For long-running maintenance see the post-deadline routine in
+`docs/OPERATIONS.md` (weekly `ops/audit-zdr.sh`, resilience/load/oauth checks,
+audit retention via `NIURA_AUDIT_RETENTION_DAYS`).
 Full playbook: `docs/OPERATIONS.md`.
 
 ## 9b. Docker & Windows Task Scheduler

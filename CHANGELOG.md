@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.20.0] - 2027-01-01
+
+### Added
+
+- `docs/OPERATIONS.md`: bagian **Post-deadline / long-running maintenance** — monitor `/v1/uptime` + `/healthz`, audit ZDR mingguan (`ops/audit-zdr.sh`), verifikasi berkala (resilience/load/oauth/uptime), retensi audit (`NIURA_AUDIT_RETENTION_DAYS`), profil kuota, dan panel.
+- `docs/USER-GUIDE.md`: ringkasan monitoring `/v1/uptime` (`niura-gmail-ctl uptime`) + rujukan rutinitas pemeliharaan.
+
+### Changed
+
+- Tidak ada perubahan kode produk; 204 stdlib test; rilis dokumentasi pemeliharaan + artefak rilis baru.
+
+
 ## [1.19.0] - 2026-12-31
 
 ### Added
