@@ -11,6 +11,14 @@
 - **Pluggable transports.** Apps Script web-app fallback ships in Phase 1; Gmail API OAuth (`users.messages.send` with native threading + labels) lands in Phase 2.
 - **Licensed Apache-2.0.** Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+<p align="center">
+  <img src="docs/assets/icon-256.png" alt="Niura Gmail icon" width="112" height="112">
+</p>
+
+![Niura Gmail pipeline animation: enqueue → priority queue → quota governor → Gmail API → ZDR shred](docs/assets/demo.gif)
+
+*Animated overview of a card's path through Niura Gmail (`docs/assets/demo.gif`, 298 KB); short clip: [docs/assets/demo.webm](docs/assets/demo.webm). Icon: [docs/assets/icon.svg](docs/assets/icon.svg) · PNG 256/512 · Windows `.ico` in `docs/assets/`.*
+
 ## Deterministic app (`niura-gmail`)
 
 `niura-gmail` is a self-managing deterministic app on top of the daemon:
