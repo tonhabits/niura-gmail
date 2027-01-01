@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.38.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--brief` pada `niura-gmail-ctl quota` dan `niura-gmail-ctl uptime` (HTTP + `--direct`) — `quota --brief` mencetak `quota=remaining/limit used=... day=... profile=... exhausted=...`; `uptime --brief` mencetak satu baris `version=... uptime_s=... transport=... transport_ready=... pending=... failed=... quota=... alerts=... worker_errors=... worker_stalled=... tick_age_s=...`.
+- Test CLI `quota --brief` + `uptime --brief` dan docs OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.37.0] - 2027-01-01
 
 ### Added

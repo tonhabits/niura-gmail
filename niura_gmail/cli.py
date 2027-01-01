@@ -280,12 +280,58 @@ def cmd_status(args: argparse.Namespace, config: Config, base_url: str) -> int:
     return 0
 
 
+def _print_quota_brief(quota: Dict[str, Any]) -> None:
+    print(
+        "quota=%s/%s used=%s day=%s profile=%s exhausted=%s"
+        % (
+            quota.get("remaining", "?"),
+            quota.get("limit", "?"),
+            quota.get("used", "?"),
+            quota.get("day", "?"),
+            quota.get("profile", "-"),
+            "true" if quota.get("exhausted") else "false",
+        )
+    )
+
+
+def _print_uptime_brief(uptime: Dict[str, Any]) -> None:
+    quota = uptime.get("quota") or {}
+    worker = uptime.get("worker") or {}
+    alerts = uptime.get("alerts") or []
+    tick_age = worker.get("tick_age_s")
+    print(
+        "version=%s uptime_s=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s "
+        "alerts=%s worker_errors=%s worker_stalled=%s tick_age_s=%s"
+        % (
+            uptime.get("version", "?"),
+            uptime.get("uptime_s", "?"),
+            uptime.get("transport", "?"),
+            "true" if uptime.get("transport_ready") else "false",
+            uptime.get("pending", "?"),
+            uptime.get("failed", "?"),
+            quota.get("remaining", "?"),
+            quota.get("limit", "?"),
+            ",".join(str(a) for a in alerts) if alerts else "none",
+            worker.get("errors_total", 0),
+            "true" if worker.get("stalled") else "false",
+            "%.3f" % tick_age if isinstance(tick_age, (int, float)) else "-",
+        )
+    )
+
+
 def cmd_uptime(args: argparse.Namespace, config: Config, base_url: str) -> int:
     if args.direct:
-        _print_json({"ok": True, **NiuraService(config).uptime()})
+        result = {"ok": True, **NiuraService(config).uptime()}
+        if getattr(args, "brief", False):
+            _print_uptime_brief(result)
+        else:
+            _print_json(result)
         return 0
     code, result = _http_request(config, base_url, "GET", "/v1/uptime")
-    _print_json(result)
+    if code < 400 and getattr(args, "brief", False):
+        _print_uptime_brief(result)
+    else:
+        _print_json(result)
     return 0 if code < 400 else 1
 
 
@@ -318,11 +364,19 @@ def cmd_events(args: argparse.Namespace, config: Config, base_url: str) -> int:
 def cmd_quota(args: argparse.Namespace, config: Config, base_url: str) -> int:
     if args.direct:
         service = NiuraService(config)
-        _print_json(service.quota.snapshot(service.clock()).to_dict())
+        quota = service.quota.snapshot(service.clock()).to_dict()
+        if getattr(args, "brief", False):
+            _print_quota_brief(quota)
+        else:
+            _print_json(quota)
         return 0
     code, result = _http_request(config, base_url, "GET", "/v1/quota")
     if code < 400:
-        _print_json(result.get("quota", result))
+        quota = result.get("quota", result)
+        if getattr(args, "brief", False):
+            _print_quota_brief(quota)
+        else:
+            _print_json(quota)
         return 0
     _print_json(result)
     return 1
@@ -746,9 +800,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_quota = sub.add_parser("quota", help="show quota usage for the current quota day")
     p_quota.add_argument("--direct", action="store_true")
+    p_quota.add_argument("--brief", action="store_true", help="one-line quota summary")
 
     p_uptime = sub.add_parser("uptime", help="show compact monitor summary (/v1/uptime)")
     p_uptime.add_argument("--direct", action="store_true")
+    p_uptime.add_argument("--brief", action="store_true", help="one-line uptime summary")
 
     p_audit = sub.add_parser("audit", help="show recent metadata-only audit entries")
     p_audit.add_argument("--limit", type=int, default=50)
