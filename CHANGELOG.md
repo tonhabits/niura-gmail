@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.26.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl replay --wait --timeout N [--interval S]` — replay event failed/deferred, flush, lalu polling sampai pending 0 atau timeout; melaporkan `waited`, `pending`, `failed`, `timed_out`, `replay`, `flush`; bekerja untuk HTTP maupun `--direct`.
+
+### Changed
+
+- 208 stdlib test (test `replay --direct --wait --timeout`); docs README/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.25.0] - 2027-01-01
 
 ### Added

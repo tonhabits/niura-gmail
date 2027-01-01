@@ -157,6 +157,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): alert critical `worker_stalled` bila tick terakhir worker lebih tua dari `max(60 dtk, 10 * NIURA_TICK_SECONDS)` setelah tick pertama; metrik `niura_worker_last_tick_age_seconds` + `niura_alert_state{code="worker_stalled"}`; test window/ambang.
 
+### v1.26.0 — CLI replay --wait --timeout (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl replay --wait --timeout N [--interval S]` me-replay event failed/deferred, memicu flush, lalu polling sampai pending 0 / timeout; output `waited`, `pending`, `failed`, `timed_out`, `replay`, `flush`.
+
 ## Next
 
 ### v2.0 — Scale & polish
