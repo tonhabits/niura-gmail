@@ -18,6 +18,7 @@ from .db import Database
 from .quota import QuotaGovernor, next_reset
 from .render import norm_option, render_digest, render_email
 from .spool import Spool
+from .spool_crypto import SpoolDecryptError
 from .transport import (
     PermanentTransportError,
     QuotaExceededError,
@@ -128,7 +129,7 @@ class NiuraService:
         self.config.validate()
         self.clock = clock or time.time
         self.db = Database(config.db_path)
-        self.spool = Spool(config.spool_dir)
+        self.spool = Spool(config.spool_dir, key=config.spool_key() if config.spool_key_file else None)
         self.audit = AuditLog(
             config.audit_log,
             max_bytes=config.audit_max_bytes,
@@ -512,13 +513,19 @@ class NiuraService:
         failed = 0
         for ev in events:
             payload = None
+            error_code = "spool_missing"
             if ev.get("spool_name") and self.spool.exists(ev["spool_name"]):
                 try:
                     payload = self.spool.read(ev["spool_name"])
+                except SpoolDecryptError:
+                    payload = None
+                    error_code = "spool_decrypt_failed"
                 except Exception:
                     payload = None
             if not isinstance(payload, dict):
-                self._fail_event(ev, now, "spool_missing")
+                if error_code == "spool_decrypt_failed" and ev.get("spool_name"):
+                    self.spool.shred(ev["spool_name"])
+                self._fail_event(ev, now, error_code)
                 failed += 1
                 continue
             loaded.append((ev, payload))
@@ -1366,6 +1373,9 @@ class NiuraService:
                 "# HELP niura_spool_bytes Bytes currently held in the ZDR spool",
                 "# TYPE niura_spool_bytes gauge",
                 "niura_spool_bytes %d" % self.spool.total_bytes(),
+                "# HELP niura_spool_encrypted Whether the ZDR spool is encrypted at rest (1) or plaintext 0600 (0)",
+                "# TYPE niura_spool_encrypted gauge",
+                "niura_spool_encrypted %d" % (1 if self.spool.encrypted else 0),
                 "# HELP niura_transport_info Active delivery transport",
                 "# TYPE niura_transport_info gauge",
                 'niura_transport_info{transport="%s"} 1' % self.transport_name,

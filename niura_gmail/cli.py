@@ -582,6 +582,21 @@ def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
         add("spool_dir", "fail", type(exc).__name__)
 
     try:
+        if config.spool_key_file:
+            key_path = Path(config.spool_key_file).expanduser()
+            mode = stat.S_IMODE(os.stat(str(key_path)).st_mode)
+            config.spool_key()
+            add(
+                "spool_encryption",
+                "ok" if mode == 0o600 else "warn",
+                "enabled key=%s mode=%04o" % (key_path.name, mode),
+            )
+        else:
+            add("spool_encryption", "info", "disabled (plaintext spool 0600)")
+    except Exception as exc:
+        add("spool_encryption", "fail", type(exc).__name__)
+
+    try:
         audit = AuditLog(config.audit_log)
         mode = stat.S_IMODE(os.stat(str(audit.path)).st_mode)
         add(

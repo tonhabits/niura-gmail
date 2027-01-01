@@ -7,7 +7,7 @@
 - **Priority lanes.** `request` (30) > `report` (20) > `summary` (10), FIFO within a lane.
 - **Idempotent.** `dedupe_key` makes every enqueue safe to retry.
 - **Digest batching.** When the queue exceeds the remaining budget (or the quota day is near exhaustion), several cards are merged into one anchored digest email.
-- **ZDR by design.** Payload lives only in a temporary `0600` spool and is overwritten with zeros + unlinked after send; the audit log is metadata only (SHA-256, size, status, time).
+- **ZDR by design.** Payload lives only in a temporary `0600` spool and is overwritten with zeros + unlinked after send; the audit log is metadata only (SHA-256, size, status, time). Optional at-rest spool encryption (`NIURA_SPOOL_KEY_FILE`, AES-256-CTR + HMAC-SHA256 encrypt-then-MAC) is available for queued payloads.
 - **Pluggable transports.** Apps Script web-app fallback ships in Phase 1; Gmail API OAuth (`users.messages.send` with native threading + labels) lands in Phase 2.
 - **Licensed Apache-2.0.** Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -133,7 +133,7 @@ python3 bin/niura-gmail-ctl quota   # add --brief for a one-line summary
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (229 tests, stdlib `unittest`, no network):
+Run the whole test suite (237 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -264,6 +264,7 @@ niura-gmail-ctl doctor --brief  # one-line summary for cron/logs (--fail-on-warn
 | `NIURA_POLL_SECONDS` | `60` | Inbound poll interval in the daemon. |
 | `NIURA_POLL_QUERY` | unread Niura labels | Gmail search query for inbound replies. |
 | `NIURA_MAX_SPOOL_FILES` / `NIURA_MAX_SPOOL_BYTES` | `5000` / `128 MiB` | Spool capacity limits (`429 spool_full`). |
+| `NIURA_SPOOL_KEY_FILE` | _(empty = plaintext 0600)_ | Optional at-rest spool encryption (AES-256-CTR + HMAC-SHA256; key file 0600 ≥32 bytes/64 hex); tamper → `spool_decrypt_failed` + shred. |
 | `NIURA_AUDIT_MAX_BYTES` / `NIURA_AUDIT_BACKUPS` / `NIURA_AUDIT_RETENTION_DAYS` | `1048576` / `3` / `0` | Audit log rotation + time-based pruning of rotated backups (0 = off). |
 | `NIURA_STALL_SECONDS` | `600` | Age threshold for the `queue_stalled` alert. |
 | `NIURA_WEBAPP_URL` / `NIURA_WEBAPP_TOKEN` | — | Apps Script endpoint + token (or `GMAIL_WEBAPP_URL` in `~/.capy/mail.env`). |
