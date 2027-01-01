@@ -1030,6 +1030,10 @@ class NiuraService:
             "inbound": {
                 "router_configured": bool(self.config.router_webhook),
                 "last_poll": self._inbound_last,
+                "last_poll_errors": int((self._inbound_last or {}).get("errors", 0) or 0),
+                "last_poll_age_s": round(max(0.0, now - self._inbound_last_epoch), 3)
+                if self._inbound_last_epoch is not None
+                else None,
             },
             "profile": self.config.profile or None,
             "oauth_configured": bool(getattr(self.config, "oauth_token_path", "") and Path(self.config.oauth_token_path).expanduser().is_file()),
@@ -1181,6 +1185,10 @@ class NiuraService:
             "inbound": {
                 "router_configured": bool(self.config.router_webhook),
                 "last_poll": self._inbound_last,
+                "last_poll_errors": int((self._inbound_last or {}).get("errors", 0) or 0),
+                "last_poll_age_s": round(max(0.0, now - self._inbound_last_epoch), 3)
+                if self._inbound_last_epoch is not None
+                else None,
             },
             "profile": self.config.profile or None,
             "queue": {
