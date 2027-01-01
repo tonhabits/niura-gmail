@@ -22,6 +22,7 @@ Run as a systemd user unit (`ops/systemd/niura-gmaild.service`) or directly with
 - `niura-gmail-ctl doctor` also checks `/v1/uptime` (`uptime` check: transport_ready/pending/failed/alerts) and worker errors (`worker` check).
 - `niura-gmail-ctl flush --wait --timeout 60` flushes then polls until pending is 0 (or timeout), reporting `pending`, `failed`, `timed_out`, and the initial flush result; works with HTTP and `--direct`.
 - `niura-gmail-ctl replay --wait --timeout 60` replays failed/deferred events, triggers a flush, then polls until pending is 0 (or timeout), reporting `pending`, `failed`, `timed_out`, `replay`, and `flush`; works with HTTP and `--direct`.
+- `niura-gmail-ctl enqueue --wait --timeout 60` (also `mail`) enqueues, triggers a flush, then polls until the event is `sent`/`failed` or timeout, reporting `event_id`, `status`, `attempts`, `last_error`, `pending`, `timed_out`, and `enqueue`; works with HTTP and `--direct`.
 - `GET /metrics` — Prometheus text: queue gauges, quota, spool, uptime, daemon start time, oldest pending age, last tick/sent timestamps, `niura_alert_state{code=...}`, HTTP request counters.
 
 ### Alert codes
