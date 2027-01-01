@@ -529,10 +529,13 @@ def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
         if code == 200 and up.get("ok"):
             worker = up.get("worker") or {}
             errors_total = int(worker.get("errors_total", 0))
-            if errors_total:
+            stalled = bool(worker.get("stalled"))
+            if stalled:
+                add("worker", "warn", "stalled tick_age_s=%s errors_total=%d" % (worker.get("tick_age_s"), errors_total))
+            elif errors_total:
                 add("worker", "warn", "errors_total=%d last_error=%s" % (errors_total, worker.get("last_error")))
             else:
-                add("worker", "ok", "errors_total=0")
+                add("worker", "ok", "errors_total=0 stalled=false")
             pending = int(up.get("pending", 0))
             failed = int(up.get("failed", 0))
             alerts = up.get("alerts") or []
