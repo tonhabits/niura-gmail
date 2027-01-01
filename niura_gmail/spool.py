@@ -7,25 +7,38 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from .spool_crypto import MAGIC, SpoolDecryptError, decrypt, encrypt
+
 
 class Spool:
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, key: Optional[bytes] = None):
         self.dir = Path(directory)
+        self.key = key
         self.dir.mkdir(parents=True, exist_ok=True)
         try:
             os.chmod(self.dir, 0o700)
         except OSError:
             pass
 
+    @property
+    def encrypted(self) -> bool:
+        return self.key is not None
+
     def write(self, event_id: str, payload: Dict[str, Any]) -> Tuple[str, int, str]:
         data = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        name = "%s.json" % event_id
+        digest = hashlib.sha256(data).hexdigest()
+        if self.key is not None:
+            blob = encrypt(data, self.key, event_id)
+            name = "%s.enc" % event_id
+        else:
+            blob = data
+            name = "%s.json" % event_id
         target = self.dir / name
         tmp = self.dir / (".%s.tmp" % event_id)
         fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
             os.fchmod(fd, 0o600)
-            view = memoryview(data)
+            view = memoryview(blob)
             offset = 0
             while offset < len(view):
                 offset += os.write(fd, view[offset:])
@@ -37,13 +50,17 @@ class Spool:
             os.chmod(target, 0o600)
         except OSError:
             pass
-        digest = hashlib.sha256(data).hexdigest()
         return digest, len(data), name
 
     def read(self, spool_name: str) -> Dict[str, Any]:
         path = self.dir / spool_name
-        with open(path, "r", encoding="utf-8") as fh:
-            return json.load(fh)
+        raw = path.read_bytes()
+        if raw.startswith(MAGIC):
+            if self.key is None:
+                raise SpoolDecryptError("encrypted spool payload but no key configured")
+            plain = decrypt(raw, self.key)
+            return json.loads(plain.decode("utf-8"))
+        return json.loads(raw.decode("utf-8"))
 
     def exists(self, spool_name: Optional[str]) -> bool:
         if not spool_name:

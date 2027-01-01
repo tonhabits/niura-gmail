@@ -53,6 +53,41 @@ Yang **boleh** tersimpan di mesin Niura (metadata audit saja):
   dan bersihkan manual: `ls ~/.capy/niura/spool` (file yatim = tidak tercantum di kolom
   `spool_name` event berstatus `queued`/`deferred` di `queue.db`).
 
+## Enkripsi spool at-rest opsional (v1.57.0)
+
+Spool tetap `0600` di direktori `0700`, dan setelah kirim/gagal file di-shred
+(zero-fill + fsync + unlink). Untuk mengurangi risiko konten terbaca saat file
+spool masih antre di disk (mis. mesin/backup tanpa enkripsi disk), v1.57.0
+menambahkan enkripsi at-rest **opsional**:
+
+```bash
+openssl rand -hex 32 > ~/.capy/niura/spool.key
+chmod 600 ~/.capy/niura/spool.key
+export NIURA_SPOOL_KEY_FILE=~/.capy/niura/spool.key   # atau tulis di config.env
+```
+
+- Format file: magic `NIURAENC1` + nonce 12 byte + ciphertext AES-256-CTR +
+  tag HMAC-SHA256 32 byte (**encrypt-then-MAC**); file berekstensi `.enc`.
+- Kunci operator: file `0600` berisi 64 hex char atau raw ≥32 byte; kunci
+  diturunkan menjadi `enc_key`/`mac_key` terpisah via HMAC-SHA256 domain
+  separation. Nonce deterministik dari `context` (event id) + SHA-256 plaintext
+  — tidak memakai RNG (sesuai kontrak determinisme).
+- Implementasi murni stdlib (AES-256 diuji terhadap vektor FIPS-197
+  `8ea2b7ca516745bfeafc49904b496089`); tanpa dependensi pip/openssl saat runtime.
+- Kompatibel mundur: file plaintext `.json` lama tetap bisa dibaca saat
+  enkripsi diaktifkan; file baru ditulis `.enc`. Jika `NIURA_SPOOL_KEY_FILE`
+  diisi tetapi file tidak ada/terlalu pendek, config gagal validasi dengan
+  pesan jelas.
+- Tamper/corruption terdeteksi HMAC → event ditandai `failed` dengan
+  `last_error=spool_decrypt_failed` dan file spool di-shred (tidak ada konten
+  tersisa). `GET /metrics` mengekspos `niura_spool_encrypted 0|1`; `doctor`
+  memeriksa mode kunci (`0600`).
+- Shred tetap sama: zero-fill + fsync + unlink. Enkripsi ini melindungi file
+  spool yang masih ada di disk; tidak menggantikan enkripsi disk/LUKS untuk
+  jaminan forensik media fisik. Rotasi kunci manual: ganti file kunci sebelum
+  event baru (event yang masih antre dengan kunci lama harus di-flush dulu;
+  belum ada multi-key envelope).
+
 ## Cara verifikasi (audit mandiri)
 
 1. **Sebelum kirim:** catat daftar file di `~/.capy/niura/spool` dan isi direktori data.

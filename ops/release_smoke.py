@@ -45,6 +45,7 @@ REQUIRED_LINUX = [
     "niura_gmail/daemon.py",
     "niura_gmail/app.py",
     "niura_gmail/desktop.py",
+    "niura_gmail/spool_crypto.py",
     "docs/APP.md",
     "docs/INSIGHTS.md",
     "docs/QUALITY.md",

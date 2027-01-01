@@ -30,7 +30,7 @@ say "repo: $REPO"
 if [ -d "$NIURA_HOME" ]; then
   mode=$(stat -c '%a' "$NIURA_HOME")
   [ "$mode" = "700" ] && check 0 "dir ~/.capy/niura 0700" "mode=$mode" || check 1 "dir ~/.capy/niura 0700" "mode=$mode"
-  for f in "$NIURA_HOME/token.json" "$NIURA_HOME/client_secret.json" "$NIURA_HOME/oauth_pending.json" "$NIURA_HOME/gmail-access.json" "$NIURA_HOME/router.env"; do
+  for f in "$NIURA_HOME/token.json" "$NIURA_HOME/client_secret.json" "$NIURA_HOME/oauth_pending.json" "$NIURA_HOME/gmail-access.json" "$NIURA_HOME/router.env" "$NIURA_HOME/spool.key"; do
     [ -e "$f" ] || continue
     m=$(stat -c '%a' "$f")
     [ "$m" = "600" ] && check 0 "file rahasia 0600: $(basename "$f")" "mode=$m" || check 1 "file rahasia 0600: $(basename "$f")" "mode=$m"

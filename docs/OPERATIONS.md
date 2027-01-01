@@ -34,7 +34,7 @@ Run as a systemd user unit (`ops/systemd/niura-gmaild.service`) or directly with
 | `transport_unconfigured` | warning | No usable transport (missing OAuth token and Apps Script credentials, or transport init error) | Configure `~/.capy/gmail-oauth-token.json` or `NIURA_WEBAPP_URL` + `NIURA_WEBAPP_TOKEN`; run `niura-gmail-ctl doctor`. |
 | `queue_stalled` | critical | Pending events older than `NIURA_STALL_SECONDS` (600) while quota is available and not exhausted | Check daemon logs, transport reachability, and `GET /v1/events?status=deferred`; `niura-gmail-ctl flush` to retry now. |
 | `spool_high` | warning | Spool above 90% of `NIURA_MAX_SPOOL_FILES` or `NIURA_MAX_SPOOL_BYTES` | Investigate stalled delivery or raise limits (disk budget); new sends return `429 spool_full` once full. |
-| `recent_failures` | warning | Events marked `failed` in the last hour | Inspect `last_error` via `/v1/events?status=failed`; fix transport/payload then `niura-gmail-ctl replay --status failed` while spools remain. |
+| `recent_failures` | warning | Events marked `failed` in the last hour | Inspect `last_error` via `/v1/events?status=failed`; fix transport/payload then `niura-gmail-ctl replay --status failed` while spools remain. `spool_decrypt_failed` means an encrypted spool file failed its HMAC check (tampered/corrupted) and was shredded; re-enqueue the card if needed. |
 | `worker_errors` | warning | `QueueWorker` tick exception in the last 15 minutes (`worker.errors_total` > 0) | Inspect `worker.last_error` in `/v1/status` or `/metrics` `niura_worker_errors_total`; check storage/disk/transport health; the worker keeps retrying on the next tick. |
 | `worker_stalled` | critical | Last worker tick older than `max(60s, 10 * NIURA_TICK_SECONDS)` | Worker thread is hung or blocked; check daemon logs, disk/storage latency, and restart the unit if ticks do not resume. Metric: `niura_worker_last_tick_age_seconds`. |
 
@@ -54,6 +54,7 @@ Once the gateway is live, run a light periodic routine (no content is ever store
 ## Capacity limits
 
 - `NIURA_MAX_SPOOL_FILES` (default 5000) and `NIURA_MAX_SPOOL_BYTES` (default 128 MiB): enqueue returns HTTP `429 {"error":"spool_full"}` when exceeded. Slots free automatically after send/fail shred.
+- `NIURA_SPOOL_KEY_FILE` (default empty = plaintext 0600 spool): optional at-rest spool encryption (AES-256-CTR + HMAC-SHA256 encrypt-then-MAC, key file 0600 ≥32 bytes / 64 hex). Files are written as `.enc`; plaintext `.json` files remain readable during migration; tampered payloads fail with `spool_decrypt_failed` and are shredded. See [ZDR.md](ZDR.md). `niura-gmail-ctl doctor` reports the `spool_encryption` check; `GET /metrics` exposes `niura_spool_encrypted`.
 - Payload cap: 2 MiB validated; HTTP body cap 4 MiB (`413`).
 - `NIURA_MAX_ATTEMPTS` (5), `NIURA_BACKOFF_BASE` (30 s), `NIURA_BACKOFF_MAX` (3600 s).
 

@@ -20,7 +20,7 @@ _Terakhir diperbarui: 2026-12-31 (UTC)._
 
 - Untuk gateway email yang dioperasikan sendiri, pengguna peduli pada: (a) tidak ada konten tersimpan setelah kirim; (b) audit hanya metadata; (c) kredensial tidak pernah muncul di log/DB/API.
 - Niura: spool `0600` di-shred (zero-fill + fsync + unlink) setelah kirim/gagal, `audit.log` whitelist field metadata, SQLite tanpa kolom konten, orphan spool sweep ber-TTL (v1.3.0), `audit-zdr.sh` memeriksa semuanya.
-- **Celah yang tersisa** (dari roadmap v2.0): enkripsi spool at-rest opsional dengan kunci operator; retensi audit berbasis waktu sudah tersedia via `NIURA_AUDIT_RETENTION_DAYS` (hanya backup `.N`, default 0 nonaktif) dan didokumentasikan di `docs/OPERATIONS.md` + `docs/ZDR.md`; audit berkala (`ops/audit-zdr.sh`) memeriksa mode file, secret scan repo/log/journal, dan skema SQLite metadata saja — hasil terbaru di `docs/audit-zdr.md`.
+- **Celah yang tersisa** (dari roadmap v2.0): enkripsi spool at-rest opsional dengan kunci operator — **selesai v1.57.0** (`NIURA_SPOOL_KEY_FILE`, AES-256-CTR + HMAC-SHA256 encrypt-then-MAC, nonce deterministik, `.enc`, tamper → `spool_decrypt_failed` + shred, `doctor spool_encryption`, metrik `niura_spool_encrypted`); retensi audit berbasis waktu sudah tersedia via `NIURA_AUDIT_RETENTION_DAYS` (hanya backup `.N`, default 0 nonaktif) dan didokumentasikan di `docs/OPERATIONS.md` + `docs/ZDR.md`; audit berkala (`ops/audit-zdr.sh`) memeriksa mode file (termasuk `spool.key`), secret scan repo/log/journal, dan skema SQLite metadata saja — hasil terbaru di `docs/audit-zdr.md`.
 
 ## 4. Distribusi & adopsi komunitas
 
@@ -37,7 +37,7 @@ _Terakhir diperbarui: 2026-12-31 (UTC)._
 | Prioritas | Item | Alasan |
 | --- | --- | --- |
 | Selesai | Penghitung `provider_errors` + profil Workspace (`NIURA_QUOTA_PROFILE`) + `/v1/uptime` | Dua lapis limit Gmail berbeda penanganannya (§1) |
-| P1 | Opsi enkripsi spool at-rest dengan kunci operator | Celah ZDR yang tersisa (§3) |
+| Selesai (v1.57.0) | Opsi enkripsi spool at-rest dengan kunci operator (`NIURA_SPOOL_KEY_FILE`, AES-256-CTR + HMAC-SHA256) | Celah ZDR yang tersisa (§3) |
 | Selesai | Image GHCR + `install.sh` Linux + audit ZDR berkala | Menurunkan friksi adopsi (§4) |
 | P2 | Formula Homebrew + provenance/attestation rilis | Melanjutkan determinisme ke rantai pasok (§5) |
 

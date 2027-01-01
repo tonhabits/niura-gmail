@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.57.0] - 2027-01-02
+
+### Added
+
+- Produk utama (ZDR P1 — keamanan data antre): enkripsi spool at-rest **opsional** via `NIURA_SPOOL_KEY_FILE` (file kunci `0600`, 64 hex char atau raw ≥32 byte). Format `NIURAENC1` + nonce 12 B + ciphertext **AES-256-CTR** + tag **HMAC-SHA256** (encrypt-then-MAC, pure stdlib, diuji terhadap vektor FIPS-197); file spool terenkripsi berekstensi `.enc`; nonce deterministik dari event context + SHA-256 plaintext (tanpa RNG); file plaintext `.json` lama tetap terbaca (kompatibel mundur).
+- Keamanan integritas: payload terenkripsi yang tamper/corrupt gagal HMAC → event `failed` dengan `last_error=spool_decrypt_failed` dan file spool langsung di-shred; shred tetap zero-fill + fsync + unlink.
+- Observabilitas/operasi: check `spool_encryption` di `niura-gmail-ctl doctor` (mode kunci `0600`, enabled/disabled), metrik Prometheus `niura_spool_encrypted 0|1`, `ops/audit-zdr.sh` memeriksa mode `spool.key`, `ops/release_smoke.py` mewajibkan `niura_gmail/spool_crypto.py`.
+- Tes: 237 stdlib tests (baru `tests/test_spool_crypto.py` 8 tes: vektor FIPS-197, load key hex/raw/short, roundtrip/determinisme/tamper, spool `.enc` + plaintext compat, service encrypted send + audit marker bersih + metrics/doctor, tamper → fail+shred, config key hilang gagal validasi, metrics plaintext 0).
+- Docs: `docs/ZDR.md` bagian enkripsi spool at-rest opsional (format, kunci, kompatibilitas, batasan), `docs/OPERATIONS.md`, `docs/API.md`, `docs/QUALITY.md` Q7 + evidence, `docs/INSIGHTS.md` P1 selesai, README env table.
+
 ## [1.56.0] - 2027-01-02
 
 ### Added
