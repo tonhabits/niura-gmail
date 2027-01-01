@@ -223,12 +223,14 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
     return 0
 
 
-def _print_status_brief(status: Dict[str, Any]) -> None:
+def _print_status_brief(status: Dict[str, Any], worker_extra: Optional[Dict[str, Any]] = None) -> None:
     quota = status.get("quota") or {}
-    worker = status.get("worker") or {}
+    worker = worker_extra if worker_extra is not None else (status.get("worker") or {})
     alerts = [a.get("code") for a in (status.get("alerts") or []) if isinstance(a, dict)]
+    tick_age = worker.get("tick_age_s")
     print(
-        "version=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s alerts=%s worker_errors=%s"
+        "version=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s alerts=%s "
+        "worker_errors=%s worker_stalled=%s tick_age_s=%s"
         % (
             status.get("version", "?"),
             status.get("transport", "?"),
@@ -239,21 +241,31 @@ def _print_status_brief(status: Dict[str, Any]) -> None:
             quota.get("limit", "?"),
             ",".join(str(a) for a in alerts) if alerts else "none",
             worker.get("errors_total", 0),
+            "true" if worker.get("stalled") else "false",
+            "%.3f" % tick_age if isinstance(tick_age, (int, float)) else "-",
         )
     )
 
 
 def cmd_status(args: argparse.Namespace, config: Config, base_url: str) -> int:
     if args.direct:
-        status = {"ok": True, **NiuraService(config).status()}
+        service = NiuraService(config)
+        status = {"ok": True, **service.status()}
         if getattr(args, "brief", False):
-            _print_status_brief(status)
+            _print_status_brief(status, service.uptime().get("worker"))
         else:
             _print_json(status)
         return 0
     code, result = _http_request(config, base_url, "GET", "/v1/status")
     if code < 400 and getattr(args, "brief", False):
-        _print_status_brief(result)
+        worker_extra = None
+        try:
+            code_u, up = _http_request(config, base_url, "GET", "/v1/uptime", timeout=5.0)
+            if code_u < 400 and up.get("ok"):
+                worker_extra = up.get("worker")
+        except (urllib.error.URLError, OSError, TimeoutError):
+            worker_extra = None
+        _print_status_brief(result, worker_extra)
     else:
         _print_json(result)
     return 0 if code < 400 else 1

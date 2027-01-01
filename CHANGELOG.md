@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.30.0] - 2027-01-01
+
+### Changed
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl status --brief` kini memuat `worker_stalled` dan `tick_age_s` (dibaca dari `/v1/uptime` untuk HTTP, langsung untuk `--direct`), melengkapi `worker_errors`.
+- 209 stdlib test (assertion `worker_stalled=false` + `tick_age_s=` pada `status --brief`); docs README/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.29.0] - 2027-01-01
 
 ### Added
