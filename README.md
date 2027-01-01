@@ -7,7 +7,7 @@
 - **Priority lanes.** `request` (30) > `report` (20) > `summary` (10), FIFO within a lane.
 - **Idempotent.** `dedupe_key` makes every enqueue safe to retry.
 - **Digest batching.** When the queue exceeds the remaining budget (or the quota day is near exhaustion), several cards are merged into one anchored digest email.
-- **ZDR by design.** Payload lives only in a temporary `0600` spool and is overwritten with zeros + unlinked after send; the audit log is metadata only (SHA-256, size, status, time). Optional at-rest spool encryption (`NIURA_SPOOL_KEY_FILE`, AES-256-CTR + HMAC-SHA256 encrypt-then-MAC) is available for queued payloads.
+- **ZDR by design.** Payload lives only in a temporary `0600` spool and is overwritten with zeros + unlinked after send; the audit log is metadata only (SHA-256, size, status, time). Optional at-rest spool encryption (`NIURA_SPOOL_KEY_FILE`, AES-256-CTR + HMAC-SHA256 encrypt-then-MAC) is available for queued payloads; its state is visible in `/v1/status` (`spool_encrypted`), `status --brief` (`spool_encrypted=true|false`) and the panel ZDR spool card.
 - **Pluggable transports.** Apps Script web-app fallback ships in Phase 1; Gmail API OAuth (`users.messages.send` with native threading + labels) lands in Phase 2.
 - **Licensed Apache-2.0.** Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -137,7 +137,7 @@ python3 bin/niura-gmail-ctl quota   # add --brief for a one-line summary
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (238 tests, stdlib `unittest`, no network):
+Run the whole test suite (239 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v

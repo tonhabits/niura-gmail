@@ -33,6 +33,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (desktop UX): tombol Versions di header bar → dialog daftar versi terpasang/current + versi daemon + data dir, Switch per versi, Rollback; data aman di `$NIURA_HOME`; helper `_versions_summary`/`_switch_version`/`_rollback_version` + tes data-safety; screenshot header diperbarui.
 
+### v1.59.0 — spool_encrypted visibility everywhere (2027-01-02)
+
+- Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
+
 ### v1.0.0 — Gmail-native core (2026-12-30)
 
 - Python stdlib + SQLite WAL daemon (`niura-gmaild`) on `127.0.0.1:8790`.

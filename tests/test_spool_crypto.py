@@ -5,7 +5,7 @@ import stat
 import unittest
 from pathlib import Path
 
-from niura_gmail.cli import run_doctor
+from niura_gmail.cli import _print_status_brief, _print_uptime_brief, run_doctor
 from niura_gmail.config import Config
 from niura_gmail.service import NiuraService
 from niura_gmail.spool import Spool
@@ -110,6 +110,17 @@ class SpoolCryptoTests(TempDirTestCase):
         raw = (Path(config.spool_dir) / files[0]).read_bytes()
         self.assertNotIn(marker.encode(), raw)
         self.assertIn("niura_spool_encrypted 1", svc.metrics())
+        self.assertTrue(svc.status()["spool_encrypted"])
+        self.assertTrue(svc.info()["spool_encrypted"])
+        self.assertTrue(svc.uptime()["spool_encrypted"])
+        self.assertTrue(svc.spool_status()["encrypted"])
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            _print_status_brief({"ok": True, **svc.status()})
+            _print_uptime_brief({"ok": True, **svc.uptime()})
+        self.assertIn("spool_encrypted=true", out.getvalue())
         out = svc.process_once(now=1000.0)
         self.assertEqual(out["sent_events"], 1)
         self.assertEqual(svc.spool.count(), 0)
@@ -167,6 +178,10 @@ class SpoolCryptoTests(TempDirTestCase):
         svc = NiuraService(config, transport=MockTransport())
         self.assertFalse(svc.spool.encrypted)
         self.assertIn("niura_spool_encrypted 0", svc.metrics())
+        self.assertFalse(svc.status()["spool_encrypted"])
+        self.assertFalse(svc.info()["spool_encrypted"])
+        self.assertFalse(svc.uptime()["spool_encrypted"])
+        self.assertFalse(svc.spool_status()["encrypted"])
         checks = {c["name"]: c for c in run_doctor(config, "http://127.0.0.1:9")["checks"]}
         self.assertEqual(checks["spool_encryption"]["status"], "info")
         self.assertIn("disabled", checks["spool_encryption"]["detail"])

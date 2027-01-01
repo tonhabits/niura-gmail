@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.59.0] - 2027-01-02
+
+### Added
+
+- Produk utama (operator observability): status enkripsi spool at-rest kini terlihat menyeluruh — `/v1/status` + `/v1/info` + `/v1/uptime` memuat `spool_encrypted` boolean; `/v1/spool` memuat `encrypted`; `status --brief` dan `uptime --brief` (HTTP + `--direct`) menambahkan `spool_encrypted=false|true`; panel ZDR spool card menampilkan baris **at-rest encryption** dengan badge `encrypted` / `plaintext 0600`.
+- Tes: 239 stdlib tests (baru `test_panel_spool_encryption_status`; assertion `spool_encrypted` di test API/CLI/spool crypto + brief output encrypted).
+- Docs: API/OPERATIONS/QUALITY/README/ROADMAP diperbarui.
+
 ## [1.58.0] - 2027-01-02
 
 ### Added

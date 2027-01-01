@@ -81,6 +81,8 @@ Skip reasons: `already_sent`, `payload_shredded`.
   "worker": {"last_tick": "2026-12-30T00:00:05Z", "last_result": {"sent_emails": 1, "...": 0}, "errors_total": 0, "last_error": null, "last_error_at": null, "tick_age_s": 4.2, "stalled": false},
   "provider_errors": {"rate_limit_403": 0, "quota_exceeded": 0},
   "spool_files": 0,
+  "spool_bytes": 0,
+  "spool_encrypted": false,
   "time": "2026-12-30T00:00:05Z"
 }
 ```
@@ -117,18 +119,18 @@ Metadata audit terbaru dari `audit.log` (hanya field whitelist, tanpa konten ema
 
 ## GET /v1/uptime
 
-Ringkasan read-only untuk monitor uptime/dashboard: versi, uptime daemon, transport, profil akun & profil kuota, antrean, kuota, alert, provider error, dan status inbound poll terakhir. Tidak memuat payload atau secret.
+Ringkasan read-only untuk monitor uptime/dashboard: versi, uptime daemon, transport, profil akun & profil kuota, antrean, kuota, alert, provider error, status enkripsi spool (`spool_encrypted`), dan status inbound poll terakhir. Tidak memuat payload atau secret.
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.12.0", "uptime_s": 120.5, "transport": "gmail_api", "transport_ready": true, "profile": null, "pending": 0, "failed": 0, "quota": {"profile": "consumer", "limit": 480, "remaining": 468, "day": "2026-12-30", "exhausted": false}, "alerts": [], "alert_count": 0, "provider_errors": {"rate_limit_403": 0, "quota_exceeded": 0}, "worker": {"errors_total": 0, "last_error": null, "last_error_at": null, "tick_age_s": 4.2, "stalled": false}, "inbound": {"last_poll_source": "history", "last_poll_errors": 0, "last_poll_at": "2026-12-30T05:45:00Z", "last_poll_age_s": 120.5}, "time": "2026-12-30T05:47:00Z"}
+{"ok": true, "service": "niura-gmaild", "version": "1.12.0", "uptime_s": 120.5, "transport": "gmail_api", "transport_ready": true, "spool_encrypted": false, "profile": null, "pending": 0, "failed": 0, "quota": {"profile": "consumer", "limit": 480, "remaining": 468, "day": "2026-12-30", "exhausted": false}, "alerts": [], "alert_count": 0, "provider_errors": {"rate_limit_403": 0, "quota_exceeded": 0}, "worker": {"errors_total": 0, "last_error": null, "last_error_at": null, "tick_age_s": 4.2, "stalled": false}, "inbound": {"last_poll_source": "history", "last_poll_errors": 0, "last_poll_at": "2026-12-30T05:45:00Z", "last_poll_age_s": 120.5}, "time": "2026-12-30T05:47:00Z"}
 ```
 
 ## GET /v1/info
 
-Safe runtime summary (no secrets): version, transport, limits (quota, batch, retries, spool, audit incl. `audit_retention_days`, stall), feature flags, inbound/oauth configured booleans.
+Safe runtime summary (no secrets): version, transport, `spool_encrypted`, limits (quota, batch, retries, spool, audit incl. `audit_retention_days`, stall), feature flags, inbound/oauth configured booleans.
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.7.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "quota_profile": "consumer", "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null, "last_poll_errors": 0, "last_poll_age_s": null}, "oauth_configured": true}
+{"ok": true, "service": "niura-gmaild", "version": "1.7.0", "transport": "gmail_api", "transport_ready": true, "spool_encrypted": false, "limits": {"daily_limit": 480, "quota_profile": "consumer", "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null, "last_poll_errors": 0, "last_poll_age_s": null}, "oauth_configured": true}
 ```
 
 ## GET /v1/alerts
@@ -148,7 +150,7 @@ Alert codes: `quota_exhausted` (info), `transport_unconfigured` (warning), `queu
 ## GET /v1/spool
 
 ```json
-{"ok": true, "files": 0, "bytes": 0, "max_files": 5000, "max_bytes": 134217728}
+{"ok": true, "files": 0, "bytes": 0, "max_files": 5000, "max_bytes": 134217728, "encrypted": false}
 ```
 
 ## POST /v1/spool/cleanup

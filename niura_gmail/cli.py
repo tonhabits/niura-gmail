@@ -234,7 +234,7 @@ def _print_status_brief(status: Dict[str, Any]) -> None:
     inbound_age = inbound.get("last_poll_age_s")
     print(
         "version=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s quota_profile=%s quota_day=%s alerts=%s "
-        "worker_errors=%s worker_stalled=%s tick_age_s=%s inbound_errors=%s inbound_age_s=%s"
+        "worker_errors=%s worker_stalled=%s tick_age_s=%s inbound_errors=%s inbound_age_s=%s spool_encrypted=%s"
         % (
             status.get("version", "?"),
             status.get("transport", "?"),
@@ -251,6 +251,7 @@ def _print_status_brief(status: Dict[str, Any]) -> None:
             "%.3f" % tick_age if isinstance(tick_age, (int, float)) else "-",
             inbound.get("last_poll_errors", 0),
             "%.3f" % inbound_age if isinstance(inbound_age, (int, float)) else "-",
+            "true" if status.get("spool_encrypted") else "false",
         )
     )
 
@@ -307,7 +308,7 @@ def _print_uptime_brief(uptime: Dict[str, Any]) -> None:
     tick_age = worker.get("tick_age_s")
     print(
         "version=%s uptime_s=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s quota_profile=%s quota_day=%s "
-        "alerts=%s worker_errors=%s worker_stalled=%s tick_age_s=%s"
+        "alerts=%s worker_errors=%s worker_stalled=%s tick_age_s=%s spool_encrypted=%s"
         % (
             uptime.get("version", "?"),
             uptime.get("uptime_s", "?"),
@@ -323,6 +324,7 @@ def _print_uptime_brief(uptime: Dict[str, Any]) -> None:
             worker.get("errors_total", 0),
             "true" if worker.get("stalled") else "false",
             "%.3f" % tick_age if isinstance(tick_age, (int, float)) else "-",
+            "true" if uptime.get("spool_encrypted") else "false",
         )
     )
 

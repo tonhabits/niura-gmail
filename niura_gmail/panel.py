@@ -219,7 +219,8 @@ async function refresh() {
     banners.innerHTML = al.length ? al.map(alertBanner).join('') : '';
     banners.style.display = al.length ? 'block' : 'none';
     $('spool').innerHTML = row('files', st.spool_files) + row('bytes', st.spool_bytes) +
-      row('max files', st.spool_limits.max_files) + row('max bytes', st.spool_limits.max_bytes);
+      row('max files', st.spool_limits.max_files) + row('max bytes', st.spool_limits.max_bytes) +
+      '<div class="row"><span>at-rest encryption</span>' + badge(!!st.spool_encrypted, st.spool_encrypted ? 'encrypted' : 'plaintext 0600') + '</div>';
     try {
       const lb = await api('/v1/labels');
       $('labels').innerHTML = lb.labels.map((l) => '<div class="row"><span>' + esc(l.name) + '</span>' + badge(l.present, l.present ? 'present' : 'missing') + '</div>').join('') +
