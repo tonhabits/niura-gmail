@@ -386,6 +386,53 @@ class AppDaemonLifecycleTests(AppCliTestBase):
         self.assertEqual(code, 1)
         self.assertEqual(json.loads(out)["error"], "daemon_not_running")
 
+    def test_quickstart_starts_daemon_and_prints_sample(self):
+        started = False
+        try:
+            code, out, err = self.run_app(["--home", str(self.home), "quickstart", "--json", "--wait", "10"])
+            self.assertEqual(code, 0, out + err)
+            data = json.loads(out)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["version"], pkg_version)
+            self.assertTrue(data["home_writable"])
+            self.assertTrue(data["daemon"]["running"])
+            self.assertTrue(data["daemon"]["started"])
+            self.assertEqual(data["daemon"]["version"], pkg_version)
+            started = True
+            self.assertTrue(data["panel"].endswith("/panel"))
+            self.assertEqual(data["desktop_command"], "niura-gmail-desktop")
+            self.assertEqual([c["name"] for c in data["checks"]], ["python", "home", "daemon"])
+            self.assertTrue(all(c["ok"] for c in data["checks"]))
+            self.assertEqual(data["sample_card"]["dedupe_key"], "quickstart-hello")
+            self.assertIn("niura-gmail-ctl enqueue", data["sample_card"]["commands"][0])
+            self.assertIn("niura-gmail-ctl flush", data["sample_card"]["commands"][1])
+            with urllib.request.urlopen(data["panel"], timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+            code, out, _ = self.run_app(["--home", str(self.home), "quickstart", "--json"])
+            self.assertEqual(code, 0)
+            again = json.loads(out)
+            self.assertTrue(again["daemon"]["running"])
+            self.assertFalse(again["daemon"]["started"])
+            code, out, _ = self.run_app(["--home", str(self.home), "stop"])
+            self.assertEqual(code, 0)
+            started = False
+        finally:
+            if started:
+                self.run_app(["--home", str(self.home), "stop"])
+
+    def test_quickstart_human_output_without_start(self):
+        code, out, err = self.run_app(["--home", str(self.home), "quickstart", "--no-start"])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("Niura Gmail quickstart", out)
+        self.assertIn("[ok] python", out)
+        self.assertIn("[ok] home", out)
+        self.assertIn("not running (--no-start)", out)
+        self.assertIn("panel:", out)
+        self.assertIn("niura-gmail-ctl enqueue", out)
+        self.assertIn("niura-gmail-ctl flush", out)
+        self.assertIn("Quickstart ready.", out)
+        self.assertFalse((self.home / "run" / "niura-gmaild.pid").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

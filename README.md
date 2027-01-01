@@ -31,6 +31,10 @@
 
 ![Niura Gmail local control panel: health, quota, queue, alerts, labels, ZDR spool, quota history, audit and events](docs/assets/panel.png)
 
+**Native desktop app** — `niura-gmail-desktop` (GTK3/WebKit2 window, no console, embedded icon):
+
+![Niura Gmail desktop app window showing the local panel and app icon](docs/assets/desktop-app.png)
+
 **Short clip (WebM)** — `docs/assets/demo.webm` (2.2 s, 18 KB):
 
 <video controls muted loop playsinline width="720" src="docs/assets/demo.webm"></video>
@@ -42,6 +46,7 @@
 `niura-gmail` is a self-managing deterministic app on top of the daemon:
 
 ```bash
+./bin/niura-gmail quickstart                  # check setup, start daemon, print panel URL + ready sample card
 ./bin/niura-gmail start                       # background daemon + pidfile/log
 ./bin/niura-gmail status                      # daemon, transport, quota, queue, alerts
 ./bin/niura-gmail panel --start               # local HTML panel at http://127.0.0.1:8790/panel
@@ -91,6 +96,16 @@ curl -s http://127.0.0.1:8790/v1/uptime
 
 See `examples/README.md` for the dependency-free Python client (`examples/client.py`) and agent-framework tool wrapper pattern.
 
+### Guided quickstart
+
+```bash
+./bin/niura-gmail quickstart          # or: niura-gmail quickstart
+./bin/niura-gmail quickstart --json   # machine-readable checks + sample card
+./bin/niura-gmail quickstart --no-start
+```
+
+`quickstart` checks Python (≥3.9) and `$NIURA_HOME` writability, starts the daemon when it is not running, prints the panel URL and desktop launcher, and prints a ready-to-send sample card (`niura-gmail-ctl enqueue ... --dedupe-key quickstart-hello` + `niura-gmail-ctl flush`). It never sends the sample automatically.
+
 ### From source
 
 ```bash
@@ -114,7 +129,7 @@ python3 bin/niura-gmail-ctl quota   # add --brief for a one-line summary
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (222 tests, stdlib `unittest`, no network):
+Run the whole test suite (224 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v

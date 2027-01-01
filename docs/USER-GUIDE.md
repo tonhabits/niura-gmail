@@ -72,9 +72,15 @@ Without a token, Niura falls back to the Apps Script web app when
 ## 3. Start the app
 
 ```bash
+./bin/niura-gmail quickstart   # check setup, start daemon, print panel URL + sample card
 ./bin/niura-gmail start
 ./bin/niura-gmail status
 ```
+
+`quickstart` is the fastest path: it verifies Python and `$NIURA_HOME`, starts
+the daemon if needed, prints the panel URL and a ready-to-send sample card
+(`niura-gmail-ctl enqueue ...` + `niura-gmail-ctl flush`), and never sends the
+sample by itself. Use `--json` for scripts or `--no-start` to skip starting.
 
 Open the local panel at <http://127.0.0.1:8790/panel> to see transport health,
 quota, queue, alerts, Gmail labels, ZDR spool, and recent metadata.

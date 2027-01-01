@@ -22,6 +22,7 @@ Installed via `pip install .` the entrypoints are `niura-gmail`,
 ## App commands
 
 ```bash
+niura-gmail quickstart [--json] [--no-start] [--wait S]  # check setup, start daemon, print panel + ready sample card
 niura-gmail start [--host H] [--port P] [--transport T] [--wait S]
 niura-gmail stop
 niura-gmail restart
@@ -85,6 +86,16 @@ or settings.
 - The first installed version becomes `current`; later installs require
   `--activate` or an explicit `switch`.
 - `rollback` returns to the previous installed version from `history.json`.
+
+## Guided quickstart
+
+`niura-gmail quickstart` is the one-command onboarding path: it checks Python
+≥3.9 and `$NIURA_HOME` writability, starts the daemon when it is not already
+running, prints the panel URL and `niura-gmail-desktop` launcher, and prints a
+ready-to-send sample card (`niura-gmail-ctl enqueue ... --dedupe-key
+quickstart-hello` + `niura-gmail-ctl flush`). The sample is never sent
+automatically. `--json` returns structured checks/daemon/sample data;
+`--no-start` skips daemon startup (useful for CI or inspecting a stopped home).
 
 ## Desktop app
 
