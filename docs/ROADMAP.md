@@ -257,6 +257,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `doctor` menambahkan check `quota` (warn bila exhausted, ok dengan remaining/limit/profile/day); test + docs.
 
+### v1.51.0 — ringkasan inbound di /healthz (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `/healthz` menambahkan `inbound` {`last_poll_errors`, `last_poll_age_s`}; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish

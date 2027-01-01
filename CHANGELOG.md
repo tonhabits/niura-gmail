@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.51.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): `/healthz` kini memuat blok `inbound` {`last_poll_errors`, `last_poll_age_s`} (tanpa detail sensitif), menyamakan monitor liveness tanpa token dengan ringkasan worker.
+- Test API `/healthz` + test inbound assertion blok `inbound` dan docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.50.0] - 2027-01-01
 
 ### Added

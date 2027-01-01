@@ -278,6 +278,8 @@ class PollerHardeningTests(TempDirTestCase):
         svc.record_inbound_result({"checked": 1, "parsed": 0, "forwarded": 0, "skipped": 0, "errors": 2})
         self.assertIn("niura_inbound_last_poll_errors 2", svc.metrics())
         self.assertIn("niura_inbound_last_poll_age_seconds 0.000", svc.metrics())
+        self.assertEqual(svc.healthz()["inbound"]["last_poll_errors"], 2)
+        self.assertEqual(svc.healthz()["inbound"]["last_poll_age_s"], 0.0)
 
 
 class MetadataFirstPollTests(TempDirTestCase):

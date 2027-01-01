@@ -16,7 +16,7 @@ Run as a systemd user unit (`ops/systemd/niura-gmaild.service`) or directly with
 
 ## Health & alerts
 
-- `GET /healthz` — liveness: `ok`, version, uptime, transport, pending/failed counts, quota remaining/day/profile, worker summary (`errors_total`, `tick_age_s`, `stalled`), alert codes.
+- `GET /healthz` — liveness: `ok`, version, uptime, transport, pending/failed counts, quota remaining/day/profile, worker summary (`errors_total`, `tick_age_s`, `stalled`), inbound summary (`last_poll_errors`, `last_poll_age_s`), alert codes.
 - `GET /v1/alerts` — structured alert list (`code`, `severity`, `message`).
 - `GET /v1/status` — queue by status/kind, quota snapshot, batch settings, worker last tick/result/errors, spool files/bytes, alerts. `niura-gmail-ctl status --brief` prints a one-line summary including `quota_profile`, `quota_day`, `worker_errors`, `worker_stalled`, and `tick_age_s`. Add `--fail-on-alert` to exit 3 when `alerts` is non-empty (0 when clear), for HTTP and `--direct`.
 - `niura-gmail-ctl quota --brief` prints one line (`quota=remaining/limit used=... day=... profile=... exhausted=...`); `niura-gmail-ctl uptime --brief` prints one line (version, uptime_s, transport readiness, pending/failed, quota, alerts, worker errors/stalled/tick age). Add `--fail-on-alert` to exit 3 when `alerts` is non-empty.
