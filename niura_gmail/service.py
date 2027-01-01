@@ -1284,6 +1284,11 @@ class NiuraService:
             "failed": by_status["failed"],
             "quota_remaining": snap.remaining,
             "quota_day": snap.day,
+            "worker": {
+                "errors_total": self._worker_errors,
+                "tick_age_s": self._worker_tick_age(now),
+                "stalled": self._worker_stalled(now),
+            },
             "alerts": [a["code"] for a in self.alerts(now)],
         }
 

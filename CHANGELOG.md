@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.35.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): `/healthz` kini memuat blok `worker` (`errors_total`, `tick_age_s`, `stalled`) memakai helper bersama, sehingga monitor/liveness tanpa token dapat melihat kesehatan worker; test assertion healthz + docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.34.0] - 2027-01-01
 
 ### Added

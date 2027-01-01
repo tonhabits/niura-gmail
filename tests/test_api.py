@@ -138,6 +138,10 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(body["service"], "niura-gmaild")
         self.assertEqual(body["transport"], "mock")
         self.assertEqual(body["quota_remaining"], 480)
+        self.assertIn("worker", body)
+        self.assertEqual(body["worker"]["errors_total"], 0)
+        self.assertFalse(body["worker"]["stalled"])
+        self.assertIn("tick_age_s", body["worker"])
 
     def test_send_dedupe_flush_and_status(self):
         code, body, _ = http_json(self.base, "POST", "/v1/send", self.sample(dedupe_key="req-1"))
