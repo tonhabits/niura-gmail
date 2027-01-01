@@ -221,6 +221,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `uptime --brief` menampilkan `quota_profile=...`; `/healthz` memuat `quota_profile`; test + docs.
 
+### v1.42.0 — quota_day di status --brief + uptime --brief (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `quota_day=YYYY-MM-DD` ditampilkan di `status --brief` dan `uptime --brief`; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish
