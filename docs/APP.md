@@ -103,7 +103,18 @@ automatically. `--json` returns structured checks/daemon/sample data;
 experience: it starts the daemon when needed, opens `/panel` inside a native
 GTK3/WebKit2 window titled **Niura Gmail** with the embedded app icon, injects
 the local API token from config so the panel is authenticated immediately, and
-supports F5/Ctrl+R reload and Ctrl+Q quit. Failures never exit silently: the
+supports F5/Ctrl+R reload and Ctrl+Q quit. The native header bar shows
+`desktop v<version> · daemon v<version> · <transport>` and provides:
+
+- **Reload** — reload the embedded panel (same as F5/Ctrl+R);
+- **Copy URL** — copy the local panel URL to the clipboard with header feedback;
+- **Logs** — open a dialog with the tail of `desktop.log` and `daemon.log`;
+- **Restart** — confirm, restart the local daemon through `niura-gmail restart
+  --wait`, update the version subtitle and reload the panel. If the daemon has
+  no live pid file (for example it is managed by systemd), it explains that the
+  service manager should restart it instead of spawning a duplicate.
+
+Every action is written to `desktop.log`. Failures never exit silently: the
 desktop log lives at `$NIURA_HOME/logs/desktop.log` (0600) and an error dialog
 explains what failed (with the daemon log tail on start failure).
 

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import __version__
-from .app import _base_url, _daemon_alive, _log_dir
+from .app import _base_url, _daemon_alive, _log_dir, _pid_alive, _read_pid
 from .config import Config, env_for_profile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -147,7 +147,11 @@ def _load_gtk_webkit():
         except Exception as exc:
             webkit = None
             webkit_error = str(exc)[:160]
-    return Gtk, Gdk, None, webkit, webkit_error
+    try:
+        from gi.repository import GLib
+    except Exception:
+        GLib = None
+    return Gtk, Gdk, GLib, webkit, webkit_error
 
 
 def _show_error(title: str, message: str, logger: logging.Logger) -> None:
@@ -204,6 +208,57 @@ def _find_edge() -> Optional[str]:
     return None
 
 
+def _header_subtitle(health: Optional[Dict[str, Any]]) -> str:
+    daemon_version = (health or {}).get("version") or "offline"
+    transport = (health or {}).get("transport") or "unknown"
+    return "desktop v%s · daemon v%s · %s" % (__version__, daemon_version, transport)
+
+
+def _logs_tail(config: Config, log_path: Path, limit: int = 4000) -> str:
+    parts: List[str] = []
+    for title, path in (("desktop.log", log_path), ("daemon.log", _log_dir(config) / "daemon.log")):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = "(not found)"
+        parts.append("=== %s (%s) ===\n%s" % (title, path, text[-limit:].strip() or "(empty)"))
+    return "\n\n".join(parts)
+
+
+def _restart_daemon(config: Config, logger: logging.Logger, timeout: float = 12.0) -> Dict[str, Any]:
+    pid = _read_pid(config)
+    if not pid or not _pid_alive(pid):
+        logger.warning("restart skipped: no live pid file at %s", config.home / "run" / "niura-gmaild.pid")
+        return {
+            "ok": False,
+            "error": "no_pid_file",
+            "message": "Daemon berjalan tanpa pid file (mis. dikelola systemd); restart lewat service manager.",
+        }
+    cmd = [sys.executable, "-m", "niura_gmail.app", "--home", str(config.home), "restart", "--wait", str(timeout)]
+    logger.info("restarting daemon: %s", " ".join(cmd))
+    restart_log = _log_dir(config) / "desktop-restart.log"
+    rc: Optional[int] = None
+    try:
+        with open(restart_log, "w", encoding="utf-8") as fh:
+            proc = subprocess.run(cmd, cwd=str(ROOT), stdout=fh, stderr=subprocess.STDOUT, timeout=timeout + 12.0)
+            rc = proc.returncode
+    except Exception as exc:
+        logger.error("restart command failed: %s: %s", type(exc).__name__, str(exc)[:200])
+        return {"ok": False, "error": "restart_failed", "log": str(restart_log)}
+    deadline = time.time() + timeout
+    health = None
+    while time.time() < deadline:
+        health = _daemon_alive(config)
+        if health:
+            break
+        time.sleep(0.2)
+    if not health:
+        logger.error("daemon not healthy after restart rc=%s log=%s", rc, restart_log)
+        return {"ok": False, "error": "restart_failed", "rc": rc, "log": str(restart_log)}
+    logger.info("daemon restarted version=%s pid=%s", health.get("version"), _read_pid(config))
+    return {"ok": True, "version": health.get("version"), "transport": health.get("transport"), "pid": _read_pid(config)}
+
+
 def _open_browser(url: str, logger: logging.Logger) -> bool:
     logger.info("opening panel in app-style browser: %s", url)
     try:
@@ -239,7 +294,7 @@ def _run_gtk(
     icon: Optional[Path],
     panel_url: str,
 ) -> Optional[int]:
-    Gtk, Gdk, _GLib, WebKit2, webkit_error = _load_gtk_webkit()
+    Gtk, Gdk, GLib, WebKit2, webkit_error = _load_gtk_webkit()
     if Gtk is None or WebKit2 is None:
         logger.warning("GTK/WebKit2 unavailable (%s); using browser fallback", webkit_error or "no gtk")
         return None
@@ -258,6 +313,106 @@ def _run_gtk(
             win.set_icon_from_file(str(icon))
         except Exception as exc:
             logger.warning("window icon failed: %s: %s", type(exc).__name__, str(exc)[:120])
+    health = _daemon_alive(config)
+    base_subtitle = _header_subtitle(health)
+    header = Gtk.HeaderBar()
+    header.set_show_close_button(True)
+    header.set_title("Niura Gmail")
+    header.set_subtitle(base_subtitle)
+    win.set_titlebar(header)
+
+    def flash(message: str) -> None:
+        try:
+            header.set_subtitle(message)
+        except Exception:
+            return
+        if GLib is not None:
+            def restore() -> bool:
+                try:
+                    header.set_subtitle(base_subtitle)
+                except Exception:
+                    pass
+                return False
+            GLib.timeout_add(2600, restore)
+
+    def on_reload_clicked(_button) -> None:
+        logger.info("action reload")
+        web.reload()
+        flash("Reloaded panel")
+
+    def on_copy_url_clicked(_button) -> None:
+        try:
+            clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            clipboard.set_text(panel_url, -1)
+            clipboard.store()
+            logger.info("action copy_url url=%s", panel_url)
+            flash("Copied panel URL")
+        except Exception as exc:
+            logger.warning("copy url failed: %s: %s", type(exc).__name__, str(exc)[:120])
+            flash("Copy failed — see log")
+
+    def on_logs_clicked(_button) -> None:
+        logger.info("action logs")
+        dialog = Gtk.Dialog(title="Niura Gmail logs", transient_for=win, modal=False)
+        dialog.set_default_size(900, 560)
+        dialog.add_button("Close", Gtk.ResponseType.CLOSE)
+        area = dialog.get_content_area()
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        view = Gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_monospace(True)
+        view.get_buffer().set_text(_logs_tail(config, log_path))
+        scroller.add(view)
+        area.pack_start(scroller, True, True, 0)
+        dialog.show_all()
+        dialog.connect("response", lambda d, _r: d.destroy())
+
+    def on_restart_clicked(_button) -> None:
+        nonlocal base_subtitle
+        logger.info("action restart requested")
+        confirm = Gtk.MessageDialog(
+            transient_for=win,
+            modal=True,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.YES_NO,
+            text="Restart daemon Niura Gmail?",
+        )
+        confirm.format_secondary_text("Antrean dan data tetap aman; panel akan dimuat ulang setelah daemon sehat.")
+        response = confirm.run()
+        confirm.destroy()
+        if response != Gtk.ResponseType.YES:
+            logger.info("action restart cancelled")
+            return
+        flash("Restarting daemon…")
+        result = _restart_daemon(config, logger)
+        if result.get("ok"):
+            base_subtitle = _header_subtitle({"version": result.get("version"), "transport": result.get("transport")})
+            header.set_subtitle(base_subtitle)
+            flash("Daemon restarted v%s" % result.get("version"))
+            web.reload()
+        else:
+            flash("Restart failed — see log")
+            _show_error(
+                "Niura Gmail — restart gagal",
+                result.get("message") or "Restart daemon gagal (%s). Log: %s" % (result.get("error"), result.get("log", log_path)),
+                logger,
+            )
+
+    for label, callback, tooltip in (
+        ("Reload", on_reload_clicked, "Reload the panel (F5 / Ctrl+R)"),
+        ("Copy URL", on_copy_url_clicked, "Copy the local panel URL to the clipboard"),
+        ("Logs", on_logs_clicked, "View desktop.log and daemon.log"),
+    ):
+        button = Gtk.Button(label=label)
+        button.set_tooltip_text(tooltip)
+        button.connect("clicked", callback)
+        header.pack_start(button)
+    restart_button = Gtk.Button(label="Restart")
+    restart_button.set_tooltip_text("Restart the local daemon (when managed via pid file)")
+    restart_button.connect("clicked", on_restart_clicked)
+    header.pack_end(restart_button)
     web = WebKit2.WebView()
     try:
         settings = web.get_settings()

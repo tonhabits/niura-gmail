@@ -1,15 +1,19 @@
 import contextlib
 import io
 import json
+import logging
 import os
 import socket
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
+from niura_gmail import app as app_mod
 from niura_gmail import desktop
 from niura_gmail.app import build_parser
+from niura_gmail.config import Config
 
 
 class DesktopTests(unittest.TestCase):
@@ -56,6 +60,79 @@ class DesktopTests(unittest.TestCase):
             self.assertTrue(payload["panel"].endswith("/panel"))
             self.assertIn("daemon_running", payload)
             self.assertTrue(Path(payload["log"]).parent.is_dir())
+
+
+    def test_header_subtitle_shows_desktop_and_daemon_versions(self):
+        sub = desktop._header_subtitle({"version": "9.9.9", "transport": "gmail_api"})
+        self.assertEqual(sub, "desktop v%s · daemon v9.9.9 · gmail_api" % desktop.__version__)
+        offline = desktop._header_subtitle(None)
+        self.assertIn("daemon voffline", offline)
+        self.assertIn("desktop v%s" % desktop.__version__, offline)
+
+    def test_logs_tail_includes_desktop_and_daemon_logs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            logs = home / "logs"
+            logs.mkdir(parents=True)
+            (logs / "desktop.log").write_text("desktop-line-1\n", encoding="utf-8")
+            (logs / "daemon.log").write_text("daemon-line-1\n", encoding="utf-8")
+            config = Config.load(home=home, env={"NIURA_HOME": tmp, "NIURA_TRANSPORT": "mock"})
+            text = desktop._logs_tail(config, logs / "desktop.log")
+            self.assertIn("=== desktop.log", text)
+            self.assertIn("desktop-line-1", text)
+            self.assertIn("=== daemon.log", text)
+            self.assertIn("daemon-line-1", text)
+
+    def test_restart_daemon_requires_live_pid_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind(("127.0.0.1", 0))
+                port = s.getsockname()[1]
+            env = {"NIURA_HOME": tmp, "NIURA_LISTEN": "127.0.0.1:%d" % port, "NIURA_TRANSPORT": "mock"}
+            config = Config.load(home=Path(tmp), env=env)
+            result = desktop._restart_daemon(config, logging.getLogger("test_desktop"), timeout=2.0)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["error"], "no_pid_file")
+
+    def test_restart_daemon_restarts_isolated_daemon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind(("127.0.0.1", 0))
+                port = s.getsockname()[1]
+            env = {
+                "NIURA_HOME": tmp,
+                "NIURA_LISTEN": "127.0.0.1:%d" % port,
+                "NIURA_TRANSPORT": "mock",
+                "NIURA_TICK_SECONDS": "1",
+                "NIURA_OAUTH_TOKEN": str(Path(tmp) / "absent-token.json"),
+                "NIURA_MAIL_ENV": str(Path(tmp) / "absent.env"),
+            }
+            started = False
+            try:
+                with mock.patch.dict(os.environ, env, clear=False):
+                    config = Config.load(home=Path(tmp), env=env)
+                    code, res = app_mod._start_daemon(config, wait=10.0)
+                    self.assertEqual(code, 0, res)
+                    started = True
+                    old_pid = res["pid"]
+                    result = desktop._restart_daemon(config, logging.getLogger("test_desktop"), timeout=10.0)
+                    self.assertTrue(result["ok"], result)
+                    self.assertEqual(result["version"], desktop.__version__)
+                    self.assertNotEqual(result["pid"], old_pid)
+                    with urllib.request.urlopen("http://127.0.0.1:%d/healthz" % port, timeout=3) as resp:
+                        health = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(health["ok"])
+                    self.assertEqual(health["version"], desktop.__version__)
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out):
+                        stop_code = app_mod.main(["--home", tmp, "stop"])
+                    self.assertEqual(stop_code, 0)
+                    started = False
+            finally:
+                if started:
+                    with mock.patch.dict(os.environ, env, clear=False):
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            app_mod.main(["--home", tmp, "stop"])
 
 
 if __name__ == "__main__":
