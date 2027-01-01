@@ -22,7 +22,17 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import __version__
-from .app import _base_url, _daemon_alive, _log_dir, _pid_alive, _read_pid
+from .app import (
+    _base_url,
+    _current_version,
+    _daemon_alive,
+    _log_dir,
+    _pid_alive,
+    _read_pid,
+    _set_current,
+    _version_key,
+    _versions_dir,
+)
 from .config import Config, env_for_profile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -225,6 +235,54 @@ def _logs_tail(config: Config, log_path: Path, limit: int = 4000) -> str:
     return "\n\n".join(parts)
 
 
+def _versions_summary(config: Config) -> Dict[str, Any]:
+    vd = _versions_dir(config)
+    current = _current_version(config)
+    installed = sorted(
+        [p.name for p in vd.iterdir() if p.is_dir() and not p.is_symlink() and not p.name.startswith(".")],
+        key=_version_key,
+    )
+    return {
+        "current": current,
+        "versions": [
+            {"version": v, "path": str(vd / v), "current": v == current}
+            for v in installed
+        ],
+        "data_dir": str(config.home),
+    }
+
+
+def _switch_version(config: Config, version: str, logger: logging.Logger) -> Dict[str, Any]:
+    try:
+        _set_current(config, version)
+    except FileNotFoundError:
+        logger.warning("action switch_version failed version=%s error=version_not_installed", version)
+        return {"ok": False, "error": "version_not_installed", "version": version}
+    logger.info("action switch_version current=%s", version)
+    return {"ok": True, "current": version, "data_dir": str(config.home)}
+
+
+def _rollback_version(config: Config, logger: logging.Logger) -> Dict[str, Any]:
+    vd = _versions_dir(config)
+    history: List[str] = []
+    try:
+        history = list(json.loads((vd / "history.json").read_text(encoding="utf-8")).get("history") or [])
+    except (OSError, ValueError):
+        history = []
+    current = _current_version(config)
+    previous = None
+    for candidate in reversed(history):
+        if candidate != current and (vd / candidate).is_dir():
+            previous = candidate
+            break
+    if not previous:
+        logger.info("action rollback_version skipped: no_previous_version current=%s", current)
+        return {"ok": False, "error": "no_previous_version"}
+    _set_current(config, previous)
+    logger.info("action rollback_version current=%s", previous)
+    return {"ok": True, "current": previous, "data_dir": str(config.home)}
+
+
 def _restart_daemon(config: Config, logger: logging.Logger, timeout: float = 12.0) -> Dict[str, Any]:
     pid = _read_pid(config)
     if not pid or not _pid_alive(pid):
@@ -400,10 +458,93 @@ def _run_gtk(
                 logger,
             )
 
+    def on_versions_clicked(_button) -> None:
+        logger.info("action versions dialog")
+        dialog = Gtk.Dialog(title="Niura Gmail versions", transient_for=win, modal=False)
+        dialog.set_default_size(720, 420)
+        dialog.add_button("Rollback", 1)
+        dialog.add_button("Close", Gtk.ResponseType.CLOSE)
+        area = dialog.get_content_area()
+        heading = Gtk.Label()
+        heading.set_xalign(0)
+        heading.set_margin_top(10)
+        heading.set_margin_bottom(6)
+        status = Gtk.Label()
+        status.set_xalign(0)
+        status.set_margin_bottom(8)
+        listbox = Gtk.ListBox()
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scroller.add(listbox)
+        area.pack_start(heading, False, False, 0)
+        area.pack_start(status, False, False, 0)
+        area.pack_start(scroller, True, True, 0)
+
+        def render_versions() -> None:
+            info = _versions_summary(config)
+            health = _daemon_alive(config)
+            heading.set_text(
+                "Current: v%s · daemon: v%s · data: %s"
+                % (
+                    info["current"] or "none",
+                    (health or {}).get("version") or "offline",
+                    info["data_dir"],
+                )
+            )
+            for child in listbox.get_children():
+                listbox.remove(child)
+            if not info["versions"]:
+                empty = Gtk.Label(label="No installed versions yet — install a release archive first (niura-gmail versions install --archive ...).")
+                empty.set_xalign(0)
+                empty.set_margin_top(8)
+                listbox.add(empty)
+            for item in info["versions"]:
+                row = Gtk.ListBoxRow()
+                box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                box.set_margin_top(6)
+                box.set_margin_bottom(6)
+                box.set_margin_start(8)
+                box.set_margin_end(8)
+                label = Gtk.Label(label=("● " if item["current"] else "○ ") + "v" + item["version"] + (" (current)" if item["current"] else ""))
+                label.set_xalign(0)
+                box.pack_start(label, True, True, 0)
+                if not item["current"]:
+                    switch_button = Gtk.Button(label="Switch")
+                    switch_button.set_tooltip_text("Switch current version to v%s (data stays in %s)" % (item["version"], info["data_dir"]))
+
+                    def on_switch(_btn, version=item["version"]) -> None:
+                        result = _switch_version(config, version, logger)
+                        if result.get("ok"):
+                            status.set_text("Switched to v%s — restart daemon to apply (data aman di %s)." % (version, result.get("data_dir")))
+                        else:
+                            status.set_text("Switch gagal: %s" % result.get("error"))
+                        render_versions()
+
+                    switch_button.connect("clicked", on_switch)
+                    box.pack_end(switch_button, False, False, 0)
+                row.add(box)
+                listbox.add(row)
+
+        def on_response(d, response) -> None:
+            if response == 1:
+                result = _rollback_version(config, logger)
+                if result.get("ok"):
+                    status.set_text("Rolled back to v%s — restart daemon to apply." % result.get("current"))
+                else:
+                    status.set_text("Rollback gagal: %s" % result.get("error"))
+                render_versions()
+                return
+            d.destroy()
+
+        dialog.connect("response", on_response)
+        render_versions()
+        dialog.show_all()
+
     for label, callback, tooltip in (
         ("Reload", on_reload_clicked, "Reload the panel (F5 / Ctrl+R)"),
         ("Copy URL", on_copy_url_clicked, "Copy the local panel URL to the clipboard"),
         ("Logs", on_logs_clicked, "View desktop.log and daemon.log"),
+        ("Versions", on_versions_clicked, "View/switch/rollback installed app versions (data stays in NIURA_HOME)"),
     ):
         button = Gtk.Button(label=label)
         button.set_tooltip_text(tooltip)

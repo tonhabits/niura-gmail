@@ -92,9 +92,11 @@ quota, queue, alerts, Gmail labels, ZDR spool, and recent metadata.
   if needed, shows the panel with the app icon, and logs failures to
   `$NIURA_HOME/logs/desktop.log` (with a dialog if it cannot start/render).
   The header bar shows the desktop/daemon version and transport, and provides
-  **Reload**, **Copy URL**, **Logs** (tail of desktop + daemon logs), and
-  **Restart** (with confirmation; service-managed daemons without a pid file are
-  reported instead of duplicated). `niura-gmail-desktop --check` prints
+  **Reload**, **Copy URL**, **Logs** (tail of desktop + daemon logs),
+  **Versions** (list installed versions, switch or rollback; user data stays in
+  `$NIURA_HOME`; restart the daemon to apply), and **Restart** (with
+  confirmation; service-managed daemons without a pid file are reported instead
+  of duplicated). `niura-gmail-desktop --check` prints
   diagnostics JSON without opening a window.
 - **Windows**: after extracting the release zip, double-click
   `niura-gmail-app.pyw` (runs under `pythonw`, so no console window appears).

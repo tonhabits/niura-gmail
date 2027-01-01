@@ -29,6 +29,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - Produk utama (ZDR P1): `NIURA_SPOOL_KEY_FILE` opsional; AES-256-CTR + HMAC-SHA256 encrypt-then-MAC pure stdlib (vektor FIPS-197), nonce deterministik, file `.enc`, plaintext `.json` backward-compatible; tamper → event failed `spool_decrypt_failed` + shred.
 - Operasional: `doctor spool_encryption`, metrik `niura_spool_encrypted`, `audit-zdr.sh` cek `spool.key`, release smoke wajib `spool_crypto.py`; 8 tes baru (total 237); docs ZDR/OPERATIONS/API/QUALITY/INSIGHTS/README.
 
+### v1.58.0 — desktop Versions dialog (version manager UX) (2027-01-02)
+
+- Produk utama (desktop UX): tombol Versions di header bar → dialog daftar versi terpasang/current + versi daemon + data dir, Switch per versi, Rollback; data aman di `$NIURA_HOME`; helper `_versions_summary`/`_switch_version`/`_rollback_version` + tes data-safety; screenshot header diperbarui.
+
 ### v1.0.0 — Gmail-native core (2026-12-30)
 
 - Python stdlib + SQLite WAL daemon (`niura-gmaild`) on `127.0.0.1:8790`.

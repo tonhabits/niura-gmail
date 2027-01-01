@@ -135,5 +135,46 @@ class DesktopTests(unittest.TestCase):
                             app_mod.main(["--home", tmp, "stop"])
 
 
+    def test_versions_summary_switch_rollback_keep_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"NIURA_HOME": tmp, "NIURA_TRANSPORT": "mock"}
+            config = Config.load(home=Path(tmp), env=env)
+            vd = config.home / "versions"
+            (vd / "1.0.0").mkdir(parents=True)
+            (vd / "1.1.0").mkdir(parents=True)
+            app_mod._set_current(config, "1.0.0")
+            data_file = config.home / "user-data.txt"
+            data_file.write_bytes(b"user-data-must-survive")
+            summary = desktop._versions_summary(config)
+            self.assertEqual(summary["current"], "1.0.0")
+            self.assertEqual([v["version"] for v in summary["versions"]], ["1.0.0", "1.1.0"])
+            self.assertTrue(summary["versions"][0]["current"])
+            self.assertFalse(summary["versions"][1]["current"])
+            self.assertEqual(summary["data_dir"], str(config.home))
+            logger = logging.getLogger("test_desktop")
+            res = desktop._switch_version(config, "1.1.0", logger)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["current"], "1.1.0")
+            self.assertEqual(app_mod._current_version(config), "1.1.0")
+            self.assertEqual(data_file.read_bytes(), b"user-data-must-survive")
+            summary = desktop._versions_summary(config)
+            self.assertEqual(summary["current"], "1.1.0")
+            self.assertTrue(summary["versions"][1]["current"])
+            res = desktop._rollback_version(config, logger)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["current"], "1.0.0")
+            self.assertEqual(app_mod._current_version(config), "1.0.0")
+            self.assertEqual(data_file.read_bytes(), b"user-data-must-survive")
+            bad = desktop._switch_version(config, "9.9.9", logger)
+            self.assertFalse(bad["ok"])
+            self.assertEqual(bad["error"], "version_not_installed")
+            (vd / "1.1.0").rmdir()
+            summary = desktop._versions_summary(config)
+            self.assertEqual([v["version"] for v in summary["versions"]], ["1.0.0"])
+            no_prev = desktop._rollback_version(config, logger)
+            self.assertFalse(no_prev["ok"])
+            self.assertEqual(no_prev["error"], "no_previous_version")
+
+
 if __name__ == "__main__":
     unittest.main()

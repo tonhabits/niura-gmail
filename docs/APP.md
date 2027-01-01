@@ -109,6 +109,12 @@ supports F5/Ctrl+R reload and Ctrl+Q quit. The native header bar shows
 - **Reload** — reload the embedded panel (same as F5/Ctrl+R);
 - **Copy URL** — copy the local panel URL to the clipboard with header feedback;
 - **Logs** — open a dialog with the tail of `desktop.log` and `daemon.log`;
+- **Versions** — open a dialog listing installed versions (current marked), the
+  running daemon version, and the data directory; **Switch** changes the
+  current version pointer and **Rollback** returns to the previous installed
+  version from history. User data (`queue.db`, spool, audit, token) stays at
+  `$NIURA_HOME` and is never touched; restart the daemon to apply the switched
+  version;
 - **Restart** — confirm, restart the local daemon through `niura-gmail restart
   --wait`, update the version subtitle and reload the panel. If the daemon has
   no live pid file (for example it is managed by systemd), it explains that the
