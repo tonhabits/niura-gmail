@@ -58,6 +58,7 @@ class QueueWorker(threading.Thread):
                         result.get("failed"),
                     )
             except Exception as exc:
+                self.service.record_worker_error(type(exc).__name__)
                 LOG.error("worker tick failed: %s", type(exc).__name__)
             self.wake_event.wait(self.tick_seconds)
             self.wake_event.clear()
@@ -177,6 +178,7 @@ def run(
         stop_event.set()
         wake_event.set()
         worker.join(timeout=5.0)
+        inbound.join(timeout=2.0)
         server.server_close()
         LOG.info("niura-gmaild stopped")
     return 0

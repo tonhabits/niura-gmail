@@ -136,6 +136,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 - `docs/OPERATIONS.md`: bagian post-deadline/long-running maintenance (monitor `/v1/uptime`/`healthz`, audit ZDR mingguan, resilience/load/oauth/uptime berkala, retensi audit, profil kuota, panel).
 - `docs/USER-GUIDE.md`: ringkasan monitoring `/v1/uptime` + rujukan rutinitas pemeliharaan.
 
+### v1.21.0 — Worker error visibility & graceful shutdown (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `QueueWorker` mencatat exception tick ke service (`record_worker_error`), `/v1/status` `worker` memuat `errors_total`, `last_error`, `last_error_at`, dan `/metrics` mengekspor `niura_worker_errors_total`; shutdown daemon join `InboundWorker` (timeout 2 dtk) setelah worker join agar berhenti rapi.
+- Test worker errors di status + metrics; docs API/ROADMAP.
+
 ## Next
 
 ### v2.0 — Scale & polish
