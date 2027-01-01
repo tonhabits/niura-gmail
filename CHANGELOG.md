@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.50.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): check `quota` pada `niura-gmail-ctl doctor` dari payload `/v1/uptime` — `warn` bila `quota.exhausted` true, `ok` bila tidak (detail `quota=remaining/limit profile=... day=...`), `info` bila endpoint/daemon tidak tersedia.
+- Test CLI `doctor` quota check (ok + exhausted warn) dan docs OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.49.0] - 2027-01-01
 
 ### Added
