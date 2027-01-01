@@ -304,6 +304,29 @@ class DirectCliTests(CliTestBase):
         self.assertIn(" tick_age_s=", line)
         self.assertNotIn("\n", line)
 
+    def test_uptime_fail_on_alert(self):
+        payload = {
+            "version": "1.43.0",
+            "uptime_s": 1.0,
+            "transport": "mock",
+            "transport_ready": False,
+            "pending": 0,
+            "failed": 0,
+            "quota": {"remaining": 480, "limit": 480, "profile": "consumer", "day": "2027-01-01"},
+            "alerts": ["worker_stalled"],
+            "worker": {"errors_total": 0, "tick_age_s": 99.0, "stalled": True},
+        }
+        with mock.patch.object(NiuraService, "uptime", return_value=payload):
+            code, out, err = self.run_cli(["uptime", "--direct", "--brief", "--fail-on-alert"])
+            self.assertEqual(code, 3, err + out)
+            self.assertIn("alerts=worker_stalled", out)
+            code, out, err = self.run_cli(["uptime", "--direct", "--brief"])
+            self.assertEqual(code, 0, err + out)
+        payload["alerts"] = []
+        with mock.patch.object(NiuraService, "uptime", return_value=payload):
+            code, out, err = self.run_cli(["uptime", "--direct", "--brief", "--fail-on-alert"])
+            self.assertEqual(code, 0, err + out)
+
     def test_doctor_brief(self):
         code, out, err = self.run_cli(["doctor", "--brief"])
         self.assertEqual(code, 0, err + out)

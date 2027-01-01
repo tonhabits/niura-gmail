@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.43.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-alert` pada `niura-gmail-ctl uptime` (HTTP + `--direct`) — exit code 3 bila `alerts` tidak kosong, 0 bila bersih, konsisten dengan `status --fail-on-alert`.
+- Test CLI `uptime --fail-on-alert` (alert -> 3, bersih -> 0) dan docs OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.42.0] - 2027-01-01
 
 ### Changed
