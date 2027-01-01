@@ -9,11 +9,15 @@ PANEL_HTML = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Niura Gmail — Panel</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
   :root { --bg:#f4f4f5; --card:#ffffff; --line:#e4e4e7; --ink:#18181b; --muted:#71717a; --accent:#18181b; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; }
   * { box-sizing: border-box; }
   body { margin:0; padding:20px; background:var(--bg); color:var(--ink); font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
-  h1 { font-size:20px; margin:0 0 4px; }
+  .brand { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+  .brand img { width:36px; height:36px; border-radius:9px; box-shadow:0 2px 8px rgba(49,46,129,.22); }
+  h1 { font-size:20px; margin:0; }
   .sub { color:var(--muted); font-size:13px; margin-bottom:16px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
@@ -36,7 +40,7 @@ PANEL_HTML = """<!DOCTYPE html>
 </style>
 </head>
 <body>
-  <h1>Niura Gmail</h1>
+  <div class="brand"><img src="/assets/icon-256.png" alt="Niura Gmail" width="36" height="36"><h1>Niura Gmail</h1></div>
   <div class="sub">Local control panel · v__VERSION__ · deterministic gateway</div>
   <div class="card" style="margin-bottom:12px;">
     <label class="muted" for="token">API token (only if NIURA_API_TOKEN is set): </label>

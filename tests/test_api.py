@@ -152,6 +152,26 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(body["inbound"]["last_poll_errors"], 0)
         self.assertIn("last_poll_age_s", body["inbound"])
 
+    def test_panel_icon_assets(self):
+        code, body, _ = http_raw(self.base, "/panel")
+        self.assertEqual(code, 200)
+        self.assertIn('rel="icon"', body)
+        self.assertIn('/assets/icon-256.png', body)
+        self.assertIn("favicon.ico", body)
+        for path, prefix in (
+            ("/favicon.ico", "image/"),
+            ("/favicon.svg", "image/svg+xml"),
+            ("/assets/icon-256.png", "image/png"),
+            ("/assets/icon-512.png", "image/png"),
+        ):
+            with urllib.request.urlopen(self.base + path, timeout=5) as resp:
+                data = resp.read()
+                self.assertEqual(resp.status, 200)
+                self.assertTrue(resp.headers.get("Content-Type", "").startswith(prefix))
+                self.assertGreater(len(data), 100)
+        with urllib.request.urlopen(self.base + "/favicon.svg", timeout=5) as resp:
+            self.assertIn(b"<svg", resp.read())
+
     def test_send_dedupe_flush_and_status(self):
         code, body, _ = http_json(self.base, "POST", "/v1/send", self.sample(dedupe_key="req-1"))
         self.assertEqual(code, 202)

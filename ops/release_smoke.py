@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -38,12 +39,27 @@ REQUIRED_LINUX = [
     "bin/niura-gmaild",
     "bin/niura-gmail",
     "bin/niura-gmail-ctl",
+    "bin/niura-gmail-desktop",
+    "niura-gmail-app.pyw",
     "niura_gmail/__init__.py",
     "niura_gmail/daemon.py",
     "niura_gmail/app.py",
+    "niura_gmail/desktop.py",
     "docs/APP.md",
     "docs/INSIGHTS.md",
+    "docs/QUALITY.md",
+    "docs/assets/icon.svg",
+    "docs/assets/icon-256.png",
+    "docs/assets/icon-512.png",
+    "docs/assets/icon.ico",
+    "docs/assets/demo.gif",
+    "docs/assets/demo.webm",
+    "docs/assets/flow.svg",
+    "docs/assets/panel.png",
+    "docs/assets/status-terminal.png",
+    "packaging/linux/niura-gmail.desktop",
     "ops/deploy.sh",
+    "ops/desktop_smoke.py",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -83,7 +99,27 @@ def _version_cmd(root: Path, args: List[str], expected: str, checks: List[Dict[s
         raise SystemExit("version check failed: %s rc=%s out=%r err=%r" % (args, proc.returncode, out, (proc.stderr or "")[:200]))
 
 
-def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]]) -> None:
+def _python_has_webkit(python: str) -> bool:
+    code = (
+        "import gi\n"
+        "gi.require_version('Gtk','3.0')\n"
+        "for v in ('4.1','4.0'):\n"
+        "    try:\n"
+        "        gi.require_version('WebKit2', v)\n"
+        "        from gi.repository import WebKit2\n"
+        "        break\n"
+        "    except Exception:\n"
+        "        continue\n"
+        "else:\n"
+        "    raise SystemExit(1)\n"
+    )
+    try:
+        return subprocess.run([python, "-c", code], capture_output=True, timeout=15).returncode == 0
+    except Exception:
+        return False
+
+
+def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], require_gui: bool = False) -> None:
     with tempfile.TemporaryDirectory(prefix="niura-smoke-") as tmp:
         root = Path(tmp) / "app"
         root.mkdir()
@@ -158,6 +194,30 @@ def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]]) -> Non
             if proc.poll() is None:
                 proc.kill()
             raise SystemExit("extracted daemon failed health check: %r log=%s" % (health, log_path.read_text()[-400:]))
+        try:
+            with urllib.request.urlopen(base + "/panel", timeout=2.0) as resp:
+                panel_body = resp.read()
+                panel_code = resp.status
+            with urllib.request.urlopen(base + "/favicon.ico", timeout=2.0) as resp:
+                fav_body = resp.read()
+                fav_code = resp.status
+                fav_type = resp.headers.get("Content-Type", "")
+            panel_icon_ok = (
+                panel_code == 200
+                and b"/assets/icon-256.png" in panel_body
+                and b'rel="icon"' in panel_body
+                and fav_code == 200
+                and fav_type.startswith("image/")
+                and len(fav_body) > 100
+            )
+            checks.append({"check": "linux_panel_icon", "ok": panel_icon_ok, "panel_code": panel_code, "favicon_code": fav_code, "favicon_type": fav_type})
+            if not panel_icon_ok:
+                raise SystemExit("panel/favicon icon check failed")
+        except SystemExit:
+            raise
+        except Exception as exc:
+            checks.append({"check": "linux_panel_icon", "ok": False, "error": type(exc).__name__})
+            raise SystemExit("panel/favicon icon check failed: %s" % type(exc).__name__)
 
         enq = _http_json(
             base + "/v1/send",
@@ -206,6 +266,30 @@ def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]]) -> Non
         if not ok_stop:
             raise SystemExit("extracted daemon stop failed rc=%s log=%s" % (rc, log_text[-400:]))
 
+        gui_python = None
+        for candidate in ("/usr/bin/python3", sys.executable):
+            if candidate and _python_has_webkit(candidate):
+                gui_python = candidate
+                break
+        if shutil.which("xvfb-run") and gui_python:
+            smoke = subprocess.run(
+                [sys.executable, str(root / "ops" / "desktop_smoke.py"), "--root", str(root), "--python", gui_python],
+                cwd=str(root),
+                capture_output=True,
+                text=True,
+                timeout=90,
+            )
+            out = (smoke.stdout or "").strip().splitlines()
+            desktop_ok = smoke.returncode == 0
+            checks.append({"check": "linux_desktop_gui_smoke", "ok": desktop_ok, "summary": out[-1][:400] if out else ""})
+            if not desktop_ok:
+                raise SystemExit("desktop GUI smoke failed: %s %s" % (" | ".join(out[-8:]), (smoke.stderr or "")[-400:]))
+        else:
+            reason = "xvfb-run missing" if not shutil.which("xvfb-run") else "no python with Gtk3 + WebKit2"
+            checks.append({"check": "linux_desktop_gui_smoke", "ok": not require_gui, "skipped": True, "reason": reason})
+            if require_gui:
+                raise SystemExit("desktop GUI smoke required but unavailable: %s" % reason)
+
 
 def test_windows(archive: Path, version: str, checks: List[Dict[str, Any]]) -> None:
     with zipfile.ZipFile(archive) as zf:
@@ -232,6 +316,7 @@ def main(argv: List[str] | None = None) -> int:
     ap.add_argument("--windows-archive", required=True)
     ap.add_argument("--version", default="")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--require-desktop-gui", action="store_true")
     args = ap.parse_args(argv)
     linux = Path(args.linux_archive)
     windows = Path(args.windows_archive)
@@ -242,7 +327,7 @@ def main(argv: List[str] | None = None) -> int:
             version = name[len("niura-gmail-"):name.index("-linux-")]
     checks: List[Dict[str, Any]] = []
     try:
-        test_linux(linux, version, checks)
+        test_linux(linux, version, checks, require_gui=args.require_desktop_gui)
         test_windows(windows, version, checks)
     except SystemExit as exc:
         report = {"ok": False, "version": version, "checks": checks, "error": str(exc)}

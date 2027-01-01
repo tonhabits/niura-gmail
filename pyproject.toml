@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "niura-gmail"
-version = "1.52.1"
+version = "1.53.0"
 description = "Self-hosted Gmail-native routing gateway with priority queue, quota governor, digest batching and ZDR spool."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -31,6 +31,7 @@ classifiers = [
 niura-gmail = "niura_gmail.app:main"
 niura-gmaild = "niura_gmail.daemon:main"
 niura-gmail-ctl = "niura_gmail.cli:main"
+niura-gmail-desktop = "niura_gmail.desktop:main"
 
 [tool.setuptools]
 packages = ["niura_gmail"]

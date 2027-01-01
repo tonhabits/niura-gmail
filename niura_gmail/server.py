@@ -7,6 +7,7 @@ import logging
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from . import __version__
@@ -16,6 +17,16 @@ from .service import CapacityError, NiuraService, ValidationError
 
 LOG = logging.getLogger("niura_gmail.server")
 MAX_BODY_BYTES = 4 * 1024 * 1024
+ASSETS_DIR = Path(__file__).resolve().parent.parent / "docs" / "assets"
+ICON_ROUTES = {
+    "/favicon.ico": ("icon.ico", "image/x-icon", "icon-256.png"),
+    "/favicon.svg": ("icon.svg", "image/svg+xml", None),
+    "/favicon.png": ("icon-256.png", "image/png", None),
+    "/assets/icon.ico": ("icon.ico", "image/x-icon", "icon-256.png"),
+    "/assets/icon.svg": ("icon.svg", "image/svg+xml", None),
+    "/assets/icon-256.png": ("icon-256.png", "image/png", None),
+    "/assets/icon-512.png": ("icon-512.png", "image/png", None),
+}
 
 
 class ApiError(Exception):
@@ -158,9 +169,31 @@ class Handler(BaseHTTPRequestHandler):
         LOG.error("unhandled error in %s %s: %s", self.command, self._endpoint(), type(exc).__name__)
         self._send_json(500, {"ok": False, "error": "internal_error"})
 
+    def _serve_icon(self, endpoint: str) -> None:
+        name, content_type, fallback = ICON_ROUTES[endpoint]
+        candidates = [name] + ([fallback] if fallback else [])
+        for candidate in candidates:
+            path = ASSETS_DIR / candidate
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            if candidate.endswith(".png"):
+                content_type = "image/png"
+            elif candidate.endswith(".svg"):
+                content_type = "image/svg+xml"
+            elif candidate.endswith(".ico"):
+                content_type = "image/x-icon"
+            self._send_bytes(200, data, content_type)
+            return
+        self._send_json(404, {"ok": False, "error": "not_found"})
+
     def do_GET(self) -> None:  # noqa: N802
         endpoint = self._endpoint()
         try:
+            if endpoint in ICON_ROUTES:
+                self._serve_icon(endpoint)
+                return
             if endpoint in ("/", "/panel"):
                 self._send_text(200, panel_html(), "text/html; charset=utf-8")
                 return

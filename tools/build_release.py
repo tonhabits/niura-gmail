@@ -52,6 +52,7 @@ INCLUDE_FILES = [
     "Dockerfile",
     "docker-compose.yml",
     "install.sh",
+    "niura-gmail-app.pyw",
 ]
 EXCLUDE_NAMES = {"__pycache__", ".pytest_cache", "dist", "build"}
 EXCLUDE_SUFFIXES = (".pyc", ".pyo", ".db", ".db-wal", ".db-shm", ".log")
