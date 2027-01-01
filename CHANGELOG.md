@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.52.1] - 2027-01-01
+
+### Fixed
+
+- Hotfix produksi: `GET /v1/info` kembali 200 (sebelumnya 500 `internal_error` di v1.52.0 karena `info()` memakai `now` tanpa inisialisasi untuk `inbound.last_poll_age_s`); `now = float(self.clock())` ditambahkan di awal `info()`.
+- Tes regresi `/v1/info` kini mengassert `inbound.last_poll_errors` + `inbound.last_poll_age_s` agar field baru tidak bisa lolos tanpa evaluasi.
+
 ## [1.52.0] - 2027-01-01
 
 ### Changed

@@ -88,6 +88,8 @@ class ApiFlowTests(ApiTestBase):
         self.assertIn("limits", body)
         self.assertIn("audit_retention_days", body["limits"])
         self.assertIn("features", body)
+        self.assertEqual(body["inbound"]["last_poll_errors"], 0)
+        self.assertIn("last_poll_age_s", body["inbound"])
         self.assertNotIn("token", json.dumps(body).lower())
 
     def test_quota_history_and_audit_endpoints(self):

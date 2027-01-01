@@ -128,7 +128,7 @@ Ringkasan read-only untuk monitor uptime/dashboard: versi, uptime daemon, transp
 Safe runtime summary (no secrets): version, transport, limits (quota, batch, retries, spool, audit incl. `audit_retention_days`, stall), feature flags, inbound/oauth configured booleans.
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.7.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "quota_profile": "consumer", "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null}, "oauth_configured": true}
+{"ok": true, "service": "niura-gmaild", "version": "1.7.0", "transport": "gmail_api", "transport_ready": true, "limits": {"daily_limit": 480, "quota_profile": "consumer", "...": 0}, "features": {"gmail_api": true, "drafts": true, "...": true}, "inbound": {"router_configured": true, "last_poll": null, "last_poll_errors": 0, "last_poll_age_s": null}, "oauth_configured": true}
 ```
 
 ## GET /v1/alerts
