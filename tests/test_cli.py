@@ -124,6 +124,7 @@ class DirectCliTests(CliTestBase):
         self.assertIn("quota_day=20", out_sb)
         self.assertIn("inbound_errors=0", out_sb)
         self.assertIn("inbound_age_s=", out_sb)
+        self.assertIn("spool_encrypted=false", out_sb)
 
         code_d, out_d, err_d = self.run_cli(["doctor", "--json"])
         self.assertEqual(code_d, 0, out_d + err_d)
@@ -304,6 +305,7 @@ class DirectCliTests(CliTestBase):
         self.assertIn(" worker_errors=", line)
         self.assertIn(" worker_stalled=false", line)
         self.assertIn(" tick_age_s=", line)
+        self.assertIn(" spool_encrypted=false", line)
         self.assertNotIn("\n", line)
 
     def test_uptime_fail_on_alert(self):

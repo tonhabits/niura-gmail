@@ -90,6 +90,7 @@ class ApiFlowTests(ApiTestBase):
         self.assertIn("features", body)
         self.assertEqual(body["inbound"]["last_poll_errors"], 0)
         self.assertIn("last_poll_age_s", body["inbound"])
+        self.assertFalse(body["spool_encrypted"])
         self.assertNotIn("token", json.dumps(body).lower())
 
     def test_quota_history_and_audit_endpoints(self):
@@ -125,6 +126,7 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(body["alert_count"], len(body["alerts"]))
         self.assertIn("last_poll_source", body["inbound"])
         self.assertIn("last_poll_age_s", body["inbound"])
+        self.assertFalse(body["spool_encrypted"])
         self.assertEqual(body["worker"]["errors_total"], 0)
         self.assertIsNone(body["worker"]["last_error"])
         self.assertIn("tick_age_s", body["worker"])
@@ -136,6 +138,7 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(st["quota"]["profile"], "consumer")
         self.assertEqual(st["inbound"]["last_poll_errors"], 0)
         self.assertIn("last_poll_age_s", st["inbound"])
+        self.assertFalse(st["spool_encrypted"])
 
     def test_healthz(self):
         code, body, _ = http_json(self.base, "GET", "/healthz")
@@ -171,6 +174,17 @@ class ApiFlowTests(ApiTestBase):
                 self.assertGreater(len(data), 100)
         with urllib.request.urlopen(self.base + "/favicon.svg", timeout=5) as resp:
             self.assertIn(b"<svg", resp.read())
+
+    def test_panel_spool_encryption_status(self):
+        code, body, _ = http_raw(self.base, "/panel")
+        self.assertEqual(code, 200)
+        self.assertIn("at-rest encryption", body)
+        self.assertIn("spool_encrypted", body)
+        self.assertIn("plaintext 0600", body)
+        self.assertIn("encrypted", body)
+        code, sp, _ = http_json(self.base, "GET", "/v1/spool")
+        self.assertEqual(code, 200)
+        self.assertFalse(sp["encrypted"])
 
     def test_panel_alert_banners_copy_ready(self):
         code, body, _ = http_raw(self.base, "/panel")

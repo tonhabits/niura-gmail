@@ -994,6 +994,7 @@ class NiuraService:
             "bytes": self.spool.total_bytes(),
             "max_files": self.config.max_spool_files,
             "max_bytes": self.config.max_spool_bytes,
+            "encrypted": self.spool.encrypted,
         }
 
     def info(self) -> Dict[str, Any]:
@@ -1004,6 +1005,7 @@ class NiuraService:
             "transport": self.transport_name,
             "transport_ready": self.transport_name not in ("unconfigured", "mock")
             and not self._transport_error,
+            "spool_encrypted": self.spool.encrypted,
             "limits": {
                 "daily_limit": self.config.daily_limit,
                 "quota_profile": self.config.quota_profile,
@@ -1223,6 +1225,7 @@ class NiuraService:
             "provider_errors": dict(self._provider_errors),
             "spool_files": self.spool.count(),
             "spool_bytes": self.spool.total_bytes(),
+            "spool_encrypted": self.spool.encrypted,
             "spool_limits": {"max_files": self.config.max_spool_files, "max_bytes": self.config.max_spool_bytes},
             "alerts": self.alerts(now),
             "oldest_pending_at": _iso(oldest),
@@ -1260,6 +1263,7 @@ class NiuraService:
             "transport": self.transport_name,
             "transport_ready": self.transport_name not in ("unconfigured", "mock")
             and not self._transport_error,
+            "spool_encrypted": self.spool.encrypted,
             "profile": self.config.profile or None,
             "pending": by_status["queued"] + by_status["deferred"],
             "failed": by_status["failed"],
