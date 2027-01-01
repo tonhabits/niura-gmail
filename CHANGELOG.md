@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.58.0] - 2027-01-02
+
+### Added
+
+- Produk utama (desktop version manager UX): tombol **Versions** di header bar desktop membuka dialog daftar versi terpasang + penanda current + versi daemon berjalan + `data_dir`, tombol **Switch** per versi dan **Rollback**; semua lewat version manager yang sama (`_current_version`/`_set_current`/history), data pengguna (`queue.db`, spool, audit, token) tetap di `$NIURA_HOME` dan tidak tersentuh; aksi dicatat di `desktop.log`; dialog mengingatkan restart daemon untuk menerapkan versi yang di-switch.
+- Helper `_versions_summary()`, `_switch_version()`, `_rollback_version()`; tes baru `test_versions_summary_switch_rollback_keep_data` (versi terurut, current flag, switch/rollback, data file tetap utuh, error version_not_installed / no_previous_version); total 238 stdlib tests.
+- Screenshot `docs/assets/desktop-app.png` + `docs/assets/desktop-versions.png` (dialog Versions nyata di jendela GTK, diambil via xdotool+scrot) ditambahkan ke README + diwajibkan di arsip rilis; docs/APP.md/USER-GUIDE/QUALITY/README/ROADMAP diperbarui.
+
 ## [1.57.0] - 2027-01-02
 
 ### Added
