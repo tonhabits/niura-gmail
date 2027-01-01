@@ -189,6 +189,8 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(code_m, 200)
         self.assertIn("text/plain", headers.get("Content-Type", ""))
         self.assertIn("niura_quota_used 1", text)
+        self.assertIn('niura_build_info{version="', text)
+        self.assertIn('niura_quota_profile_info{profile="consumer"} 1', text)
         self.assertIn("niura_queue_events", text)
         self.assertIn("niura_http_requests_total", text)
         self.assertIn('endpoint="/v1/send"', text)
