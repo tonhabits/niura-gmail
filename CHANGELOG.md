@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.44.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): metrik info Prometheus `niura_build_info{version="..."} 1` dan `niura_quota_profile_info{profile="consumer|workspace"} 1` di `/metrics`, sehingga dashboard/alerting tahu versi dan profil kuota langsung dari scrape.
+- Test API assertion kedua metrik info dan docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.43.0] - 2027-01-01
 
 ### Added

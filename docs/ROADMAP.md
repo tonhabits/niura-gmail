@@ -229,6 +229,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `uptime --fail-on-alert` exit 3 saat alerts non-empty (HTTP + `--direct`); test + docs.
 
+### v1.44.0 — metrik info Prometheus build + quota profile (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `/metrics` menambahkan `niura_build_info{version}` dan `niura_quota_profile_info{profile}`; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish
