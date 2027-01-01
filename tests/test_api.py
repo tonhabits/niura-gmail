@@ -145,6 +145,8 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(body["worker"]["errors_total"], 0)
         self.assertFalse(body["worker"]["stalled"])
         self.assertIn("tick_age_s", body["worker"])
+        self.assertEqual(body["inbound"]["last_poll_errors"], 0)
+        self.assertIn("last_poll_age_s", body["inbound"])
 
     def test_send_dedupe_flush_and_status(self):
         code, body, _ = http_json(self.base, "POST", "/v1/send", self.sample(dedupe_key="req-1"))

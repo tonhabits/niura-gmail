@@ -1295,6 +1295,12 @@ class NiuraService:
                 "tick_age_s": self._worker_tick_age(now),
                 "stalled": self._worker_stalled(now),
             },
+            "inbound": {
+                "last_poll_errors": int((self._inbound_last or {}).get("errors", 0) or 0),
+                "last_poll_age_s": round(max(0.0, now - self._inbound_last_epoch), 3)
+                if self._inbound_last_epoch is not None
+                else None,
+            },
             "alerts": [a["code"] for a in self.alerts(now)],
         }
 
