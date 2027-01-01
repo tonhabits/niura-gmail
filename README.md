@@ -190,6 +190,7 @@ niura-gmail-ctl events --status sent --kind request --limit 20
 niura-gmail-ctl flush --max-batches 5
 niura-gmail-ctl flush --wait --timeout 60   # poll until pending=0 or timeout
 niura-gmail-ctl replay --status failed
+niura-gmail-ctl replay --wait --timeout 60   # replay, flush, poll until pending=0/timeout
 niura-gmail-ctl doctor --json
 ```
 

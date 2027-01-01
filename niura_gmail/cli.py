@@ -296,15 +296,65 @@ def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
 def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
     ids = args.id or None
     statuses = args.status or None
+    wait = bool(getattr(args, "wait", False))
+    timeout = max(0.0, float(getattr(args, "timeout", 60.0)))
+    interval = max(0.01, float(getattr(args, "interval", 2.0)))
     if args.direct:
         service = NiuraService(config)
+        if wait:
+            result = service.replay(ids=ids, statuses=statuses)
+            deadline = time.monotonic() + timeout
+            status: Dict[str, Any] = {}
+            while True:
+                service.process_once()
+                status = service.status()
+                pending = int(status["queue"]["pending"])
+                if pending == 0 or time.monotonic() >= deadline:
+                    break
+                time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+            _print_json(
+                {
+                    "ok": True,
+                    "waited": True,
+                    "pending": pending,
+                    "failed": status["queue"]["by_status"]["failed"],
+                    "timed_out": pending != 0,
+                    "replay": result,
+                }
+            )
+            return 0
         result = service.replay(ids=ids, statuses=statuses)
         _print_json({"ok": True, **result})
         return 0
     body = {"ids": ids, "statuses": statuses}
     code, result = _http_request(config, base_url, "POST", "/v1/replay", body)
-    _print_json(result)
-    return 0 if code < 400 else 1
+    if not wait or code >= 400:
+        _print_json(result)
+        return 0 if code < 400 else 1
+    _code_f, flush_result = _http_request(config, base_url, "POST", "/v1/flush", {}, timeout=120.0)
+    deadline = time.monotonic() + timeout
+    status: Dict[str, Any] = {}
+    while True:
+        code_s, status = _http_request(config, base_url, "GET", "/v1/status", timeout=10.0)
+        if code_s >= 400:
+            _print_json(status)
+            return 1
+        pending = int(status.get("queue", {}).get("pending", 0))
+        if pending == 0 or time.monotonic() >= deadline:
+            break
+        time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+    _print_json(
+        {
+            "ok": True,
+            "waited": True,
+            "pending": pending,
+            "failed": status.get("queue", {}).get("by_status", {}).get("failed", 0),
+            "timed_out": pending != 0,
+            "replay": result,
+            "flush": flush_result,
+        }
+    )
+    return 0
 
 
 def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
@@ -566,6 +616,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_replay.add_argument("--id", action="append", default=None, help="event id (repeatable)")
     p_replay.add_argument("--status", action="append", default=None, help="status filter (repeatable)")
     p_replay.add_argument("--direct", action="store_true")
+    p_replay.add_argument("--wait", action="store_true", help="wait until pending queue is empty or timeout")
+    p_replay.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
+    p_replay.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
 
     p_doctor = sub.add_parser("doctor", help="run configuration and health checks")
     p_doctor.add_argument("--json", action="store_true")
