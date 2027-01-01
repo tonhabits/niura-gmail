@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.49.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): check `inbound` pada `niura-gmail-ctl doctor` dari payload `/v1/uptime` — `warn` bila `inbound.last_poll_errors > 0`, `ok` bila 0 (dengan `last_poll_age_s`), `info` bila belum pernah poll atau endpoint/daemon tidak tersedia.
+- Test CLI `doctor` inbound check (warn saat errors=2) dan docs OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.48.0] - 2027-01-01
 
 ### Added
