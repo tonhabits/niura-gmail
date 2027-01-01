@@ -1248,6 +1248,11 @@ class NiuraService:
                 "errors_total": self._worker_errors,
                 "last_error": self._last_worker_error,
                 "last_error_at": _iso(self._last_worker_error_at),
+                "tick_age_s": round(max(0.0, now - self._last_tick), 3) if self._last_tick is not None else None,
+                "stalled": bool(
+                    self._last_tick is not None
+                    and now - self._last_tick > max(60.0, self.config.tick_seconds * 10.0)
+                ),
             },
             "inbound": {
                 "last_poll_source": last_poll.get("source"),

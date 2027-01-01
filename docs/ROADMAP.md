@@ -169,6 +169,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `replay --direct --wait` kini menyertakan kunci `flush` (hasil `process_once` terakhir), menyamakan kontrak dengan mode HTTP dan dokumentasi; test assertion `flush`.
 
+### v1.29.0 — Worker tick age & stalled flag in /v1/uptime + doctor (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `/v1/uptime` `worker` memuat `tick_age_s` dan `stalled`; check `worker` di doctor memberi warn bila stalled (`tick_age_s` + `errors_total`); test assertion uptime + alert window.
+
 ## Next
 
 ### v2.0 — Scale & polish
