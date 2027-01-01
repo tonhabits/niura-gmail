@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.27.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl enqueue` dan `mail` menerima `--wait --timeout N [--interval S]` — enqueue, flush, lalu polling sampai event berstatus `sent`/`failed` atau timeout; output `event_id`, `status`, `attempts`, `last_error`, `pending`, `timed_out`, `enqueue`; bekerja untuk HTTP maupun `--direct`.
+
+### Changed
+
+- 209 stdlib test (test `enqueue --direct --wait --timeout`); docs README/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.26.0] - 2027-01-01
 
 ### Added

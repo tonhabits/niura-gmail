@@ -182,6 +182,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design, [docs/APP.
 
 ```bash
 niura-gmail-ctl enqueue --kind request --title "..." --body-file report.md --options-json opts.json
+niura-gmail-ctl enqueue --wait --timeout 60 --kind request --title "..." --body "..."   # flush + wait until sent/failed
 niura-gmail-ctl status
 niura-gmail-ctl quota
 niura-gmail-ctl uptime

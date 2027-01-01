@@ -127,12 +127,25 @@ def build_payload_from_args(args: argparse.Namespace) -> Dict[str, Any]:
     return payload
 
 
+def _event_state_direct(service: NiuraService, event_id: str) -> Dict[str, Any]:
+    with service.db.connect() as conn:
+        row = conn.execute(
+            "SELECT status, attempts, last_error FROM events WHERE id = ?", (event_id,)
+        ).fetchone()
+    if row is None:
+        return {"status": "unknown", "attempts": 0, "last_error": None}
+    return {"status": row["status"], "attempts": int(row["attempts"]), "last_error": row["last_error"]}
+
+
 def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
     try:
         payload = build_payload_from_args(args)
     except (OSError, ValidationError) as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
+    wait = bool(getattr(args, "wait", False))
+    timeout = max(0.0, float(getattr(args, "timeout", 60.0)))
+    interval = max(0.01, float(getattr(args, "interval", 2.0)))
     if args.direct:
         service = NiuraService(config)
         try:
@@ -140,11 +153,74 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
         except ValidationError as exc:
             print("error: %s" % exc, file=sys.stderr)
             return 2
-        _print_json({"ok": True, **result})
+        if not wait:
+            _print_json({"ok": True, **result})
+            return 0
+        event_id = result["id"]
+        deadline = time.monotonic() + timeout
+        state: Dict[str, Any] = {}
+        pending = 0
+        while True:
+            service.process_once()
+            state = _event_state_direct(service, event_id)
+            pending = int(service.status()["queue"]["pending"])
+            if state["status"] in ("sent", "failed") or time.monotonic() >= deadline:
+                break
+            time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+        _print_json(
+            {
+                "ok": True,
+                "waited": True,
+                "event_id": event_id,
+                "status": state["status"],
+                "attempts": state["attempts"],
+                "last_error": state["last_error"],
+                "pending": pending,
+                "timed_out": state["status"] not in ("sent", "failed"),
+                "enqueue": result,
+            }
+        )
         return 0
     code, result = _http_request(config, base_url, "POST", "/v1/send", payload)
-    _print_json(result)
-    return 0 if code < 400 else 1
+    if not wait or code >= 400:
+        _print_json(result)
+        return 0 if code < 400 else 1
+    event_id = result.get("id", "")
+    _code_f, _flush_result = _http_request(config, base_url, "POST", "/v1/flush", {}, timeout=120.0)
+    deadline = time.monotonic() + timeout
+    state = {"status": "unknown", "attempts": 0, "last_error": None}
+    pending = 0
+    while True:
+        code_s, status = _http_request(config, base_url, "GET", "/v1/status", timeout=10.0)
+        if code_s < 400:
+            pending = int(status.get("queue", {}).get("pending", 0))
+        code_e, events = _http_request(config, base_url, "GET", "/v1/events?limit=500", timeout=10.0)
+        if code_e < 400:
+            for item in events.get("events", []):
+                if item.get("id") == event_id:
+                    state = {
+                        "status": item.get("status", "unknown"),
+                        "attempts": int(item.get("attempts", 0)),
+                        "last_error": item.get("last_error"),
+                    }
+                    break
+        if state["status"] in ("sent", "failed") or time.monotonic() >= deadline:
+            break
+        time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+    _print_json(
+        {
+            "ok": True,
+            "waited": True,
+            "event_id": event_id,
+            "status": state["status"],
+            "attempts": state["attempts"],
+            "last_error": state["last_error"],
+            "pending": pending,
+            "timed_out": state["status"] not in ("sent", "failed"),
+            "enqueue": result,
+        }
+    )
+    return 0
 
 
 def _print_status_brief(status: Dict[str, Any]) -> None:
@@ -563,6 +639,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_enq.add_argument("--thread-key", default=None, help="reuse Gmail thread by key")
     p_enq.add_argument("--draft", action="store_true", help="create a Gmail draft instead of sending")
     p_enq.add_argument("--direct", action="store_true", help="write directly to local SQLite/spool")
+    p_enq.add_argument("--wait", action="store_true", help="flush and wait until the event is sent/failed or timeout")
+    p_enq.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
+    p_enq.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
 
     p_mail = sub.add_parser("mail", help="owner-mail.py compatible card enqueue")
     p_mail.add_argument("--sender", default="Capy Agent")
@@ -580,6 +659,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_mail.add_argument("--thread-key", default=None)
     p_mail.add_argument("--draft", action="store_true")
     p_mail.add_argument("--direct", action="store_true")
+    p_mail.add_argument("--wait", action="store_true", help="flush and wait until the event is sent/failed or timeout")
+    p_mail.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
+    p_mail.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
 
     p_poll = sub.add_parser("poll", help="poll Gmail for owner replies and forward to router webhook")
     p_poll.add_argument("--webhook", default=None, help="override NIURA_ROUTER_WEBHOOK")
