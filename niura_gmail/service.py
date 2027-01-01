@@ -990,6 +990,7 @@ class NiuraService:
         }
 
     def info(self) -> Dict[str, Any]:
+        now = float(self.clock())
         return {
             "service": "niura-gmaild",
             "version": __version__,

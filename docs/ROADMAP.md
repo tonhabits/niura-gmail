@@ -261,6 +261,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `/healthz` menambahkan `inbound` {`last_poll_errors`, `last_poll_age_s`}; test + docs.
 
+### v1.52.1 — hotfix /v1/info 500 (2027-01-01)
+- Perbaikan `info()`: inisialisasi `now = float(self.clock())` sehingga `GET /v1/info` kembali 200 dan memuat `inbound.last_poll_errors` + `inbound.last_poll_age_s`.
+- Tes regresi `test_info_endpoint` mengassert field inbound tersebut.
+
 ### v1.52.0 — inbound errors/age di /v1/status + status --brief (2027-01-01)
 
 - Produk utama (daemon/CLI/reliabilitas): `/v1/status` & `/v1/info` inbound memuat `last_poll_errors`/`last_poll_age_s`; `status --brief` menampilkan `inbound_errors`/`inbound_age_s`; test + docs.
