@@ -131,6 +131,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Audit ZDR, resilience (kill -9, spool limit, rotasi audit, quota deferred), load 300/burst 50 (300 sent, 0 failed, spool 0, ZDR pass, p95 988 ms), oauth --check, uptime (SLA 100%, raw 99,99003%, watchdog 0, probes 2890) dijalankan pada produksi v1.18.0; bukti di docs/audit-zdr.md + docs/RESILIENCE.md.
 
+### v1.20.0 — Dokumentasi pemeliharaan pasca-deadline (2027-01-01)
+
+- `docs/OPERATIONS.md`: bagian post-deadline/long-running maintenance (monitor `/v1/uptime`/`healthz`, audit ZDR mingguan, resilience/load/oauth/uptime berkala, retensi audit, profil kuota, panel).
+- `docs/USER-GUIDE.md`: ringkasan monitoring `/v1/uptime` + rujukan rutinitas pemeliharaan.
+
 ## Next
 
 ### v2.0 — Scale & polish
