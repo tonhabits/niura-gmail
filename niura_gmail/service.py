@@ -1124,6 +1124,18 @@ class NiuraService:
                     "message": "events failed permanently in the last hour",
                 }
             )
+        if (
+            self._worker_errors
+            and self._last_worker_error_at is not None
+            and now - self._last_worker_error_at <= 900
+        ):
+            out.append(
+                {
+                    "code": "worker_errors",
+                    "severity": "warning",
+                    "message": "worker tick exceptions in the last 15 minutes (%d total)" % self._worker_errors,
+                }
+            )
         return out
 
     def _last_failure_within(self, now: float, window: float) -> bool:
@@ -1222,6 +1234,11 @@ class NiuraService:
             "alerts": [a["code"] for a in alerts],
             "alert_count": len(alerts),
             "provider_errors": dict(self._provider_errors),
+            "worker": {
+                "errors_total": self._worker_errors,
+                "last_error": self._last_worker_error,
+                "last_error_at": _iso(self._last_worker_error_at),
+            },
             "inbound": {
                 "last_poll_source": last_poll.get("source"),
                 "last_poll_errors": last_poll.get("errors", 0),
@@ -1323,7 +1340,7 @@ class NiuraService:
             ]
         )
         active_alerts = {a["code"] for a in self.alerts(now)}
-        for code in ("quota_exhausted", "transport_unconfigured", "queue_stalled", "spool_high", "recent_failures"):
+        for code in ("quota_exhausted", "transport_unconfigured", "queue_stalled", "spool_high", "recent_failures", "worker_errors"):
             lines.append('niura_alert_state{code="%s"} %d' % (code, 1 if code in active_alerts else 0))
         return "\n".join(lines) + "\n"
 

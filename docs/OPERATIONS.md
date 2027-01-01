@@ -30,6 +30,7 @@ Run as a systemd user unit (`ops/systemd/niura-gmaild.service`) or directly with
 | `queue_stalled` | critical | Pending events older than `NIURA_STALL_SECONDS` (600) while quota is available and not exhausted | Check daemon logs, transport reachability, and `GET /v1/events?status=deferred`; `niura-gmail-ctl flush` to retry now. |
 | `spool_high` | warning | Spool above 90% of `NIURA_MAX_SPOOL_FILES` or `NIURA_MAX_SPOOL_BYTES` | Investigate stalled delivery or raise limits (disk budget); new sends return `429 spool_full` once full. |
 | `recent_failures` | warning | Events marked `failed` in the last hour | Inspect `last_error` via `/v1/events?status=failed`; fix transport/payload then `niura-gmail-ctl replay --status failed` while spools remain. |
+| `worker_errors` | warning | `QueueWorker` tick exception in the last 15 minutes (`worker.errors_total` > 0) | Inspect `worker.last_error` in `/v1/status` or `/metrics` `niura_worker_errors_total`; check storage/disk/transport health; the worker keeps retrying on the next tick. |
 
 Daemon logs alert transitions (`alerts raised` / `alerts cleared`) without content.
 

@@ -122,6 +122,8 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(body["quota"]["limit"], 480)
         self.assertEqual(body["alert_count"], len(body["alerts"]))
         self.assertIn("last_poll_source", body["inbound"])
+        self.assertEqual(body["worker"]["errors_total"], 0)
+        self.assertIsNone(body["worker"]["last_error"])
 
     def test_healthz(self):
         code, body, _ = http_json(self.base, "GET", "/healthz")
