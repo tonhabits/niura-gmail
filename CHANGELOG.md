@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.28.0] - 2027-01-01
+
+### Changed
+
+- Produk utama (daemon/CLI/reliabilitas): `replay --direct --wait` menyertakan kunci `flush` (hasil `process_once` terakhir) sehingga kontrak output sama dengan HTTP dan dokumentasi (`replay`, `flush`, `pending`, `failed`, `timed_out`).
+- 209 stdlib test (assertion `flush` pada `replay --direct --wait`); docs ROADMAP/CHANGELOG diperbarui.
+
+
 ## [1.27.0] - 2027-01-01
 
 ### Added

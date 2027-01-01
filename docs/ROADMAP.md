@@ -165,6 +165,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl enqueue`/`mail --wait --timeout N [--interval S]` — enqueue, flush, lalu polling sampai event `sent`/`failed` atau timeout; output `event_id`, `status`, `attempts`, `last_error`, `pending`, `timed_out`, `enqueue`.
 
+### v1.28.0 — Konsistensi output replay --direct --wait (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `replay --direct --wait` kini menyertakan kunci `flush` (hasil `process_once` terakhir), menyamakan kontrak dengan mode HTTP dan dokumentasi; test assertion `flush`.
+
 ## Next
 
 ### v2.0 — Scale & polish
