@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.40.0] - 2027-01-01
+
+### Changed
+
+- Produk utama (daemon/CLI/reliabilitas): `/v1/status` `quota` kini memuat `profile` (menyamakan dengan `/v1/uptime`), dan `niura-gmail-ctl status --brief` (HTTP + `--direct`) menampilkan `quota_profile=consumer|workspace`.
+- Test API `/v1/status` quota profile + test CLI `status --brief` quota_profile; docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.39.0] - 2027-01-01
 
 ### Changed
