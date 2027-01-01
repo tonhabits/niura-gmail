@@ -213,6 +213,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): field `profile` ditambahkan ke `/v1/quota` dan output `quota` direct/HTTP; `quota --brief` menampilkan `profile=consumer|workspace`; test + docs.
 
+### v1.40.0 — /v1/status quota.profile + status --brief quota_profile (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `/v1/status` quota menyertakan `profile`; `status --brief` menampilkan `quota_profile=...`; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish

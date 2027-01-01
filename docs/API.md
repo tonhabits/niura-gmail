@@ -75,7 +75,7 @@ Skip reasons: `already_sent`, `payload_shredded`.
     "pending": 0,
     "total": 12
   },
-  "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0},
+  "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0, "profile": "consumer"},
   "batch": {"max": 8, "reserve": 60, "force": false},
   "inbound": {"router_configured": true, "last_poll": {"at": "2026-12-30T00:00:06Z", "checked": 20, "parsed": 1, "forwarded": 1, "skipped": 19, "errors": 0, "metadata_fetches": 20, "full_fetches": 1, "source": "history", "last_item": {"message_id": "1a2c…", "event_id": "evt_…", "forwarded": true, "webhook_status": 202}}},
   "worker": {"last_tick": "2026-12-30T00:00:05Z", "last_result": {"sent_emails": 1, "...": 0}, "errors_total": 0, "last_error": null, "last_error_at": null, "tick_age_s": 4.2, "stalled": false},

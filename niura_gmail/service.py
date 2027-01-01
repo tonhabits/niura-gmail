@@ -1187,7 +1187,7 @@ class NiuraService:
                 "pending": by_status["queued"] + by_status["deferred"],
                 "total": total,
             },
-            "quota": snap.to_dict(),
+            "quota": {**snap.to_dict(), "profile": self.config.quota_profile},
             "batch": {
                 "max": self.config.batch_max,
                 "reserve": self.config.batch_reserve,
