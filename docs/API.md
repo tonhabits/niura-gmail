@@ -176,7 +176,7 @@ Self-contained static HTML panel (no external assets). `/` serves the same page.
 Always unauthenticated. `200`:
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.35.0", "uptime_s": 12.5, "transport": "apps_script", "pending": 0, "failed": 0, "quota_remaining": 468, "quota_day": "2026-12-30", "worker": {"errors_total": 0, "tick_age_s": 3.2, "stalled": false}, "alerts": []}
+{"ok": true, "service": "niura-gmaild", "version": "1.35.0", "uptime_s": 12.5, "transport": "apps_script", "pending": 0, "failed": 0, "quota_remaining": 468, "quota_day": "2026-12-30", "quota_profile": "consumer", "worker": {"errors_total": 0, "tick_age_s": 3.2, "stalled": false}, "alerts": []}
 ```
 
 `503 {"ok": false, "service": "niura-gmaild", "error": "unavailable"}` when storage access fails.

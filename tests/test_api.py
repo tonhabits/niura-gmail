@@ -139,6 +139,7 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(body["service"], "niura-gmaild")
         self.assertEqual(body["transport"], "mock")
         self.assertEqual(body["quota_remaining"], 480)
+        self.assertEqual(body["quota_profile"], "consumer")
         self.assertIn("worker", body)
         self.assertEqual(body["worker"]["errors_total"], 0)
         self.assertFalse(body["worker"]["stalled"])

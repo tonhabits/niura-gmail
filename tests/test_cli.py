@@ -296,6 +296,7 @@ class DirectCliTests(CliTestBase):
         line = out.strip()
         self.assertTrue(line.startswith("version="), line)
         self.assertIn(" uptime_s=", line)
+        self.assertIn(" quota_profile=consumer", line)
         self.assertIn(" worker_errors=", line)
         self.assertIn(" worker_stalled=false", line)
         self.assertIn(" tick_age_s=", line)
