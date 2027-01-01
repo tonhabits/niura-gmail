@@ -223,9 +223,9 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
     return 0
 
 
-def _print_status_brief(status: Dict[str, Any], worker_extra: Optional[Dict[str, Any]] = None) -> None:
+def _print_status_brief(status: Dict[str, Any]) -> None:
     quota = status.get("quota") or {}
-    worker = worker_extra if worker_extra is not None else (status.get("worker") or {})
+    worker = status.get("worker") or {}
     alerts = [a.get("code") for a in (status.get("alerts") or []) if isinstance(a, dict)]
     tick_age = worker.get("tick_age_s")
     print(
@@ -252,20 +252,13 @@ def cmd_status(args: argparse.Namespace, config: Config, base_url: str) -> int:
         service = NiuraService(config)
         status = {"ok": True, **service.status()}
         if getattr(args, "brief", False):
-            _print_status_brief(status, service.uptime().get("worker"))
+            _print_status_brief(status)
         else:
             _print_json(status)
         return 0
     code, result = _http_request(config, base_url, "GET", "/v1/status")
     if code < 400 and getattr(args, "brief", False):
-        worker_extra = None
-        try:
-            code_u, up = _http_request(config, base_url, "GET", "/v1/uptime", timeout=5.0)
-            if code_u < 400 and up.get("ok"):
-                worker_extra = up.get("worker")
-        except (urllib.error.URLError, OSError, TimeoutError):
-            worker_extra = None
-        _print_status_brief(result, worker_extra)
+        _print_status_brief(result)
     else:
         _print_json(result)
     return 0 if code < 400 else 1

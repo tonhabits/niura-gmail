@@ -126,6 +126,10 @@ class ApiFlowTests(ApiTestBase):
         self.assertIsNone(body["worker"]["last_error"])
         self.assertIn("tick_age_s", body["worker"])
         self.assertFalse(body["worker"]["stalled"])
+        code_s, st, _ = http_json(self.base, "GET", "/v1/status")
+        self.assertEqual(code_s, 200)
+        self.assertIn("tick_age_s", st["worker"])
+        self.assertFalse(st["worker"]["stalled"])
 
     def test_healthz(self):
         code, body, _ = http_json(self.base, "GET", "/healthz")
