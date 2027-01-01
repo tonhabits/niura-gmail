@@ -263,6 +263,16 @@ class DirectCliTests(CliTestBase):
             code, out, err = self.run_cli(["status", "--direct", "--brief", "--fail-on-alert"])
             self.assertEqual(code, 0, err + out)
 
+    def test_doctor_brief(self):
+        code, out, err = self.run_cli(["doctor", "--brief"])
+        self.assertEqual(code, 0, err + out)
+        line = out.strip()
+        self.assertTrue(line.startswith("ok=true checks="), line)
+        self.assertIn(" warn=", line)
+        self.assertIn(" fail=0", line)
+        self.assertIn("fail_names=none", line)
+        self.assertNotIn("\n", line)
+
     def test_enqueue_wait_direct(self):
         code, out, err = self.run_cli(
             [

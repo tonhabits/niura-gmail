@@ -192,7 +192,8 @@ niura-gmail-ctl flush --max-batches 5
 niura-gmail-ctl flush --wait --timeout 60   # poll until pending=0 or timeout (--fail-on-timeout exits 2, --fail-on-failed exits 4)
 niura-gmail-ctl replay --status failed
 niura-gmail-ctl replay --wait --timeout 60   # replay, flush, poll until pending=0/timeout
-niura-gmail-ctl doctor --json
+niura-gmail-ctl doctor --json   # full check list as JSON
+niura-gmail-ctl doctor --brief  # one-line summary for cron/logs
 ```
 
 ## Configuration
