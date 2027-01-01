@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.52.0] - 2027-01-01
+
+### Changed
+
+- Produk utama (daemon/CLI/reliabilitas): `/v1/status` blok `inbound` (dan `/v1/info`) kini memuat `last_poll_errors` + `last_poll_age_s`; `niura-gmail-ctl status --brief` (HTTP + `--direct`) menampilkan `inbound_errors=... inbound_age_s=...`.
+- Test API/CLI/inbound assertion inbound errors + age dan docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.51.0] - 2027-01-01
 
 ### Added

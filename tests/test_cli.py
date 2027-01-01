@@ -122,6 +122,8 @@ class DirectCliTests(CliTestBase):
         self.assertIn("pending=0", out_sb)
         self.assertIn("quota_profile=consumer", out_sb)
         self.assertIn("quota_day=20", out_sb)
+        self.assertIn("inbound_errors=0", out_sb)
+        self.assertIn("inbound_age_s=", out_sb)
 
         code_d, out_d, err_d = self.run_cli(["doctor", "--json"])
         self.assertEqual(code_d, 0, out_d + err_d)
