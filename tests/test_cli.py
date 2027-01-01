@@ -263,6 +263,24 @@ class DirectCliTests(CliTestBase):
             code, out, err = self.run_cli(["status", "--direct", "--brief", "--fail-on-alert"])
             self.assertEqual(code, 0, err + out)
 
+    def test_doctor_fail_on_warn(self):
+        checks_clean = {"ok": True, "checks": [{"name": "a", "status": "ok", "detail": "x"}]}
+        checks_warn = {"ok": True, "checks": [{"name": "a", "status": "ok", "detail": "x"}, {"name": "b", "status": "warn", "detail": "y"}]}
+        checks_fail = {"ok": False, "checks": [{"name": "b", "status": "warn", "detail": "y"}, {"name": "c", "status": "fail", "detail": "z"}]}
+        with mock.patch("niura_gmail.cli.run_doctor", return_value=checks_warn):
+            code, out, err = self.run_cli(["doctor", "--brief", "--fail-on-warn"])
+            self.assertEqual(code, 5, err + out)
+            self.assertIn("warn=1", out)
+        with mock.patch("niura_gmail.cli.run_doctor", return_value=checks_fail):
+            code, out, err = self.run_cli(["doctor", "--brief", "--fail-on-warn"])
+            self.assertEqual(code, 1, err + out)
+        with mock.patch("niura_gmail.cli.run_doctor", return_value=checks_clean):
+            code, out, err = self.run_cli(["doctor", "--brief", "--fail-on-warn"])
+            self.assertEqual(code, 0, err + out)
+        with mock.patch("niura_gmail.cli.run_doctor", return_value=checks_warn):
+            code, out, err = self.run_cli(["doctor", "--brief"])
+            self.assertEqual(code, 0, err + out)
+
     def test_doctor_brief(self):
         code, out, err = self.run_cli(["doctor", "--brief"])
         self.assertEqual(code, 0, err + out)
