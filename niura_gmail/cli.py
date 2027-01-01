@@ -592,10 +592,36 @@ def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
     return {"ok": ok, "checks": checks}
 
 
+def _print_doctor_brief(report: Dict[str, Any]) -> None:
+    checks = report.get("checks", [])
+    counts = {"ok": 0, "info": 0, "warn": 0, "fail": 0}
+    for check in checks:
+        status = check.get("status")
+        if status in counts:
+            counts[status] += 1
+    warn_names = [c.get("name", "?") for c in checks if c.get("status") == "warn"]
+    fail_names = [c.get("name", "?") for c in checks if c.get("status") == "fail"]
+    print(
+        "ok=%s checks=%d ok=%d info=%d warn=%d fail=%d warn_names=%s fail_names=%s"
+        % (
+            "true" if report.get("ok") else "false",
+            len(checks),
+            counts["ok"],
+            counts["info"],
+            counts["warn"],
+            counts["fail"],
+            ",".join(warn_names) if warn_names else "none",
+            ",".join(fail_names) if fail_names else "none",
+        )
+    )
+
+
 def cmd_doctor(args: argparse.Namespace, config: Config, base_url: str) -> int:
     report = run_doctor(config, base_url)
     if args.json:
         _print_json(report)
+    elif getattr(args, "brief", False):
+        _print_doctor_brief(report)
     else:
         for check in report["checks"]:
             print("[%s] %s: %s" % (check["status"], check["name"], check["detail"]))
@@ -743,6 +769,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_doctor = sub.add_parser("doctor", help="run configuration and health checks")
     p_doctor.add_argument("--json", action="store_true")
+    p_doctor.add_argument("--brief", action="store_true", help="one-line doctor summary")
 
     return parser
 

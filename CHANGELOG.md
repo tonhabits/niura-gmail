@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.36.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--brief` pada `niura-gmail-ctl doctor` — mencetak satu baris `ok=... checks=N ok=K info=I warn=W fail=F warn_names=... fail_names=...` (exit code 0/1 tetap), praktis untuk cron/log ringkas; test CLI + docs OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.35.0] - 2027-01-01
 
 ### Added

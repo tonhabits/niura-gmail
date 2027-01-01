@@ -197,6 +197,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `/healthz` menambahkan `worker` {`errors_total`, `tick_age_s`, `stalled`} via helper bersama; test + docs.
 
+### v1.36.0 — CLI doctor --brief (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl doctor --brief` satu baris ringkasan `ok/checks/ok/info/warn/fail/warn_names/fail_names`; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish
