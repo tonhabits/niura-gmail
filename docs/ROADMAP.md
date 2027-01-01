@@ -145,6 +145,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): alert `worker_errors` (warning) saat `QueueWorker` exception dalam 15 menit terakhir; `/v1/uptime` memuat `worker` (`errors_total`, `last_error`, `last_error_at`); `niura_alert_state{code="worker_errors"}` di `/metrics`; test window 900 dtk.
 
+### v1.23.0 — Doctor checks uptime/worker & CLI status --brief (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl doctor` membaca `/v1/uptime` dan melaporkan check `worker` (errors_total/last_error) + `uptime` (transport_ready/pending/failed/alerts); `status --brief` mencetak ringkasan satu baris (version, transport, pending/failed, quota, alerts, worker_errors).
+
 ## Next
 
 ### v2.0 — Scale & polish

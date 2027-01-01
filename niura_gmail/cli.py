@@ -146,12 +146,39 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
     return 0 if code < 400 else 1
 
 
+def _print_status_brief(status: Dict[str, Any]) -> None:
+    quota = status.get("quota") or {}
+    worker = status.get("worker") or {}
+    alerts = [a.get("code") for a in (status.get("alerts") or []) if isinstance(a, dict)]
+    print(
+        "version=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s alerts=%s worker_errors=%s"
+        % (
+            status.get("version", "?"),
+            status.get("transport", "?"),
+            "true" if status.get("transport_ready") else "false",
+            status.get("queue", {}).get("pending", "?"),
+            status.get("queue", {}).get("by_status", {}).get("failed", "?"),
+            quota.get("remaining", "?"),
+            quota.get("limit", "?"),
+            ",".join(str(a) for a in alerts) if alerts else "none",
+            worker.get("errors_total", 0),
+        )
+    )
+
+
 def cmd_status(args: argparse.Namespace, config: Config, base_url: str) -> int:
     if args.direct:
-        _print_json({"ok": True, **NiuraService(config).status()})
+        status = {"ok": True, **NiuraService(config).status()}
+        if getattr(args, "brief", False):
+            _print_status_brief(status)
+        else:
+            _print_json(status)
         return 0
     code, result = _http_request(config, base_url, "GET", "/v1/status")
-    _print_json(result)
+    if code < 400 and getattr(args, "brief", False):
+        _print_status_brief(result)
+    else:
+        _print_json(result)
     return 0 if code < 400 else 1
 
 
@@ -321,6 +348,35 @@ def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
         add("daemon", "warn", "not reachable at %s (not running)" % base_url)
 
     try:
+        code, up = _http_request(config, base_url, "GET", "/v1/uptime", timeout=1.5)
+        if code == 200 and up.get("ok"):
+            worker = up.get("worker") or {}
+            errors_total = int(worker.get("errors_total", 0))
+            if errors_total:
+                add("worker", "warn", "errors_total=%d last_error=%s" % (errors_total, worker.get("last_error")))
+            else:
+                add("worker", "ok", "errors_total=0")
+            pending = int(up.get("pending", 0))
+            failed = int(up.get("failed", 0))
+            alerts = up.get("alerts") or []
+            ready = bool(up.get("transport_ready"))
+            if ready and pending == 0 and failed == 0 and not alerts:
+                add("uptime", "ok", "transport_ready=true pending=0 failed=0 alerts=0")
+            else:
+                add(
+                    "uptime",
+                    "warn",
+                    "transport_ready=%s pending=%d failed=%d alerts=%s"
+                    % ("true" if ready else "false", pending, failed, ",".join(str(a) for a in alerts) if alerts else "none"),
+                )
+        else:
+            add("worker", "info", "endpoint unavailable http_%d" % code)
+            add("uptime", "info", "endpoint unavailable http_%d" % code)
+    except (urllib.error.URLError, OSError, TimeoutError):
+        add("worker", "info", "daemon not reachable at %s" % base_url)
+        add("uptime", "info", "daemon not reachable at %s" % base_url)
+
+    try:
         usage = shutil.disk_usage(str(config.home))
         free_mb = usage.free // (1024 * 1024)
         add("disk", "ok" if free_mb >= 200 else "warn", "%d MiB free" % free_mb)
@@ -431,6 +487,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_status = sub.add_parser("status", help="show queue, quota and transport status")
     p_status.add_argument("--direct", action="store_true")
+    p_status.add_argument("--brief", action="store_true", help="one-line status summary")
 
     p_flush = sub.add_parser("flush", help="process due queue events now")
     p_flush.add_argument("--max-batches", type=int, default=None)

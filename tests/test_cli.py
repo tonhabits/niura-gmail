@@ -113,6 +113,11 @@ class DirectCliTests(CliTestBase):
 
         code_s2, out_s2, _ = self.run_cli(["status", "--direct"])
         self.assertEqual(json.loads(out_s2)["queue"]["by_status"]["sent"], 1)
+        code_sb, out_sb, err_sb = self.run_cli(["status", "--direct", "--brief"])
+        self.assertEqual(code_sb, 0, err_sb)
+        self.assertIn("version=", out_sb)
+        self.assertIn("worker_errors=", out_sb)
+        self.assertIn("pending=0", out_sb)
 
         code_d, out_d, err_d = self.run_cli(["doctor", "--json"])
         self.assertEqual(code_d, 0, out_d + err_d)
@@ -123,6 +128,8 @@ class DirectCliTests(CliTestBase):
         self.assertEqual(by_name["spool_dir"]["status"], "ok")
         self.assertEqual(by_name["transport"]["status"], "warn")
         self.assertEqual(by_name["daemon"]["status"], "warn")
+        self.assertEqual(by_name["worker"]["status"], "info")
+        self.assertEqual(by_name["uptime"]["status"], "info")
 
         code_dh, out_dh, _ = self.run_cli(["doctor"])
         self.assertEqual(code_dh, 0)
