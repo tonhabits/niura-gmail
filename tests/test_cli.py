@@ -224,6 +224,24 @@ class DirectCliTests(CliTestBase):
             self.assertTrue(data["timed_out"])
             self.assertEqual(data["status"], "queued")
 
+    def test_wait_fail_on_failed(self):
+        with mock.patch.object(NiuraService, "process_once", return_value={"sent_events": 0, "sent_emails": 0}), \
+                mock.patch.object(NiuraService, "status", return_value={"queue": {"pending": 0, "by_status": {"failed": 1}}}):
+            code, out, err = self.run_cli(
+                ["flush", "--direct", "--wait", "--timeout", "0.05", "--interval", "0.01", "--fail-on-failed"]
+            )
+            self.assertEqual(code, 4, err + out)
+            data = json.loads(out)
+            self.assertEqual(data["failed"], 1)
+        with mock.patch("niura_gmail.cli._event_state_direct", return_value={"status": "failed", "attempts": 1, "last_error": "boom"}):
+            code, out, err = self.run_cli(
+                ["enqueue", "--direct", "--wait", "--timeout", "0.05", "--interval", "0.01", "--fail-on-failed",
+                 "--sender", "Capy Agent", "--kind", "summary", "--title", "failed enqueue", "--body", "### Done"]
+            )
+            self.assertEqual(code, 4, err + out)
+            data = json.loads(out)
+            self.assertEqual(data["status"], "failed")
+
     def test_status_fail_on_alert(self):
         status = {
             "version": "1.33.0",

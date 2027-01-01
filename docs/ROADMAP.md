@@ -189,6 +189,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-alert` pada `status`/`status --brief` (HTTP + `--direct`); exit code 3 saat `alerts` non-empty, 0 saat bersih; test + docs.
 
+### v1.34.0 — CLI --fail-on-failed (exit 4) (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-failed` untuk `flush`, `enqueue`/`mail`, `replay` mode `--wait`; exit code 4 saat ada event `failed` (timeout exit 2 tetap prioritas), 0 saat bersih; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish

@@ -181,7 +181,7 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
                 "enqueue": result,
             }
         )
-        return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
+        return _wait_exit_code(args, timed_out, state["status"] == "failed")
     code, result = _http_request(config, base_url, "POST", "/v1/send", payload)
     if not wait or code >= 400:
         _print_json(result)
@@ -222,7 +222,7 @@ def cmd_enqueue(args: argparse.Namespace, config: Config, base_url: str) -> int:
             "enqueue": result,
         }
     )
-    return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
+    return _wait_exit_code(args, timed_out, state["status"] == "failed")
 
 
 def _print_status_brief(status: Dict[str, Any]) -> None:
@@ -247,6 +247,14 @@ def _print_status_brief(status: Dict[str, Any]) -> None:
             "%.3f" % tick_age if isinstance(tick_age, (int, float)) else "-",
         )
     )
+
+
+def _wait_exit_code(args: argparse.Namespace, timed_out: bool, failed: bool) -> int:
+    if timed_out and getattr(args, "fail_on_timeout", False):
+        return 2
+    if failed and getattr(args, "fail_on_failed", False):
+        return 4
+    return 0
 
 
 def cmd_status(args: argparse.Namespace, config: Config, base_url: str) -> int:
@@ -348,7 +356,7 @@ def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
                     "flush": last,
                 }
             )
-            return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
+            return _wait_exit_code(args, timed_out, status["queue"]["by_status"]["failed"] > 0)
         result = service.process_once(max_batches=args.max_batches)
         _print_json({"ok": True, **result})
         return 0
@@ -381,7 +389,7 @@ def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
             "flush": result,
         }
     )
-    return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
+    return _wait_exit_code(args, timed_out, status.get("queue", {}).get("by_status", {}).get("failed", 0) > 0)
 
 
 def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
@@ -416,7 +424,7 @@ def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
                     "flush": flush_result,
                 }
             )
-            return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
+            return _wait_exit_code(args, timed_out, status["queue"]["by_status"]["failed"] > 0)
         result = service.replay(ids=ids, statuses=statuses)
         _print_json({"ok": True, **result})
         return 0
@@ -449,7 +457,7 @@ def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
             "flush": flush_result,
         }
     )
-    return 2 if getattr(args, "fail_on_timeout", False) and timed_out else 0
+    return _wait_exit_code(args, timed_out, status.get("queue", {}).get("by_status", {}).get("failed", 0) > 0)
 
 
 def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
@@ -665,6 +673,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_enq.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
     p_enq.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
     p_enq.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
+    p_enq.add_argument("--fail-on-failed", action="store_true", help="exit 4 when --wait ends with failed events")
 
     p_mail = sub.add_parser("mail", help="owner-mail.py compatible card enqueue")
     p_mail.add_argument("--sender", default="Capy Agent")
@@ -686,6 +695,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_mail.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
     p_mail.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
     p_mail.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
+    p_mail.add_argument("--fail-on-failed", action="store_true", help="exit 4 when --wait ends with failed events")
 
     p_poll = sub.add_parser("poll", help="poll Gmail for owner replies and forward to router webhook")
     p_poll.add_argument("--webhook", default=None, help="override NIURA_ROUTER_WEBHOOK")
@@ -702,6 +712,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_flush.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
     p_flush.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
     p_flush.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
+    p_flush.add_argument("--fail-on-failed", action="store_true", help="exit 4 when --wait ends with failed events")
 
     p_quota = sub.add_parser("quota", help="show quota usage for the current quota day")
     p_quota.add_argument("--direct", action="store_true")
@@ -728,6 +739,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_replay.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
     p_replay.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
     p_replay.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
+    p_replay.add_argument("--fail-on-failed", action="store_true", help="exit 4 when --wait ends with failed events")
 
     p_doctor = sub.add_parser("doctor", help="run configuration and health checks")
     p_doctor.add_argument("--json", action="store_true")

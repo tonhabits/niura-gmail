@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.34.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-failed` pada `flush`, `enqueue`/`mail`, dan `replay` mode `--wait` — exit code 4 bila hasil akhir memiliki event `failed` (enqueue: status failed; flush/replay: failed > 0), 0 bila bersih; `--fail-on-timeout` (exit 2) tetap didahulukan bila keduanya aktif dan timeout terjadi.
+- Test CLI `--fail-on-failed` (flush + enqueue failed) dan docs OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.33.0] - 2027-01-01
 
 ### Added
