@@ -269,6 +269,9 @@ class PollerHardeningTests(TempDirTestCase):
         self.assertEqual(last["last_item"]["webhook_status"], 202)
         self.assertNotIn("rahasia owner", repr(status))
         self.assertNotIn("isi_sendiri", repr(status))
+        self.assertIn("niura_inbound_last_poll_errors 0", svc.metrics())
+        svc.record_inbound_result({"checked": 1, "parsed": 0, "forwarded": 0, "skipped": 0, "errors": 2})
+        self.assertIn("niura_inbound_last_poll_errors 2", svc.metrics())
 
 
 class MetadataFirstPollTests(TempDirTestCase):
