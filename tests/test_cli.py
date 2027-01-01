@@ -287,6 +287,7 @@ class DirectCliTests(CliTestBase):
         line = out.strip()
         self.assertTrue(line.startswith("quota="), line)
         self.assertIn(" day=", line)
+        self.assertIn(" profile=consumer", line)
         self.assertIn(" exhausted=false", line)
         self.assertNotIn("\n", line)
         code, out, err = self.run_cli(["uptime", "--direct", "--brief"])

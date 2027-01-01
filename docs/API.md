@@ -96,7 +96,7 @@ Query: `status` (optional: `queued|sent|failed|deferred`), `kind` (optional: `re
 ## GET /v1/quota
 
 ```json
-{"ok": true, "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0}}
+{"ok": true, "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0, "profile": "consumer"}}
 ```
 
 ## GET /v1/quota/history

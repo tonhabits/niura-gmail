@@ -194,7 +194,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(200, {"ok": True, **self.svc.spool_status()})
                 return
             if endpoint == "/v1/quota":
-                self._send_json(200, {"ok": True, "quota": self.svc.quota.snapshot(self.svc.clock()).to_dict()})
+                quota = self.svc.quota.snapshot(self.svc.clock()).to_dict()
+                quota["profile"] = self.svc.config.quota_profile
+                self._send_json(200, {"ok": True, "quota": quota})
                 return
             if endpoint == "/v1/quota/history":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)

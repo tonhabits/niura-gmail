@@ -181,6 +181,7 @@ class ApiFlowTests(ApiTestBase):
         self.assertEqual(code_q, 200)
         self.assertEqual(quota["quota"]["used"], 1)
         self.assertEqual(quota["quota"]["remaining"], 479)
+        self.assertEqual(quota["quota"]["profile"], "consumer")
 
         code_m, text, headers = http_raw(self.base, "/metrics")
         self.assertEqual(code_m, 200)

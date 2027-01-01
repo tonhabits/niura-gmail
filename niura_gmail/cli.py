@@ -365,6 +365,7 @@ def cmd_quota(args: argparse.Namespace, config: Config, base_url: str) -> int:
     if args.direct:
         service = NiuraService(config)
         quota = service.quota.snapshot(service.clock()).to_dict()
+        quota["profile"] = config.quota_profile
         if getattr(args, "brief", False):
             _print_quota_brief(quota)
         else:

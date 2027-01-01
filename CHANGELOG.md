@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.39.0] - 2027-01-01
+
+### Changed
+
+- Produk utama (daemon/CLI/reliabilitas): `/v1/quota` dan `niura-gmail-ctl quota` (direct/HTTP) kini menyertakan field `profile` (`consumer`/`workspace`) sehingga `quota --brief` menampilkan profil kuota sebenarnya, bukan `-`.
+- Test API `/v1/quota` profile + test CLI `quota --brief` profile=consumer; docs API/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.38.0] - 2027-01-01
 
 ### Added
