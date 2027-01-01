@@ -340,6 +340,7 @@ class DirectCliTests(CliTestBase):
                     "alerts": [],
                     "transport_ready": True,
                     "inbound": {"last_poll_errors": 2, "last_poll_age_s": 5.0},
+                    "quota": {"remaining": 480, "limit": 480, "profile": "consumer", "day": "2027-01-01", "exhausted": False},
                 }
             return 404, {"ok": False}
 
@@ -350,6 +351,31 @@ class DirectCliTests(CliTestBase):
         by_name = {c["name"]: c for c in report["checks"]}
         self.assertEqual(by_name["inbound"]["status"], "warn")
         self.assertIn("last_poll_errors=2", by_name["inbound"]["detail"])
+        self.assertEqual(by_name["quota"]["status"], "ok")
+        self.assertIn("quota=480/480 profile=consumer day=2027-01-01", by_name["quota"]["detail"])
+
+        def fake_exhausted(config, base_url, method, endpoint, body=None, timeout=10.0):
+            if endpoint == "/healthz":
+                return 200, {"ok": True, "version": "test"}
+            if endpoint == "/v1/uptime":
+                return 200, {
+                    "ok": True,
+                    "worker": {"errors_total": 0, "stalled": False, "tick_age_s": 1.0},
+                    "pending": 0,
+                    "failed": 0,
+                    "alerts": [],
+                    "transport_ready": True,
+                    "inbound": {"last_poll_errors": 0, "last_poll_age_s": 1.0},
+                    "quota": {"remaining": 0, "limit": 480, "profile": "consumer", "day": "2027-01-01", "exhausted": True},
+                }
+            return 404, {"ok": False}
+
+        with mock.patch("niura_gmail.cli._http_request", side_effect=fake_exhausted):
+            code, out, err = self.run_cli(["doctor", "--json"])
+        self.assertEqual(code, 0, err + out)
+        by_name = {c["name"]: c for c in json.loads(out)["checks"]}
+        self.assertEqual(by_name["quota"]["status"], "warn")
+        self.assertIn("exhausted", by_name["quota"]["detail"])
 
     def test_doctor_brief(self):
         code, out, err = self.run_cli(["doctor", "--brief"])

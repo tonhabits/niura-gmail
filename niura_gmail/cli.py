@@ -648,14 +648,27 @@ def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
                 add("inbound", "info", "no inbound poll recorded")
             else:
                 add("inbound", "ok", "last_poll_errors=0 last_poll_age_s=%s" % in_age)
+            quota = up.get("quota") or {}
+            quota_detail = "quota=%s/%s profile=%s day=%s" % (
+                quota.get("remaining", "?"),
+                quota.get("limit", "?"),
+                quota.get("profile", "?"),
+                quota.get("day", "?"),
+            )
+            if quota.get("exhausted"):
+                add("quota", "warn", "exhausted " + quota_detail)
+            else:
+                add("quota", "ok", quota_detail)
         else:
             add("worker", "info", "endpoint unavailable http_%d" % code)
             add("uptime", "info", "endpoint unavailable http_%d" % code)
             add("inbound", "info", "endpoint unavailable http_%d" % code)
+            add("quota", "info", "endpoint unavailable http_%d" % code)
     except (urllib.error.URLError, OSError, TimeoutError):
         add("worker", "info", "daemon not reachable at %s" % base_url)
         add("uptime", "info", "daemon not reachable at %s" % base_url)
         add("inbound", "info", "daemon not reachable at %s" % base_url)
+        add("quota", "info", "daemon not reachable at %s" % base_url)
 
     try:
         usage = shutil.disk_usage(str(config.home))
