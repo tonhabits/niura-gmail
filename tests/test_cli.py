@@ -161,6 +161,32 @@ class DirectCliTests(CliTestBase):
         self.assertIn("events", data)
         self.assertTrue(all(e.get("kind") == "request" for e in data["events"]))
 
+    def test_flush_wait_direct(self):
+        code, out, err = self.run_cli(
+            [
+                "enqueue",
+                "--direct",
+                "--sender",
+                "Capy Agent",
+                "--kind",
+                "summary",
+                "--title",
+                "wait test",
+                "--body",
+                "### Done",
+            ]
+        )
+        self.assertEqual(code, 0, err + out)
+        code, out, err = self.run_cli(["flush", "--direct", "--wait", "--timeout", "5", "--interval", "0.05"])
+        self.assertEqual(code, 0, err + out)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["waited"])
+        self.assertEqual(data["pending"], 0)
+        self.assertEqual(data["failed"], 0)
+        self.assertFalse(data["timed_out"])
+        self.assertEqual(data["flush"]["sent_events"], 1)
+
     def test_enqueue_validation_error(self):
         code, out, err = self.run_cli(["enqueue", "--direct", "--kind", "summary", "--title", "", "--sender", "Capy Agent"])
         self.assertEqual(code, 2)

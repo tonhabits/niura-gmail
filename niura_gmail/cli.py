@@ -8,6 +8,7 @@ import re
 import shutil
 import stat
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -231,8 +232,33 @@ def cmd_quota(args: argparse.Namespace, config: Config, base_url: str) -> int:
 
 
 def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    wait = bool(getattr(args, "wait", False))
+    timeout = max(0.0, float(getattr(args, "timeout", 60.0)))
+    interval = max(0.01, float(getattr(args, "interval", 2.0)))
     if args.direct:
         service = NiuraService(config)
+        if wait:
+            deadline = time.monotonic() + timeout
+            last: Dict[str, Any] = {}
+            status: Dict[str, Any] = {}
+            while True:
+                last = service.process_once(max_batches=args.max_batches)
+                status = service.status()
+                pending = int(status["queue"]["pending"])
+                if pending == 0 or time.monotonic() >= deadline:
+                    break
+                time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+            _print_json(
+                {
+                    "ok": True,
+                    "waited": True,
+                    "pending": pending,
+                    "failed": status["queue"]["by_status"]["failed"],
+                    "timed_out": pending != 0,
+                    "flush": last,
+                }
+            )
+            return 0
         result = service.process_once(max_batches=args.max_batches)
         _print_json({"ok": True, **result})
         return 0
@@ -240,8 +266,31 @@ def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
     if args.max_batches is not None:
         body["max_batches"] = args.max_batches
     code, result = _http_request(config, base_url, "POST", "/v1/flush", body, timeout=120.0)
-    _print_json(result)
-    return 0 if code < 400 else 1
+    if not wait or code >= 400:
+        _print_json(result)
+        return 0 if code < 400 else 1
+    deadline = time.monotonic() + timeout
+    status: Dict[str, Any] = {}
+    while True:
+        code_s, status = _http_request(config, base_url, "GET", "/v1/status", timeout=10.0)
+        if code_s >= 400:
+            _print_json(status)
+            return 1
+        pending = int(status.get("queue", {}).get("pending", 0))
+        if pending == 0 or time.monotonic() >= deadline:
+            break
+        time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+    _print_json(
+        {
+            "ok": True,
+            "waited": True,
+            "pending": pending,
+            "failed": status.get("queue", {}).get("by_status", {}).get("failed", 0),
+            "timed_out": pending != 0,
+            "flush": result,
+        }
+    )
+    return 0
 
 
 def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
@@ -492,6 +541,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_flush = sub.add_parser("flush", help="process due queue events now")
     p_flush.add_argument("--max-batches", type=int, default=None)
     p_flush.add_argument("--direct", action="store_true")
+    p_flush.add_argument("--wait", action="store_true", help="wait until pending queue is empty or timeout")
+    p_flush.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")
+    p_flush.add_argument("--interval", type=float, default=2.0, help="poll interval seconds with --wait")
 
     p_quota = sub.add_parser("quota", help="show quota usage for the current quota day")
     p_quota.add_argument("--direct", action="store_true")
