@@ -193,6 +193,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-failed` untuk `flush`, `enqueue`/`mail`, `replay` mode `--wait`; exit code 4 saat ada event `failed` (timeout exit 2 tetap prioritas), 0 saat bersih; test + docs.
 
+### v1.35.0 — /healthz memuat ringkasan worker (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `/healthz` menambahkan `worker` {`errors_total`, `tick_age_s`, `stalled`} via helper bersama; test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish
