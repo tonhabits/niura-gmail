@@ -281,6 +281,24 @@ class DirectCliTests(CliTestBase):
             code, out, err = self.run_cli(["doctor", "--brief"])
             self.assertEqual(code, 0, err + out)
 
+    def test_quota_and_uptime_brief(self):
+        code, out, err = self.run_cli(["quota", "--direct", "--brief"])
+        self.assertEqual(code, 0, err + out)
+        line = out.strip()
+        self.assertTrue(line.startswith("quota="), line)
+        self.assertIn(" day=", line)
+        self.assertIn(" exhausted=false", line)
+        self.assertNotIn("\n", line)
+        code, out, err = self.run_cli(["uptime", "--direct", "--brief"])
+        self.assertEqual(code, 0, err + out)
+        line = out.strip()
+        self.assertTrue(line.startswith("version="), line)
+        self.assertIn(" uptime_s=", line)
+        self.assertIn(" worker_errors=", line)
+        self.assertIn(" worker_stalled=false", line)
+        self.assertIn(" tick_age_s=", line)
+        self.assertNotIn("\n", line)
+
     def test_doctor_brief(self):
         code, out, err = self.run_cli(["doctor", "--brief"])
         self.assertEqual(code, 0, err + out)
