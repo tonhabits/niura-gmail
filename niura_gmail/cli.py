@@ -639,12 +639,23 @@ def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
                     "transport_ready=%s pending=%d failed=%d alerts=%s"
                     % ("true" if ready else "false", pending, failed, ",".join(str(a) for a in alerts) if alerts else "none"),
                 )
+            inbound = up.get("inbound") or {}
+            in_errors = int(inbound.get("last_poll_errors", 0) or 0)
+            in_age = inbound.get("last_poll_age_s")
+            if in_errors:
+                add("inbound", "warn", "last_poll_errors=%d last_poll_age_s=%s" % (in_errors, in_age))
+            elif in_age is None:
+                add("inbound", "info", "no inbound poll recorded")
+            else:
+                add("inbound", "ok", "last_poll_errors=0 last_poll_age_s=%s" % in_age)
         else:
             add("worker", "info", "endpoint unavailable http_%d" % code)
             add("uptime", "info", "endpoint unavailable http_%d" % code)
+            add("inbound", "info", "endpoint unavailable http_%d" % code)
     except (urllib.error.URLError, OSError, TimeoutError):
         add("worker", "info", "daemon not reachable at %s" % base_url)
         add("uptime", "info", "daemon not reachable at %s" % base_url)
+        add("inbound", "info", "daemon not reachable at %s" % base_url)
 
     try:
         usage = shutil.disk_usage(str(config.home))

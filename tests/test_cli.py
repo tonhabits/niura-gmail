@@ -327,6 +327,30 @@ class DirectCliTests(CliTestBase):
             code, out, err = self.run_cli(["uptime", "--direct", "--brief", "--fail-on-alert"])
             self.assertEqual(code, 0, err + out)
 
+    def test_doctor_inbound_check(self):
+        def fake(config, base_url, method, endpoint, body=None, timeout=10.0):
+            if endpoint == "/healthz":
+                return 200, {"ok": True, "version": "test"}
+            if endpoint == "/v1/uptime":
+                return 200, {
+                    "ok": True,
+                    "worker": {"errors_total": 0, "stalled": False, "tick_age_s": 1.0},
+                    "pending": 0,
+                    "failed": 0,
+                    "alerts": [],
+                    "transport_ready": True,
+                    "inbound": {"last_poll_errors": 2, "last_poll_age_s": 5.0},
+                }
+            return 404, {"ok": False}
+
+        with mock.patch("niura_gmail.cli._http_request", side_effect=fake):
+            code, out, err = self.run_cli(["doctor", "--json"])
+        self.assertEqual(code, 0, err + out)
+        report = json.loads(out)
+        by_name = {c["name"]: c for c in report["checks"]}
+        self.assertEqual(by_name["inbound"]["status"], "warn")
+        self.assertIn("last_poll_errors=2", by_name["inbound"]["detail"])
+
     def test_doctor_brief(self):
         code, out, err = self.run_cli(["doctor", "--brief"])
         self.assertEqual(code, 0, err + out)

@@ -249,6 +249,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (daemon/CLI/reliabilitas): `/v1/uptime` inbound menambahkan `last_poll_age_s`; test + docs.
 
+### v1.49.0 — check inbound di doctor (2027-01-01)
+
+- Produk utama (daemon/CLI/reliabilitas): `doctor` menambahkan check `inbound` (warn bila `last_poll_errors > 0`, ok/info selain itu); test + docs.
+
 ## Next
 
 ### v2.0 — Scale & polish
