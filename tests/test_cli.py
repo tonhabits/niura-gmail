@@ -224,6 +224,27 @@ class DirectCliTests(CliTestBase):
             self.assertTrue(data["timed_out"])
             self.assertEqual(data["status"], "queued")
 
+    def test_status_fail_on_alert(self):
+        status = {
+            "version": "1.33.0",
+            "transport": "mock",
+            "transport_ready": True,
+            "queue": {"pending": 0, "by_status": {"failed": 0}},
+            "quota": {"remaining": 480, "limit": 480},
+            "alerts": [{"code": "worker_stalled"}],
+            "worker": {"errors_total": 0, "stalled": True, "tick_age_s": 99.0},
+        }
+        with mock.patch.object(NiuraService, "status", return_value=status):
+            code, out, err = self.run_cli(["status", "--direct", "--brief", "--fail-on-alert"])
+            self.assertEqual(code, 3, err + out)
+            self.assertIn("alerts=worker_stalled", out)
+            code, out, err = self.run_cli(["status", "--direct", "--brief"])
+            self.assertEqual(code, 0, err + out)
+        status["alerts"] = []
+        with mock.patch.object(NiuraService, "status", return_value=status):
+            code, out, err = self.run_cli(["status", "--direct", "--brief", "--fail-on-alert"])
+            self.assertEqual(code, 0, err + out)
+
     def test_enqueue_wait_direct(self):
         code, out, err = self.run_cli(
             [

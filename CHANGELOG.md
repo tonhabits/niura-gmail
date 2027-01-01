@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.33.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): flag `--fail-on-alert` pada `niura-gmail-ctl status` (termasuk `--brief`, HTTP dan `--direct`) — exit code 3 bila `alerts` tidak kosong, 0 bila bersih; memudahkan monitoring mendeteksi alert aktif.
+- Test CLI `status --brief --fail-on-alert` (alert -> exit 3, bersih -> 0) dan docs OPERATIONS/README/ROADMAP diperbarui.
+
+
 ## [1.32.0] - 2027-01-01
 
 ### Added
