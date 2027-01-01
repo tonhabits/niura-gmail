@@ -18,7 +18,8 @@ Run as a systemd user unit (`ops/systemd/niura-gmaild.service`) or directly with
 
 - `GET /healthz` — liveness: `ok`, version, uptime, transport, pending/failed counts, quota remaining, alert codes.
 - `GET /v1/alerts` — structured alert list (`code`, `severity`, `message`).
-- `GET /v1/status` — queue by status/kind, quota snapshot, batch settings, worker last tick, spool files/bytes, alerts.
+- `GET /v1/status` — queue by status/kind, quota snapshot, batch settings, worker last tick/result/errors, spool files/bytes, alerts. `niura-gmail-ctl status --brief` prints a one-line summary.
+- `niura-gmail-ctl doctor` also checks `/v1/uptime` (`uptime` check: transport_ready/pending/failed/alerts) and worker errors (`worker` check).
 - `GET /metrics` — Prometheus text: queue gauges, quota, spool, uptime, daemon start time, oldest pending age, last tick/sent timestamps, `niura_alert_state{code=...}`, HTTP request counters.
 
 ### Alert codes

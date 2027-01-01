@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.23.0] - 2027-01-01
+
+### Added
+
+- Produk utama (daemon/CLI/reliabilitas): `niura-gmail-ctl doctor` kini membaca `/v1/uptime` dan menambahkan check `worker` (`errors_total`/`last_error`; warn bila >0) serta `uptime` (`transport_ready`, `pending`, `failed`, `alerts`; warn bila tidak sehat, info bila daemon tidak reachable).
+- `niura-gmail-ctl status --brief`: ringkasan satu baris (`version`, `transport`, `transport_ready`, `pending`, `failed`, `quota`, `alerts`, `worker_errors`) untuk HTTP maupun `--direct`.
+
+### Changed
+
+- 205 stdlib test (assertion `status --brief` dan check doctor `worker`/`uptime`); docs README/OPERATIONS/ROADMAP diperbarui.
+
+
 ## [1.22.0] - 2027-01-01
 
 ### Added
