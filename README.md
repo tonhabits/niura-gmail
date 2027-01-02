@@ -25,7 +25,7 @@
 
 ![Niura Gmail routing flow: agents/scripts → queue + spool → niura-gmaild → Gmail](docs/assets/flow.svg)
 
-**Live status and local panel** — captured from production `status/uptime/quota/doctor --brief` and the read-only `/panel`:
+**Live status and local panel** — captured from production v1.59.0 (`status/uptime/quota/doctor --brief`, including `spool_encrypted=false`) and the read-only `/panel` (ZDR card shows the `at-rest encryption` badge):
 
 ![Niura Gmail live status, uptime, quota and doctor brief output](docs/assets/status-terminal.png)
 
@@ -55,6 +55,7 @@ The header bar exposes Reload, Copy URL, Logs, **Versions** (list/switch/rollbac
 
 ```bash
 ./bin/niura-gmail quickstart                  # check setup, start daemon, print panel URL + ready sample card
+./bin/niura-gmail quickstart --desktop        # same, then open the native desktop window
 ./bin/niura-gmail start                       # background daemon + pidfile/log
 ./bin/niura-gmail status                      # daemon, transport, quota, queue, alerts
 ./bin/niura-gmail panel --start               # local HTML panel at http://127.0.0.1:8790/panel
@@ -110,9 +111,10 @@ See `examples/README.md` for the dependency-free Python client (`examples/client
 ./bin/niura-gmail quickstart          # or: niura-gmail quickstart
 ./bin/niura-gmail quickstart --json   # machine-readable checks + sample card
 ./bin/niura-gmail quickstart --no-start
+./bin/niura-gmail quickstart --desktop  # also launch the native desktop window (detached)
 ```
 
-`quickstart` checks Python (≥3.9) and `$NIURA_HOME` writability, starts the daemon when it is not running, prints the panel URL and desktop launcher, and prints a ready-to-send sample card (`niura-gmail-ctl enqueue ... --dedupe-key quickstart-hello` + `niura-gmail-ctl flush`). It never sends the sample automatically.
+`quickstart` checks Python (≥3.9) and `$NIURA_HOME` writability, starts the daemon when it is not running, prints the panel URL and desktop launcher, and prints a ready-to-send sample card (`niura-gmail-ctl enqueue ... --dedupe-key quickstart-hello` + `niura-gmail-ctl flush`). It never sends the sample automatically. With `--desktop` it also launches `niura-gmail-desktop` detached (JSON reports `desktop: {requested, available, launched, pid, error}`); on a headless Linux host it exits 1 with `desktop_launch_failed` / `no_display` instead of failing silently.
 
 ### From source
 
@@ -137,7 +139,7 @@ python3 bin/niura-gmail-ctl quota   # add --brief for a one-line summary
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (239 tests, stdlib `unittest`, no network):
+Run the whole test suite (241 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v

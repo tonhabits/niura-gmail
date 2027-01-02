@@ -397,6 +397,38 @@ def cmd_quickstart(args: argparse.Namespace, config: Config) -> int:
         "commands": sample_commands,
     }
     ok = python_ok and home_ok and all(bool(c["ok"]) for c in checks)
+    desktop_launcher = ROOT / "bin" / "niura-gmail-desktop"
+    desktop_available = desktop_launcher.is_file() or bool(shutil.which("niura-gmail-desktop"))
+    desktop_info: Dict[str, Any] = {
+        "requested": bool(getattr(args, "desktop", False)),
+        "available": desktop_available,
+        "launched": False,
+    }
+    if desktop_info["requested"] and ok:
+        has_display = os.name == "nt" or sys.platform == "darwin" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+        if not has_display:
+            desktop_info["error"] = "no_display"
+            ok = False
+        else:
+            desktop_cmd = [sys.executable, "-m", "niura_gmail.desktop", "--home", str(config.home)]
+            popen_kwargs: Dict[str, Any] = {
+                "stdout": subprocess.DEVNULL,
+                "stderr": subprocess.DEVNULL,
+                "stdin": subprocess.DEVNULL,
+                "cwd": str(ROOT),
+            }
+            if os.name == "nt":
+                popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+            else:
+                popen_kwargs["start_new_session"] = True
+            try:
+                desktop_proc = subprocess.Popen(desktop_cmd, **popen_kwargs)
+                desktop_info["launched"] = True
+                desktop_info["pid"] = desktop_proc.pid
+                desktop_info["command"] = "niura-gmail-desktop --home %s" % config.home
+            except Exception as exc:
+                desktop_info["error"] = type(exc).__name__
+                ok = False
     result: Dict[str, Any] = {
         "ok": ok,
         "version": __version__,
@@ -406,12 +438,20 @@ def cmd_quickstart(args: argparse.Namespace, config: Config) -> int:
         "daemon": daemon,
         "panel": panel_url,
         "desktop_command": "niura-gmail-desktop",
+        "desktop": desktop_info,
         "sample_card": sample_card,
         "checks": checks,
         "docs": ["README.md", "docs/USER-GUIDE.md", "docs/APP.md"],
     }
     if not ok:
-        result["error"] = "python_too_old" if not python_ok else ("home_not_writable" if not home_ok else "daemon_start_failed")
+        if not python_ok:
+            result["error"] = "python_too_old"
+        elif not home_ok:
+            result["error"] = "home_not_writable"
+        elif not all(bool(c["ok"]) for c in checks):
+            result["error"] = "daemon_start_failed"
+        else:
+            result["error"] = "desktop_launch_failed"
     if args.json:
         _print(result)
         return 0 if ok else 1
@@ -420,6 +460,11 @@ def cmd_quickstart(args: argparse.Namespace, config: Config) -> int:
         print("  [%s] %s: %s" % ("ok" if check["ok"] else "FAIL", check["name"], check["detail"]))
     print("  panel: %s" % panel_url)
     print("  desktop app: niura-gmail-desktop (native window, no console)")
+    if desktop_info["requested"]:
+        if desktop_info["launched"]:
+            print("  desktop: launched pid=%s" % desktop_info.get("pid"))
+        else:
+            print("  desktop: launch failed (%s)" % desktop_info.get("error", "unknown"))
     print("  sample card (ready to send):")
     for command in sample_commands:
         print("    " + command)
@@ -856,6 +901,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_qs.add_argument("--no-start", action="store_true", help="skip starting the daemon")
     p_qs.add_argument("--wait", type=float, default=10.0, help="seconds to wait for daemon startup")
     p_qs.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    p_qs.add_argument("--desktop", action="store_true", help="open the native desktop window after setup")
 
     p_oauth = sub.add_parser("oauth", help="connect Gmail via native OAuth (Desktop flow)")
     oauth_sub = p_oauth.add_subparsers(dest="oauth_action", required=True)
