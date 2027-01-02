@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.84.0 — release smoke linux_cli_drain_e2e (2027-01-03)
+
+- Produk utama (bukti rilis end-to-end): check baru `linux_cli_drain_e2e` di `ops/release_smoke.py` — `bin/niura-gmail-ctl --url ... drain --wait 10 --interval 0.1` terhadap daemon segar dari arsip → rc 0, JSON `{ok:true, draining:true, stopped:true, waited_s:0.104}`, daemon exit 0, log API drain + stopped, tanpa traceback; total 17 check smoke; docs OPERATIONS/QUALITY.
+
 ### v1.83.0 — CLI brief drain + tick duration (2027-01-03)
 
 - Produk utama (observabilitas CLI): `status --brief` dan `uptime --brief` menambah `draining=false|true` + `last_tick_duration_s=<x.xxx>` (`-` bila belum ada tick) di akhir baris; tes CLI diperluas (total 296); docs QUALITY/ROADMAP/CHANGELOG.
