@@ -143,6 +143,8 @@ class NiuraService:
         self._started_at = float(self.clock())
         self._last_tick: Optional[float] = None
         self._last_result: Optional[Dict[str, Any]] = None
+        self._worker_in_flight = False
+        self._draining = False
         self._worker_errors = 0
         self._last_worker_error: Optional[str] = None
         self._last_worker_error_at: Optional[float] = None
@@ -1221,6 +1223,8 @@ class NiuraService:
                 "last_error_at": _iso(self._last_worker_error_at),
                 "tick_age_s": self._worker_tick_age(now),
                 "stalled": self._worker_stalled(now),
+                "in_flight": self._worker_in_flight,
+                "draining": self._draining,
             },
             "provider_errors": dict(self._provider_errors),
             "spool_files": self.spool.count(),
@@ -1249,6 +1253,15 @@ class NiuraService:
         self._worker_errors += 1
         self._last_worker_error = str(error_name)
         self._last_worker_error_at = float(self.clock())
+
+    def worker_tick_started(self) -> None:
+        self._worker_in_flight = True
+
+    def worker_tick_finished(self) -> None:
+        self._worker_in_flight = False
+
+    def set_draining(self, draining: bool) -> None:
+        self._draining = bool(draining)
 
     def uptime(self, now: Optional[float] = None) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
@@ -1283,6 +1296,8 @@ class NiuraService:
                 "last_error_at": _iso(self._last_worker_error_at),
                 "tick_age_s": self._worker_tick_age(now),
                 "stalled": self._worker_stalled(now),
+                "in_flight": self._worker_in_flight,
+                "draining": self._draining,
             },
             "inbound": {
                 "last_poll_source": last_poll.get("source"),
@@ -1310,10 +1325,13 @@ class NiuraService:
             "quota_remaining": snap.remaining,
             "quota_day": snap.day,
             "quota_profile": self.config.quota_profile,
+            "draining": self._draining,
             "worker": {
                 "errors_total": self._worker_errors,
                 "tick_age_s": self._worker_tick_age(now),
                 "stalled": self._worker_stalled(now),
+                "in_flight": self._worker_in_flight,
+                "draining": self._draining,
             },
             "inbound": {
                 "last_poll_errors": int((self._inbound_last or {}).get("errors", 0) or 0),
@@ -1412,6 +1430,12 @@ class NiuraService:
                 "# HELP niura_worker_stalled Whether the queue worker is stalled",
                 "# TYPE niura_worker_stalled gauge",
                 "niura_worker_stalled %d" % (1 if self._worker_stalled(now) else 0),
+                "# HELP niura_worker_in_flight Whether a worker tick is currently running",
+                "# TYPE niura_worker_in_flight gauge",
+                "niura_worker_in_flight %d" % (1 if self._worker_in_flight else 0),
+                "# HELP niura_worker_draining Whether the daemon is draining before shutdown",
+                "# TYPE niura_worker_draining gauge",
+                "niura_worker_draining %d" % (1 if self._draining else 0),
                 "# HELP niura_inbound_last_poll_errors Errors reported by the last inbound poll",
                 "# TYPE niura_inbound_last_poll_errors gauge",
                 "niura_inbound_last_poll_errors %d" % int((self._inbound_last or {}).get("errors", 0) or 0),

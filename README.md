@@ -266,6 +266,7 @@ niura-gmail-ctl doctor --brief  # one-line summary for cron/logs (--fail-on-warn
 | `NIURA_MAX_ATTEMPTS` | `5` | Attempts before an event is marked `failed`. |
 | `NIURA_BACKOFF_BASE` / `NIURA_BACKOFF_MAX` | `30` / `3600` | Backoff seconds. |
 | `NIURA_TICK_SECONDS` | `5` | Worker poll interval. |
+| `NIURA_DRAIN_SECONDS` | `8` | Graceful drain window on stop/restart: waits for an in-flight worker tick to finish before shutting down (`0` disables, max 120). |
 | `NIURA_TRANSPORT` | `auto` | `auto`, `apps_script`, `gmail_api`, `mock`, `none`. |
 | `NIURA_OAUTH_TOKEN` | `~/.capy/gmail-oauth-token.json` | OAuth refresh-token JSON for Gmail API transport. |
 | `NIURA_ROUTER_WEBHOOK` | — | Reply-router webhook URL for the inbound poller. |
