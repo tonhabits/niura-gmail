@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.62.0] - 2027-01-02
+
+### Added
+
+- Produk utama (ZDR operator tooling): `niura-gmail spool-key init [--path FILE] [--json]` — membuat kunci enkripsi spool at-rest baru (32 byte dari `ssl.RAND_bytes`, ditulis 64 hex + newline) dengan mode `0600`, direktori induk `0700` bila dibuat baru, atomik `O_CREAT|O_EXCL` + `fsync`; **tidak pernah menimpa** kunci lama (`error=key_exists`, rc 1), tidak pernah mencetak isi kunci; output memuat `path`, `mode`, `env_line` (`NIURA_SPOOL_KEY_FILE=...` siap tempel ke `config.env`) dan langkah berikutnya (`restart --wait`, `doctor --brief`); kunci divalidasi dengan `spool_crypto.load_key` sebelum sukses.
+- Tes: 243 stdlib tests (baru `SpoolKeyTests`: buat 0600 + 64 hex + `load_key` 32 byte + kunci tidak muncul di output + tolak overwrite dengan isi lama utuh; default path `$NIURA_HOME/spool.key` + output manusia). Kontrak determinisme diperjelas: routing/ID/output tetap tanpa RNG; satu-satunya langkah non-deterministik adalah `spool-key init` (kunci runtime operator, tidak masuk arsip rilis).
+- Docs: `docs/ZDR.md` (cara membuat kunci via helper + alternatif openssl), `docs/APP.md`, `docs/USER-GUIDE.md`, `docs/OPERATIONS.md`, `docs/QUALITY.md` (Q7 + evidence log), `docs/INSIGHTS.md`, README, ROADMAP.
+
 ## [1.61.0] - 2027-01-02
 
 ### Added

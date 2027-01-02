@@ -43,6 +43,7 @@ niura-gmail versions rollback
 niura-gmail versions remove 1.1.0
 
 niura-gmail spool status
+niura-gmail spool-key init [--path FILE] [--json]  # create a new 0600 spool key (never overwrites)
 niura-gmail spool cleanup [--grace N]   # shred orphaned spool files older than grace
 niura-gmail spool purge       # shred all pending payloads (ZDR)
 
@@ -215,8 +216,11 @@ HTML panel with no external assets:
 Niura Gmail is deterministic by construction (verified by
 `ops/determinism_test.py` and `tests/test_determinism.py`):
 
-- **No RNG** in app code: no `uuid`, `random`, `secrets`, `os.urandom`, or
-  randomized `Message-ID`/MIME boundaries.
+- **No RNG** in routing/IDs/output: no `uuid`, `random`, `secrets`,
+  `os.urandom`, or randomized `Message-ID`/MIME boundaries. The sole
+  non-deterministic step is `niura-gmail spool-key init`, which generates the
+  operator's runtime encryption key with `ssl.RAND_bytes(32)` (never part of
+  routing, outputs, or release archives).
 - **Event IDs** = `evt_` + first 16 hex of `sha256(canonical_json(payload) +
   "|" + dedupe_key)`; identical content without a dedupe key gets a stable
   `-2`, `-3`, … suffix. Canonical JSON uses sorted keys and compact separators.

@@ -214,10 +214,18 @@ touched by install/switch/reinstall/rollback.
 ./bin/niura-gmail spool status    # files, bytes, limits
 ./bin/niura-gmail spool purge     # shred all pending payloads (confirm in panel)
 ./bin/niura-gmail spool cleanup   # shred orphaned spool files older than grace
+./bin/niura-gmail spool-key init  # optional: create $NIURA_HOME/spool.key (0600, never overwrites)
 ```
 
 Purge zero-fills and deletes every pending spool file, marks those events
 `failed` with `last_error=spool_purged`, and reports counts.
+
+Optional at-rest encryption: `niura-gmail spool-key init` creates a fresh
+`0600` key (64 hex, never prints it, refuses to overwrite an existing file)
+and prints the `NIURA_SPOOL_KEY_FILE=...` line to add to `config.env`; then
+`niura-gmail restart --wait` and `niura-gmail-ctl doctor --brief` to confirm
+`spool_encryption: ok enabled`. Encryption stays opt-in — without a key the
+spool remains plaintext `0600`.
 
 ## 9. Alerts & monitoring
 

@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.62.0 — spool-key init helper (ZDR operator tooling) (2027-01-02)
+
+- Produk utama: `niura-gmail spool-key init [--path FILE] [--json]` membuat kunci enkripsi spool 0600 (64 hex, `ssl.RAND_bytes(32)`, atomik `O_EXCL`+`fsync`, validasi `load_key`), menolak menimpa kunci lama (`key_exists`), tidak mencetak kunci, memberi `env_line` + langkah restart/doctor; tes `SpoolKeyTests` (total 243); docs ZDR/APP/USER-GUIDE/OPERATIONS/QUALITY/INSIGHTS/README.
+
 ### v1.61.0 — encrypted spool end-to-end evidence from release archive (2027-01-02)
 
 - Produk utama (bukti ZDR P1): `ops/release_smoke.py` skenario `linux_encrypted_spool_e2e` pada daemon hasil ekstraksi arsip dengan `NIURA_SPOOL_KEY_FILE`: `.enc` + magic `NIURAENC1`, ciphertext tanpa marker, `/v1/status`/`/v1/info` `spool_encrypted=true`, `/v1/spool encrypted=true`, doctor `spool_encryption` ok enabled, restart mock → terkirim, spool kosong, audit bersih.
@@ -69,7 +73,7 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 ### v1.2.0 — Deterministic app (2026-12-30)
 
 - `bin/niura-gmail` (alias `bin/niura-gmail-app`): `start|stop|restart|status|panel|daemon`, native OAuth (`oauth start|status|logout`), version manager (`versions list|install|switch|reinstall|rollback|remove`), ZDR spool control (`spool status|purge`), labels, delegated queue commands.
-- Determinism: SHA-256 event/batch IDs, deterministic MIME (Date/Message-ID/boundary/base64), audit timestamps from injected clock, stable ordering, no RNG in app code, reproducible release builds via `SOURCE_DATE_EPOCH` (gzip/tar/zip fixed metadata).
+- Determinism: SHA-256 event/batch IDs, deterministic MIME (Date/Message-ID/boundary/base64), audit timestamps from injected clock, stable ordering, no RNG in routing/IDs/output (sole exception: `spool-key init` generates the operator key with `ssl.RAND_bytes`), reproducible release builds via `SOURCE_DATE_EPOCH` (gzip/tar/zip fixed metadata).
 - Gmail extras: `Niura/*` label listing, threads via `thread_key`, drafts (`draft: true`), outbound reply routing refs (`outbound_refs` + poller `event_id`).
 - Local HTML panel at `/panel` with alerts, labels, spool controls, flush/replay/purge.
 - Docs: `docs/APP.md`, `docs/USER-GUIDE.md`, updated API/README/CHANGELOG; 163 unit tests; verified by `ops/determinism_test.py`, `ops/app_lifecycle_test.py`, `ops/verify_release.py`.

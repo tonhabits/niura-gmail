@@ -291,6 +291,41 @@ class VersionsTests(AppCliTestBase):
         self.assertFalse((Path(self.tmpdir).parent / "escape.txt").exists())
 
 
+class SpoolKeyTests(AppCliTestBase):
+    def test_spool_key_init_creates_0600_without_printing_key(self):
+        from niura_gmail.spool_crypto import load_key
+
+        key_path = Path(self.tmpdir) / "keys" / "spool.key"
+        code, out, err = self.run_app(["--home", str(self.home), "spool-key", "init", "--path", str(key_path), "--json"])
+        self.assertEqual(code, 0, out + err)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["created"])
+        self.assertEqual(data["mode"], "0o600")
+        self.assertEqual(data["env_line"], "NIURA_SPOOL_KEY_FILE=%s" % key_path.resolve())
+        raw = key_path.read_text(encoding="ascii").strip()
+        self.assertEqual(len(raw), 64)
+        int(raw, 16)
+        self.assertNotIn(raw, out)
+        self.assertEqual(stat.S_IMODE(os.stat(key_path).st_mode), 0o600)
+        self.assertEqual(len(load_key(key_path)), 32)
+        code2, out2, _ = self.run_app(["--home", str(self.home), "spool-key", "init", "--path", str(key_path)])
+        self.assertEqual(code2, 1)
+        self.assertEqual(json.loads(out2)["error"], "key_exists")
+        self.assertEqual(key_path.read_text(encoding="ascii").strip(), raw)
+
+    def test_spool_key_init_default_path_and_human_output(self):
+        self.home.mkdir(parents=True, exist_ok=True)
+        code, out, err = self.run_app(["--home", str(self.home), "spool-key", "init"])
+        self.assertEqual(code, 0, out + err)
+        default_key = self.home / "spool.key"
+        self.assertTrue(default_key.is_file())
+        self.assertIn("created spool key: %s" % default_key.resolve(), out)
+        self.assertIn("NIURA_SPOOL_KEY_FILE=%s" % default_key.resolve(), out)
+        self.assertNotIn(default_key.read_text(encoding="ascii").strip(), out)
+        self.assertEqual(stat.S_IMODE(os.stat(default_key).st_mode), 0o600)
+
+
 class AppSpoolLabelsTests(AppCliTestBase):
     def test_spool_status_purge_and_labels_direct(self):
         cfg = Config.load(home=self.home)

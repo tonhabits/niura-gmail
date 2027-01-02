@@ -64,10 +64,11 @@ The header bar exposes Reload, Copy URL, Logs, **Versions** (list/switch/rollbac
 ./bin/niura-gmail labels                      # Niura/Request, Niura/Summary, Niura/Daily
 ./bin/niura-gmail versions list|install|switch|reinstall|rollback
 ./bin/niura-gmail spool status|purge          # ZDR spool control
+./bin/niura-gmail spool-key init              # generate optional 0600 spool encryption key (never overwrites)
 ./bin/niura-gmail stop
 ```
 
-- **Deterministic**: no RNG; event IDs = SHA-256 of canonical payload + dedupe key, batch IDs = hash of event IDs, MIME Message-ID/boundary = content hash, stable ordering, audit timestamps from injected clock, reproducible builds (`SOURCE_DATE_EPOCH`).
+- **Deterministic**: no RNG in routing/IDs/output (the only runtime key generation is `spool-key init` using `ssl.RAND_bytes`); event IDs = SHA-256 of canonical payload + dedupe key, batch IDs = hash of event IDs, MIME Message-ID/boundary = content hash, stable ordering, audit timestamps from injected clock, reproducible builds (`SOURCE_DATE_EPOCH`).
 - **Native Gmail services**: labels `Niura/*`, threads via `thread_key`, drafts (`--draft`), reply routing via `outbound_refs` + inbound poller.
 - **Desktop app, no console**: `bin/niura-gmail-desktop` (or the installed **Niura Gmail** application-menu entry) starts the daemon when needed and opens the panel in a native GTK/WebKit2 window with the app icon; the header bar shows desktop/daemon version + transport and offers **Reload**, **Copy URL**, **Logs** (tail dialog), **Versions** (list/switch/rollback installed versions; data stays in `$NIURA_HOME`) and **Restart** (with confirmation). Failures are logged to `$NIURA_HOME/logs/desktop.log` and shown in a dialog. On Windows, double-click `niura-gmail-app.pyw` (runs under `pythonw`, no console) or use the Edge app-window fallback.
 - **Self-managing versions**: installed copies under `$NIURA_HOME/versions/<ver>/` with `current` pointer; data (queue, spool, audit, token) stays in `$NIURA_HOME` root.
@@ -139,7 +140,7 @@ python3 bin/niura-gmail-ctl quota   # add --brief for a one-line summary
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (241 tests, stdlib `unittest`, no network):
+Run the whole test suite (243 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v
