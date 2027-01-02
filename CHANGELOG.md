@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.74.0] - 2027-01-02
+
+### Added
+
+- Produk utama (disiplin bukti rilis): skrip stdlib **`ops/live_sweep.py`** — sweep read-only semua endpoint GET terdokumentasi: 11 endpoint JSON (`/healthz`, `/v1/info`, `/v1/status`, `/v1/uptime`, `/v1/alerts`, `/v1/quota`, `/v1/quota/history`, `/v1/spool`, `/v1/events?limit=5`, `/v1/audit?limit=5`, `/v1/labels`) dengan cek HTTP 200 + kunci wajib + `draining`/`worker.in_flight`/`worker.draining`; `/metrics` (header Prometheus, `niura_build_info{version}`, `niura_worker_in_flight`, `niura_worker_draining`, `niura_spool_files`); `/panel` (HTML + judul); 7 aset ikon (`/favicon.{ico,svg,png}`, `/assets/icon-{256,512}.png`, `/assets/icon.svg`, `/assets/icon.ico`, content-type `image/*`); plus cek konsistensi versi dari 5 sumber dan `--expect-version`. Opsi `--base-url`, `--token`, `--timeout`, `--json`; exit 0/1; ringkasan `live sweep: PASS (21/21 passed, version=...)`. Tidak pernah memanggil endpoint mutasi (`/v1/drain` dll.).
+- Tes: 284 stdlib tests (5 baru `tests/test_live_sweep.py`: sweep 21/21 PASS terhadap server lokal; `--expect-version` mismatch → gagal pada `(version)`; connection refused → semua gagal dengan detail; token API dihormati (401 tanpa token, `/healthz` tetap publik, PASS dengan token); CLI `--json` + exit code 0/1 + output human).
+- Docs: README (daftar skrip ops), OPERATIONS (periodic verification + post-deploy live check), QUALITY (item evidence discipline + evidence log), ROADMAP.
+
 ## [1.73.0] - 2027-01-02
 
 ### Added
