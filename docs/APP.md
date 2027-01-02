@@ -100,7 +100,8 @@ automatically. `--json` returns structured checks/daemon/desktop/sample data;
 `--no-start` skips daemon startup (useful for CI or inspecting a stopped home).
 `--desktop` launches `niura-gmail-desktop` detached once the checks pass
 (`start_new_session` on POSIX, `DETACHED_PROCESS` on Windows) and records
-`desktop: {requested, available, launched, pid, command, error}` in JSON;
+`desktop: {requested, available, launched, pid, interpreter, command, error}` in JSON;
+on Windows it prefers `pythonw.exe` beside the running interpreter (`_desktop_launch_command`) so the desktop window opens without a console, falling back to `sys.executable` when `pythonw.exe` is absent;
 without `DISPLAY`/`WAYLAND_DISPLAY` on Linux it fails clearly with exit 1,
 `error=desktop_launch_failed` and `desktop.error=no_display`.
 

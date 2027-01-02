@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.70.0] - 2027-01-02
+
+### Changed
+
+- Produk utama (desktop app sejati di Windows): `niura-gmail quickstart --desktop` kini memilih `pythonw.exe` di sebelah interpreter yang berjalan saat `os.name == "nt"` (helper `_desktop_launch_command`, fallback `sys.executable` bila `pythonw.exe` tidak ada), tetap dengan `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`, sehingga jendela desktop terbuka tanpa jendela konsol di belakang. JSON `desktop` menambah field `interpreter` (mis. `pythonw.exe`); POSIX tetap memakai `sys.executable` + `start_new_session`.
+- Tes: 266 stdlib tests (baru 4 tes `tests/test_app.py`: helper memilih `pythonw.exe` di Windows, fallback tanpa `pythonw.exe`, POSIX tetap Python biasa, dan quickstart `--desktop` Windows meluncurkan `pythonw.exe` dengan `creationflags` tanpa `start_new_session` + `interpreter=pythonw.exe`).
+- Docs: README, APP, USER-GUIDE, QUALITY (Q10 + evidence log), ROADMAP.
+
 ## [1.69.0] - 2027-01-02
 
 ### Added

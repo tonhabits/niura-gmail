@@ -350,6 +350,15 @@ def _home_writable(config: Config) -> Tuple[bool, str]:
         return False, "%s: %s" % (type(exc).__name__, str(exc)[:120])
 
 
+def _desktop_launch_command(home: str) -> List[str]:
+    executable = sys.executable
+    if os.name == "nt" and executable:
+        candidate = Path(executable).with_name("pythonw.exe")
+        if candidate.is_file():
+            executable = str(candidate)
+    return [executable, "-m", "niura_gmail.desktop", "--home", home]
+
+
 def cmd_quickstart(args: argparse.Namespace, config: Config) -> int:
     python_version = "%d.%d.%d" % sys.version_info[:3]
     python_ok = sys.version_info >= (3, 9)
@@ -414,7 +423,8 @@ def cmd_quickstart(args: argparse.Namespace, config: Config) -> int:
             desktop_info["error"] = "no_display"
             ok = False
         else:
-            desktop_cmd = [sys.executable, "-m", "niura_gmail.desktop", "--home", str(config.home)]
+            desktop_cmd = _desktop_launch_command(str(config.home))
+            desktop_info["interpreter"] = os.path.basename(desktop_cmd[0])
             popen_kwargs: Dict[str, Any] = {
                 "stdout": subprocess.DEVNULL,
                 "stderr": subprocess.DEVNULL,
