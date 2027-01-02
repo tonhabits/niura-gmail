@@ -124,6 +124,169 @@ def _python_has_webkit(python: str) -> bool:
         return False
 
 
+def test_linux_tamper(root: Path, env_base: Dict[str, str], tmp: str, version: str, checks: List[Dict[str, Any]]) -> None:
+    tamper_home = Path(tmp) / "tamper-home"
+    tamper_home.mkdir(mode=0o700)
+    key_path = Path(tmp) / "tamper.key"
+    key_path.write_text("6b" * 32 + "\n", encoding="utf-8")
+    key_path.chmod(0o600)
+    port = _free_port()
+    env = dict(env_base)
+    env.update(
+        {
+            "NIURA_HOME": str(tamper_home),
+            "NIURA_LISTEN": "127.0.0.1:%d" % port,
+            "NIURA_TRANSPORT": "none",
+            "NIURA_SPOOL_KEY_FILE": str(key_path),
+            "NIURA_TICK_SECONDS": "30",
+            "NIURA_BACKOFF_BASE": "1",
+        }
+    )
+    base = "http://127.0.0.1:%d" % port
+    log_path = Path(tmp) / "tamper-daemon.log"
+
+    def start(transport: str) -> tuple:
+        e = dict(env)
+        e["NIURA_TRANSPORT"] = transport
+        if transport == "mock":
+            e["NIURA_TICK_SECONDS"] = "1"
+        fh = open(log_path, "a", encoding="utf-8")
+        pr = subprocess.Popen(
+            [sys.executable, "bin/niura-gmaild"],
+            cwd=str(root),
+            env=e,
+            stdout=fh,
+            stderr=subprocess.STDOUT,
+        )
+        healthy = False
+        deadline = time.time() + 12.0
+        while time.time() < deadline:
+            if pr.poll() is not None:
+                break
+            try:
+                h = _http_json(base + "/healthz", timeout=1.0)
+                if h.get("ok") is True:
+                    healthy = True
+                    break
+            except Exception:
+                time.sleep(0.25)
+        return pr, fh, healthy
+
+    def stop(pr, fh) -> int:
+        pr.send_signal(signal.SIGTERM)
+        try:
+            code = pr.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pr.kill()
+            code = pr.wait(timeout=5)
+        fh.close()
+        return code
+
+    proc, fh, up = start("none")
+    detail: Dict[str, Any] = {"up": up}
+    ok = False
+    if up:
+        markers = ["TAMPER-E2E-MARKER-%s-A" % version, "TAMPER-E2E-MARKER-%s-B" % version]
+        enq_ok = True
+        for i, marker in enumerate(markers):
+            r = _http_json(
+                base + "/v1/send",
+                body={
+                    "sender": "Smoke Test",
+                    "kind": "summary",
+                    "title": marker,
+                    "context": "secret " + marker,
+                    "dedupe_key": "release-smoke-tamper-%s-%d" % (version, i),
+                },
+            )
+            enq_ok = enq_ok and bool(r.get("ok"))
+        spool_dir = tamper_home / "spool"
+        files: List[str] = []
+        deadline = time.time() + 3.0
+        while time.time() < deadline:
+            files = sorted(p.name for p in spool_dir.iterdir() if p.is_file()) if spool_dir.is_dir() else []
+            if len(files) == 2:
+                break
+            time.sleep(0.1)
+        enc_files = [n for n in files if n.endswith(".enc")]
+        magic_ok = bool(enc_files) and all((spool_dir / n).read_bytes().startswith(b"NIURAENC1") for n in enc_files)
+        raw_clean = bool(enc_files) and all(m.encode() not in (spool_dir / n).read_bytes() for n in enc_files for m in markers)
+        rc1 = stop(proc, fh)
+        tampered = False
+        if enc_files:
+            target = spool_dir / enc_files[0]
+            blob = bytearray(target.read_bytes())
+            blob[-1] ^= 0xFF
+            target.write_bytes(bytes(blob))
+            tampered = True
+        proc2, fh2, up2 = start("mock")
+        drained = False
+        st2: Dict[str, Any] = {}
+        deadline = time.time() + 12.0
+        while up2 and time.time() < deadline:
+            st2 = _http_json(base + "/v1/status", timeout=1.5)
+            by = st2.get("queue", {}).get("by_status", {})
+            if st2.get("spool_files") == 0 and by.get("sent", 0) >= 1 and by.get("failed", 0) >= 1:
+                drained = True
+                break
+            time.sleep(0.25)
+        events = _http_json(base + "/v1/events?limit=100", timeout=2.0) if up2 else {}
+        failed = [e for e in events.get("events", []) if e.get("status") == "failed"]
+        sent = [e for e in events.get("events", []) if e.get("status") == "sent"]
+        failed_error = failed[0].get("last_error") if failed else None
+        rc2 = stop(proc2, fh2)
+        audit_path = tamper_home / "audit.log"
+        audit_text = audit_path.read_text(encoding="utf-8", errors="replace") if audit_path.is_file() else ""
+        spool_left = sorted(p.name for p in spool_dir.iterdir()) if spool_dir.is_dir() else []
+        log_text = log_path.read_text(encoding="utf-8", errors="replace")
+        audit_clean = all(m not in audit_text for m in markers)
+        ok = all(
+            [
+                up,
+                enq_ok,
+                len(files) == 2 and len(enc_files) == 2,
+                magic_ok,
+                raw_clean,
+                tampered,
+                up2,
+                drained,
+                len(failed) == 1,
+                failed_error == "spool_decrypt_failed",
+                len(sent) == 1,
+                st2.get("spool_encrypted") is True,
+                st2.get("spool_files") == 0,
+                len(spool_left) == 0,
+                audit_clean,
+                rc1 == 0,
+                rc2 == 0,
+                "Traceback" not in log_text,
+            ]
+        )
+        detail = {
+            "up": up,
+            "spool_files_before": len(files),
+            "enc_files": len(enc_files),
+            "magic_ok": magic_ok,
+            "ciphertext_clean": raw_clean,
+            "tampered": tampered,
+            "drained": drained,
+            "failed": len(failed),
+            "failed_error": failed_error,
+            "sent": len(sent),
+            "spool_encrypted": st2.get("spool_encrypted"),
+            "spool_left": spool_left,
+            "audit_clean": audit_clean,
+            "rc_stop": [rc1, rc2],
+            "traceback": "Traceback" in log_text,
+        }
+    else:
+        proc.kill()
+        fh.close()
+    checks.append({"check": "linux_encrypted_spool_tamper_e2e", "ok": ok, **detail})
+    if not ok:
+        raise SystemExit("encrypted spool tamper end-to-end check failed: %r" % detail)
+
+
 def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], require_gui: bool = False) -> None:
     with tempfile.TemporaryDirectory(prefix="niura-smoke-") as tmp:
         root = Path(tmp) / "app"
@@ -420,6 +583,8 @@ def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], requir
         checks.append({"check": "linux_encrypted_spool_e2e", "ok": enc_ok, **enc_detail})
         if not enc_ok:
             raise SystemExit("encrypted spool end-to-end check failed: %r" % enc_detail)
+
+        test_linux_tamper(root, env, tmp, version, checks)
 
         gui_python = None
         for candidate in ("/usr/bin/python3", sys.executable):
