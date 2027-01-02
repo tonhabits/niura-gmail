@@ -29,6 +29,22 @@ class SpoolCryptoTests(TempDirTestCase):
         ciphertext = aes256_encrypt_block(plaintext, _expand_key(key))
         self.assertEqual(ciphertext.hex(), "8ea2b7ca516745bfeafc49904b496089")
 
+    def test_ciphertext_format_compatible_reference_vectors(self):
+        import hashlib
+
+        key = bytes.fromhex("5a" * 32)
+        cases = [
+            (b"", "evt_0", "1970d0c0d4e46a45309bbd779cf6f33dca419fd07d5a2a167d8e08bd1a62b02e"),
+            (b"x", "evt_1", "854491872cfbcef1fce8a31425e8db36ea4a31e0fb4885f4b4623ae38759c2e6"),
+            (b"0123456789abcdef", "evt_2", "fa91c2169f720a103a62126a712fdb241b1800df67868a083a73bc6f897314cd"),
+            (b'{"a":1}', "evt_3", "2ec30a797de25886235fb26a275f120406c8f9e1bb7cdd9d260bc59238fd2dbe"),
+            (b"compat-check-" * 100, "evt_4", "1f39adbc1e1c7ef6643e675ee4839a89da414bd9fca14a8146faeeceebe8a713"),
+        ]
+        for data, context, expected_sha in cases:
+            blob = encrypt(data, key, context)
+            self.assertEqual(hashlib.sha256(blob).hexdigest(), expected_sha)
+            self.assertEqual(decrypt(blob, key), data)
+
     def test_load_key_hex_raw_and_short(self):
         hex_path = Path(self.tmpdir) / "spool.key"
         hex_path.write_text("11" * 32 + "\n", encoding="utf-8")
