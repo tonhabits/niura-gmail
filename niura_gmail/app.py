@@ -851,12 +851,15 @@ def cmd_spool(args: argparse.Namespace, config: Config) -> int:
         body = {}
         if getattr(args, "grace", None) is not None:
             body["grace_seconds"] = args.grace
+        dry_run = bool(getattr(args, "dry_run", False))
+        if dry_run:
+            body["dry_run"] = True
         result = _http(config, "POST", "/v1/spool/cleanup", body, timeout=30.0)
         if result is not None and result.get("ok"):
             _print(result)
             return 0
         svc = NiuraService(config)
-        _print({"ok": True, **svc.cleanup_orphans(grace_seconds=getattr(args, "grace", None))})
+        _print({"ok": True, **svc.cleanup_orphans(grace_seconds=getattr(args, "grace", None), dry_run=dry_run)})
         return 0
     result = _http(config, "GET", "/v1/spool", timeout=3.0)
     if result is not None and result.get("ok"):
@@ -1118,6 +1121,7 @@ def build_parser() -> argparse.ArgumentParser:
     spool_sub.add_parser("purge", help="shred all pending spool payloads")
     p_sc = spool_sub.add_parser("cleanup", help="shred orphaned spool files older than grace")
     p_sc.add_argument("--grace", type=float, default=None, help="grace seconds (default config)")
+    p_sc.add_argument("--dry-run", action="store_true", help="report what would be shredded without deleting anything")
 
     sub.add_parser("labels", help="show Niura/* Gmail label status")
 

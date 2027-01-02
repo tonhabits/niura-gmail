@@ -962,7 +962,10 @@ class NiuraService:
         }
 
     def cleanup_orphans(
-        self, now: Optional[float] = None, grace_seconds: Optional[float] = None
+        self,
+        now: Optional[float] = None,
+        grace_seconds: Optional[float] = None,
+        dry_run: bool = False,
     ) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
         grace = self.config.orphan_grace_seconds if grace_seconds is None else float(grace_seconds)
@@ -974,10 +977,16 @@ class NiuraService:
                 }
             removed = 0
             bytes_freed = 0
+            would_shred = 0
+            would_free_bytes = 0
             for name, size, mtime in self.spool.entries():
                 if name in referenced:
                     continue
                 if grace > 0 and (now - mtime) < grace:
+                    continue
+                if dry_run:
+                    would_shred += 1
+                    would_free_bytes += size
                     continue
                 if self.spool.shred(name):
                     removed += 1
@@ -988,7 +997,22 @@ class NiuraService:
                         status="orphan",
                         reason="orphan_cleanup",
                     )
-        return {"orphaned_removed": removed, "bytes_freed": bytes_freed, "spool_files": self.spool.count()}
+        if dry_run:
+            return {
+                "dry_run": True,
+                "would_shred": would_shred,
+                "would_free_bytes": would_free_bytes,
+                "orphaned_removed": 0,
+                "bytes_freed": 0,
+                "spool_files": self.spool.count(),
+                "grace_seconds": grace,
+            }
+        return {
+            "dry_run": False,
+            "orphaned_removed": removed,
+            "bytes_freed": bytes_freed,
+            "spool_files": self.spool.count(),
+        }
 
     def spool_status(self) -> Dict[str, Any]:
         return {

@@ -292,7 +292,10 @@ class Handler(BaseHTTPRequestHandler):
                 if grace is not None:
                     if isinstance(grace, bool) or not isinstance(grace, (int, float)) or grace < 0:
                         raise ValidationError("grace_seconds must be a non-negative number")
-                result = self.svc.cleanup_orphans(grace_seconds=grace)
+                dry_run = body.get("dry_run", False)
+                if not isinstance(dry_run, bool):
+                    raise ValidationError("dry_run must be a boolean")
+                result = self.svc.cleanup_orphans(grace_seconds=grace, dry_run=dry_run)
                 self._send_json(200, {"ok": True, **result})
                 return
             if endpoint == "/v1/spool/purge":

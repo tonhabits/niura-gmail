@@ -87,7 +87,9 @@ auditing `shred` with `reason=orphan_cleanup`. Manual run:
 ```bash
 niura-gmail spool cleanup            # uses grace from config
 niura-gmail spool cleanup --grace 0  # immediate
+niura-gmail spool cleanup --dry-run --grace 0   # preview only: reports would_shred / would_free_bytes, deletes nothing, no audit entry
 curl -sS -X POST http://127.0.0.1:8790/v1/spool/cleanup -H 'Content-Type: application/json' -d '{"grace_seconds": 60}'
+curl -sS -X POST http://127.0.0.1:8790/v1/spool/cleanup -H 'Content-Type: application/json' -d '{"grace_seconds": 60, "dry_run": true}'
 ```
 
 ## Docker

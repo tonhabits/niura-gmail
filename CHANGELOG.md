@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.71.0] - 2027-01-02
+
+### Added
+
+- Produk utama (ZDR safety): **`niura-gmail spool cleanup --dry-run`** — pratinjau file spool orphan yang akan di-shred berdasarkan grace (`--grace`), melaporkan JSON `{ok, dry_run:true, would_shred, would_free_bytes, orphaned_removed:0, bytes_freed:0, spool_files, grace_seconds}` **tanpa menghapus file, tanpa menulis audit, tanpa mengubah DB**. Jalur langsung (daemon mati) dan lewat daemon (`POST /v1/spool/cleanup` body `{"dry_run": true}`) sama-sama mendukung; `dry_run` non-boolean → `400 validation_error`. Respons cleanup normal kini menyertakan `dry_run: false`.
+- Tes: 270 stdlib tests (baru 4: service dry-run tidak menghapus + tidak menulis audit lalu cleanup nyata tetap jalan; dry-run menghormati grace + file referenced; API dry-run + validasi 400 + cleanup nyata; CLI `spool cleanup --dry-run --grace 0` via app). Toleransi timing `tests/test_drain.py` diperlebar (timeout 2–3 dtk, join 5 dtk) agar tidak flaky di mesin sibuk (temuan HOME-11).
+- Docs: README, USER-GUIDE, OPERATIONS (orphan cleanup), API (`/v1/spool/cleanup`), QUALITY (Q7 + evidence log), ROADMAP.
+
 ## [1.70.0] - 2027-01-02
 
 ### Changed

@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.71.0 — spool cleanup --dry-run preview (2027-01-02)
+
+- Produk utama (ZDR safety): `niura-gmail spool cleanup --dry-run` dan `POST /v1/spool/cleanup {"dry_run": true}` melaporkan `would_shred`/`would_free_bytes` tanpa menghapus file/audit; validasi boolean → 400; cleanup normal `dry_run:false`; 4 tes baru (total 270); docs OPERATIONS/API/USER-GUIDE/QUALITY/README.
+
 ### v1.70.0 — Windows quickstart --desktop via pythonw.exe (2027-01-02)
 
 - Produk utama (desktop app sejati): `quickstart --desktop` memilih `pythonw.exe` di Windows (helper `_desktop_launch_command`, fallback `sys.executable`) agar tidak ada jendela konsol; JSON `desktop.interpreter`; 4 tes baru (total 266) dengan mock Windows; docs README/APP/USER-GUIDE/QUALITY.
