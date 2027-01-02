@@ -241,6 +241,9 @@ class DrainApiTests(TempDirTestCase):
                 self.assertEqual(resp.status, 202)
                 data = json.loads(resp.read().decode("utf-8"))
             self.assertEqual(data, {"ok": True, "draining": True})
+            deadline = time.monotonic() + 1.0
+            while not calls and time.monotonic() < deadline:
+                time.sleep(0.01)
             self.assertEqual(calls, [1])
             with urllib.request.urlopen(base + "/healthz", timeout=5) as resp:
                 health = json.loads(resp.read().decode("utf-8"))
@@ -284,6 +287,9 @@ class DrainApiTests(TempDirTestCase):
             self.assertEqual(calls, [])
             with self._post(base + "/v1/drain", headers={"Authorization": "Bearer test-token"}) as resp:
                 self.assertEqual(resp.status, 202)
+            deadline = time.monotonic() + 1.0
+            while not calls and time.monotonic() < deadline:
+                time.sleep(0.01)
             self.assertEqual(calls, [1])
         finally:
             server.shutdown()
