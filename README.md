@@ -116,7 +116,7 @@ See `examples/README.md` for the dependency-free Python client (`examples/client
 ./bin/niura-gmail quickstart --desktop  # also launch the native desktop window (detached)
 ```
 
-`quickstart` checks Python (≥3.9) and `$NIURA_HOME` writability, starts the daemon when it is not running, prints the panel URL and desktop launcher, and prints a ready-to-send sample card (`niura-gmail-ctl enqueue ... --dedupe-key quickstart-hello` + `niura-gmail-ctl flush`). It never sends the sample automatically. With `--desktop` it also launches `niura-gmail-desktop` detached (JSON reports `desktop: {requested, available, launched, pid, error}`); on a headless Linux host it exits 1 with `desktop_launch_failed` / `no_display` instead of failing silently.
+`quickstart` checks Python (≥3.9) and `$NIURA_HOME` writability, starts the daemon when it is not running, prints the panel URL and desktop launcher, and prints a ready-to-send sample card (`niura-gmail-ctl enqueue ... --dedupe-key quickstart-hello` + `niura-gmail-ctl flush`). It never sends the sample automatically. With `--desktop` it also launches `niura-gmail-desktop` detached (JSON reports `desktop: {requested, available, launched, pid, interpreter, error}`); on Windows it prefers `pythonw.exe` next to the running interpreter so no console window appears (fallback `sys.executable`), and on a headless Linux host it exits 1 with `desktop_launch_failed` / `no_display` instead of failing silently.
 
 ### From source
 

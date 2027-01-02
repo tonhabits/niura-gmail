@@ -576,6 +576,73 @@ class AppDaemonLifecycleTests(AppCliTestBase):
         self.assertIn(str(self.home), cmd)
         self.assertTrue(popen.call_args[1].get("start_new_session") or os.name == "nt")
 
+    @staticmethod
+    def _os_proxy(name: str):
+        class _OsProxy:
+            def __getattr__(self, item):
+                return getattr(os, item)
+
+        proxy = _OsProxy()
+        proxy.name = name
+        return proxy
+
+    def test_desktop_launch_command_prefers_pythonw_on_windows(self):
+        fake_dir = Path(self.tmpdir) / "win"
+        fake_dir.mkdir()
+        python_exe = fake_dir / "python.exe"
+        python_exe.write_text("")
+        pythonw_exe = fake_dir / "pythonw.exe"
+        pythonw_exe.write_text("")
+        with mock.patch.object(app_mod, "os", self._os_proxy("nt")), mock.patch.object(app_mod.sys, "executable", str(python_exe)):
+            cmd = app_mod._desktop_launch_command("C:/niura-home")
+        self.assertEqual(cmd, [str(pythonw_exe), "-m", "niura_gmail.desktop", "--home", "C:/niura-home"])
+
+    def test_desktop_launch_command_falls_back_without_pythonw(self):
+        fake_dir = Path(self.tmpdir) / "win-nopyw"
+        fake_dir.mkdir()
+        python_exe = fake_dir / "python.exe"
+        python_exe.write_text("")
+        with mock.patch.object(app_mod, "os", self._os_proxy("nt")), mock.patch.object(app_mod.sys, "executable", str(python_exe)):
+            cmd = app_mod._desktop_launch_command("C:/niura-home")
+        self.assertEqual(cmd[0], str(python_exe))
+
+    def test_desktop_launch_command_keeps_python_on_posix(self):
+        fake_dir = Path(self.tmpdir) / "posix"
+        fake_dir.mkdir()
+        python_exe = fake_dir / "python3"
+        python_exe.write_text("")
+        (fake_dir / "pythonw.exe").write_text("")
+        with mock.patch.object(app_mod, "os", self._os_proxy("posix")), mock.patch.object(app_mod.sys, "executable", str(python_exe)):
+            cmd = app_mod._desktop_launch_command("/home/u")
+        self.assertEqual(cmd[0], str(python_exe))
+
+    def test_quickstart_desktop_windows_launches_pythonw_without_console(self):
+        class FakeProc:
+            pid = 5151
+
+        fake_dir = Path(self.tmpdir) / "win-quickstart"
+        fake_dir.mkdir()
+        python_exe = fake_dir / "python.exe"
+        python_exe.write_text("")
+        pythonw_exe = fake_dir / "pythonw.exe"
+        pythonw_exe.write_text("")
+        clean = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+        with mock.patch.dict(os.environ, clean, clear=True):
+            with mock.patch.object(app_mod, "os", self._os_proxy("nt")), mock.patch.object(app_mod.sys, "executable", str(python_exe)):
+                with mock.patch("niura_gmail.app.subprocess.Popen", return_value=FakeProc()) as popen:
+                    code, out, err = self.run_app(["--home", str(self.home), "quickstart", "--json", "--no-start", "--desktop"])
+        self.assertEqual(code, 0, out + err)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["desktop"]["launched"])
+        self.assertEqual(data["desktop"]["pid"], 5151)
+        self.assertEqual(data["desktop"]["interpreter"], "pythonw.exe")
+        cmd = popen.call_args[0][0]
+        self.assertEqual(cmd[0], str(pythonw_exe))
+        self.assertIn("niura_gmail.desktop", cmd)
+        self.assertIn("creationflags", popen.call_args[1])
+        self.assertNotIn("start_new_session", popen.call_args[1])
+
     def test_quickstart_desktop_no_display_fails(self):
         clean = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
         with mock.patch.dict(os.environ, clean, clear=True):

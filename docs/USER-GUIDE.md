@@ -82,7 +82,8 @@ Without a token, Niura falls back to the Apps Script web app when
 the daemon if needed, prints the panel URL and a ready-to-send sample card
 (`niura-gmail-ctl enqueue ...` + `niura-gmail-ctl flush`), and never sends the
 sample by itself. Add `--desktop` to launch the native desktop window detached
-(needs a display; headless Linux reports `desktop_launch_failed` / `no_display`).
+(needs a display; headless Linux reports `desktop_launch_failed` / `no_display`;
+on Windows it uses `pythonw.exe` when available so no console window opens).
 Use `--json` for scripts or `--no-start` to skip starting.
 
 Open the local panel at <http://127.0.0.1:8790/panel> to see transport health,
