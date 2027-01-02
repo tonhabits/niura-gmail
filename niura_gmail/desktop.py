@@ -26,6 +26,7 @@ from .app import (
     _base_url,
     _current_version,
     _daemon_alive,
+    _http,
     _log_dir,
     _pid_alive,
     _read_pid,
@@ -224,6 +225,32 @@ def _header_subtitle(health: Optional[Dict[str, Any]]) -> str:
     return "desktop v%s · daemon v%s · %s" % (__version__, daemon_version, transport)
 
 
+def _diagnostics_text(config: Config, log_path: Path, health: Optional[Dict[str, Any]] = None) -> str:
+    health = health or _daemon_alive(config) or {}
+    status = _http(config, "GET", "/v1/status", timeout=2.0) or {}
+    spool_encrypted = status.get("spool_encrypted")
+    if spool_encrypted is None:
+        info = _http(config, "GET", "/v1/info", timeout=2.0) or {}
+        spool_encrypted = info.get("spool_encrypted")
+    if spool_encrypted is True:
+        enc_text = "true"
+    elif spool_encrypted is False:
+        enc_text = "false"
+    else:
+        enc_text = "unknown"
+    lines = [
+        "Niura Gmail diagnostics",
+        "desktop_version=%s" % __version__,
+        "daemon_version=%s" % (health.get("version") or status.get("version") or "offline"),
+        "transport=%s" % (health.get("transport") or status.get("transport") or "unknown"),
+        "spool_encrypted=%s" % enc_text,
+        "home=%s" % config.home,
+        "log=%s" % log_path,
+        "panel=%s" % (_base_url(config) + "/panel"),
+    ]
+    return "\n".join(lines)
+
+
 def _logs_tail(config: Config, log_path: Path, limit: int = 4000) -> str:
     parts: List[str] = []
     for title, path in (("desktop.log", log_path), ("daemon.log", _log_dir(config) / "daemon.log")):
@@ -409,6 +436,18 @@ def _run_gtk(
             logger.warning("copy url failed: %s: %s", type(exc).__name__, str(exc)[:120])
             flash("Copy failed — see log")
 
+    def on_copy_diagnostics_clicked(_button) -> None:
+        try:
+            text = _diagnostics_text(config, log_path)
+            clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            clipboard.set_text(text, -1)
+            clipboard.store()
+            logger.info("action copy_diagnostics lines=%d", len(text.splitlines()))
+            flash("Copied diagnostics")
+        except Exception as exc:
+            logger.warning("copy diagnostics failed: %s: %s", type(exc).__name__, str(exc)[:120])
+            flash("Copy failed — see log")
+
     def on_logs_clicked(_button) -> None:
         logger.info("action logs")
         dialog = Gtk.Dialog(title="Niura Gmail logs", transient_for=win, modal=False)
@@ -543,6 +582,7 @@ def _run_gtk(
     for label, callback, tooltip in (
         ("Reload", on_reload_clicked, "Reload the panel (F5 / Ctrl+R)"),
         ("Copy URL", on_copy_url_clicked, "Copy the local panel URL to the clipboard"),
+        ("Copy diagnostics", on_copy_diagnostics_clicked, "Copy diagnostics summary (versions, transport, spool_encrypted, paths; no secrets)"),
         ("Logs", on_logs_clicked, "View desktop.log and daemon.log"),
         ("Versions", on_versions_clicked, "View/switch/rollback installed app versions (data stays in NIURA_HOME)"),
     ):
