@@ -287,6 +287,109 @@ def test_linux_tamper(root: Path, env_base: Dict[str, str], tmp: str, version: s
         raise SystemExit("encrypted spool tamper end-to-end check failed: %r" % detail)
 
 
+def test_linux_api_drain_e2e(root: Path, tmp: str, env: Dict[str, str], version: str, checks: List[Dict[str, Any]]) -> None:
+    drain_home = Path(tmp) / "drain-home"
+    drain_home.mkdir(mode=0o700)
+    drain_port = _free_port()
+    drain_env = dict(env)
+    drain_env.update(
+        {
+            "NIURA_HOME": str(drain_home),
+            "NIURA_LISTEN": "127.0.0.1:%d" % drain_port,
+            "NIURA_TRANSPORT": "mock",
+            "NIURA_TICK_SECONDS": "1",
+            "NIURA_DRAIN_SECONDS": "3",
+            "NIURA_POLL_SECONDS": "60",
+        }
+    )
+    log_path = Path(tmp) / "api-drain-daemon.log"
+    log_fh = open(log_path, "w", encoding="utf-8")
+    proc = subprocess.Popen(
+        [sys.executable, "bin/niura-gmaild"],
+        cwd=str(root),
+        env=drain_env,
+        stdout=log_fh,
+        stderr=subprocess.STDOUT,
+    )
+    base = "http://127.0.0.1:%d" % drain_port
+    detail: Dict[str, Any] = {"version": version}
+    ok = False
+    try:
+        health: Dict[str, Any] = {}
+        up = False
+        deadline = time.time() + 12.0
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                break
+            try:
+                health = _http_json(base + "/healthz", timeout=1.0)
+                if health.get("ok") is True:
+                    up = True
+                    break
+            except Exception:
+                time.sleep(0.2)
+        detail["healthz_version"] = health.get("version")
+        if not up or health.get("version") != version:
+            raise RuntimeError("daemon failed health check: %r" % health)
+        worker = health.get("worker") or {}
+        detail["healthz_draining"] = health.get("draining")
+        detail["healthz_in_flight"] = worker.get("in_flight")
+        detail["healthz_last_tick_duration_s"] = worker.get("last_tick_duration_s")
+        tick_deadline = time.time() + 5.0
+        while worker.get("last_tick_duration_s") is None and time.time() < tick_deadline:
+            time.sleep(0.2)
+            health = _http_json(base + "/healthz", timeout=1.0)
+            worker = health.get("worker") or {}
+        detail["healthz_last_tick_duration_s"] = worker.get("last_tick_duration_s")
+        req = urllib.request.Request(
+            base + "/v1/drain",
+            data=b"{}",
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5.0) as resp:
+            drain_status = resp.status
+            drain_body = json.loads(resp.read().decode("utf-8"))
+        detail["drain_http"] = drain_status
+        detail["drain_body"] = drain_body
+        try:
+            rc = proc.wait(timeout=10.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            rc = proc.wait(timeout=5.0)
+            detail["timeout"] = True
+        log_fh.close()
+        log_text = log_path.read_text(encoding="utf-8", errors="replace")
+        detail["rc"] = rc
+        detail["api_log"] = "drain requested via API, shutting down" in log_text
+        detail["stopped_log"] = "niura-gmaild stopped" in log_text
+        detail["traceback"] = "Traceback" in log_text
+        ok = (
+            drain_status == 202
+            and drain_body == {"ok": True, "draining": True}
+            and health.get("draining") is False
+            and worker.get("in_flight") is False
+            and worker.get("draining") is False
+            and worker.get("last_tick_duration_s") is not None
+            and rc == 0
+            and detail["api_log"]
+            and detail["stopped_log"]
+            and not detail["traceback"]
+        )
+    except Exception as exc:
+        detail["error"] = type(exc).__name__
+        detail["message"] = str(exc)[:200]
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5.0)
+        if not log_fh.closed:
+            log_fh.close()
+    checks.append({"check": "linux_api_drain_e2e", "ok": ok, **detail})
+    if not ok:
+        raise SystemExit("API drain end-to-end check failed: %r" % detail)
+
+
 def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], require_gui: bool = False) -> None:
     with tempfile.TemporaryDirectory(prefix="niura-smoke-") as tmp:
         root = Path(tmp) / "app"
@@ -433,6 +536,8 @@ def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], requir
         checks.append({"check": "linux_daemon_stop", "ok": ok_stop, "rc": rc, "traceback": "Traceback" in log_text})
         if not ok_stop:
             raise SystemExit("extracted daemon stop failed rc=%s log=%s" % (rc, log_text[-400:]))
+
+        test_linux_api_drain_e2e(root, tmp, env, version, checks)
 
         enc_home = Path(tmp) / "enc-home"
         enc_home.mkdir(mode=0o700)
