@@ -55,7 +55,7 @@ Response `202`:
 {"ok": true, "draining": true}
 ```
 
-Returns `503 {"ok": false, "error": "drain_unavailable"}` when the server was created without a drain callback (embedded/standalone servers).
+Returns `503 {"ok": false, "error": "drain_unavailable"}` when the server was created without a drain callback (embedded/standalone servers). CLI wrapper: `niura-gmail-ctl drain --wait 15` calls this endpoint and waits for the daemon to stop (`{ok, draining, stopped, waited_s}`; exit 0 stopped, 2 timeout/unreachable, 1 rejected).
 
 ## POST /v1/replay
 

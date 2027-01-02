@@ -538,6 +538,35 @@ def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
     return _wait_exit_code(args, timed_out, status.get("queue", {}).get("by_status", {}).get("failed", 0) > 0)
 
 
+def cmd_drain(args: argparse.Namespace, config: Config, base_url: str) -> int:
+    wait = max(0.0, float(getattr(args, "wait", 15.0)))
+    interval = max(0.01, float(getattr(args, "interval", 0.2)))
+    code, result = _http_request(config, base_url, "POST", "/v1/drain", {}, timeout=10.0)
+    if code >= 400 or not isinstance(result, dict) or not result.get("ok"):
+        _print_json(result if isinstance(result, dict) else {"ok": False, "error": "drain_failed"})
+        return 1
+    if wait <= 0:
+        _print_json({"ok": True, "draining": True, "stopped": False, "waited_s": 0.0})
+        return 0
+    started = time.monotonic()
+    deadline = started + wait
+    stopped = False
+    while time.monotonic() < deadline:
+        time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+        try:
+            req = urllib.request.Request(base_url + "/healthz", headers={"Accept": "application/json"}, method="GET")
+            with urllib.request.urlopen(req, timeout=min(2.0, max(0.2, interval * 5))) as resp:
+                resp.read()
+        except urllib.error.HTTPError:
+            continue
+        except Exception:
+            stopped = True
+            break
+    waited = round(time.monotonic() - started, 3)
+    _print_json({"ok": True, "draining": True, "stopped": stopped, "waited_s": waited})
+    return 0 if stopped else 2
+
+
 def run_doctor(config: Config, base_url: str) -> Dict[str, Any]:
     checks: List[Dict[str, str]] = []
 
@@ -892,6 +921,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_replay.add_argument("--fail-on-timeout", action="store_true", help="exit 2 when --wait times out")
     p_replay.add_argument("--fail-on-failed", action="store_true", help="exit 4 when --wait ends with failed events")
 
+    p_drain = sub.add_parser("drain", help="gracefully drain the daemon via POST /v1/drain and wait for it to stop")
+    p_drain.add_argument("--wait", type=float, default=15.0, help="seconds to wait for the daemon to stop (0 = trigger only)")
+    p_drain.add_argument("--interval", type=float, default=0.2, help="poll interval seconds")
+
     p_doctor = sub.add_parser("doctor", help="run configuration and health checks")
     p_doctor.add_argument("--json", action="store_true")
     p_doctor.add_argument("--brief", action="store_true", help="one-line doctor summary")
@@ -921,6 +954,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "audit": cmd_audit,
         "events": cmd_events,
         "replay": cmd_replay,
+        "drain": cmd_drain,
         "doctor": cmd_doctor,
     }
     try:

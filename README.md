@@ -249,6 +249,7 @@ niura-gmail-ctl flush --wait --timeout 60   # poll until pending=0 or timeout (-
 niura-gmail-ctl replay --status failed
 niura-gmail-ctl replay --dry-run --status failed   # preview would_replay without changing the queue
 niura-gmail-ctl replay --wait --timeout 60   # replay, flush, poll until pending=0/timeout
+niura-gmail-ctl drain --wait 15   # POST /v1/drain, then poll /healthz until the daemon stops (exit 2 on timeout)
 niura-gmail-ctl doctor --json   # full check list as JSON
 niura-gmail-ctl doctor --brief  # one-line summary for cron/logs (--fail-on-warn exits 5)
 ```

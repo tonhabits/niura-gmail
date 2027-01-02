@@ -67,6 +67,7 @@ in-flight worker tick to finish. Only then does it shut down the HTTP server and
 
 - Logs: `received signal 15, draining and shutting down`, then `draining worker (in_flight=true timeout=8.0s)`, `drain complete: in-flight tick finished`, or `drain timeout after 8.0s with a tick still in flight`; final `niura-gmaild stopped`.
 - API trigger: `curl -sS -X POST http://127.0.0.1:8790/v1/drain -H 'Content-Type: application/json' -d '{}'` returns `202 {"ok":true,"draining":true}` and logs `drain requested via API, shutting down`; useful in containers/PID 1 where no signal is delivered or from remote tooling. Repeated calls are idempotent while the daemon is still reachable.
+- CLI trigger: `niura-gmail-ctl drain --wait 15 [--interval 0.2]` sends `POST /v1/drain` and polls `/healthz` until the daemon stops, printing `{ok, draining, stopped, waited_s}`; exit 0 when stopped, exit 2 on timeout (daemon still alive) or unreachable, exit 1 when the endpoint rejects (`drain_unavailable`, auth). `--wait 0` triggers only and returns immediately.
 - Observability while draining: `GET /healthz` returns `"draining": true` and `"worker": {..., "in_flight": true, "draining": true}`; `/v1/status` and `/v1/uptime` expose `worker.in_flight` and `worker.draining`; `/metrics` adds `niura_worker_in_flight` and `niura_worker_draining`.
 - `niura-gmail stop --wait` defaults to 10 s (> 8 s drain). If the drain window exceeds the stop wait, stop force-kills the process and reports `"forced": true`; pass `--wait 20` when using slow transports.
 
