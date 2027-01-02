@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.79.0] - 2027-01-02
+
+### Added
+
+- Panel (sekunder — operator UX aman): dua tombol **Dry-run** baru di toolbar `/panel` — **Dry-run replay** (`POST /v1/replay {statuses: ['failed','deferred'], dry_run: true}`) dan **Dry-run cleanup** (`POST /v1/spool/cleanup {dry_run: true}`). Hasil diringkas manusiawi di area `#dryRunOut` (role `status`) dan `#msg`: replay → `Dry-run replay: would replay N, skipped M (alasan…) — no changes made`; cleanup → `Dry-run spool cleanup: would shred N orphan file(s), free B B (grace Gs, spool files F) — no changes made`; error ditampilkan jelas. Tidak mengubah antrean/spool/audit (memakai kontrak `dry_run` v1.71/v1.72).
+- Tes: 293 stdlib tests (1 baru `test_panel_dry_run_buttons_preview_without_mutation`: `#dryRunOut`, `dryRun`/`dryRunText`, kedua tombol dry-run, payload `{dry_run: true}`, teks `— no changes made`, field `would_replay`/`would_shred`/`would_free_bytes`, plus panggilan API dry-run replay + cleanup yang tidak mengubah state).
+- Docs: APP (Local panel), USER-GUIDE (panel), QUALITY (Q14 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.78.0] - 2027-01-02
 
 ### Added
