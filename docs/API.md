@@ -96,7 +96,7 @@ Skip reasons: `already_sent`, `payload_shredded`.
   "quota": {"day": "2026-12-30", "limit": 480, "used": 12, "remaining": 468, "exhausted": false, "reset_at": "2026-12-31T08:00:00Z", "reset_epoch": 1798704000.0, "profile": "consumer"},
   "batch": {"max": 8, "reserve": 60, "force": false},
   "inbound": {"router_configured": true, "last_poll_errors": 0, "last_poll_age_s": 120.5, "last_poll": {"at": "2026-12-30T00:00:06Z", "checked": 20, "parsed": 1, "forwarded": 1, "skipped": 19, "errors": 0, "metadata_fetches": 20, "full_fetches": 1, "source": "history", "last_item": {"message_id": "1a2c…", "event_id": "evt_…", "forwarded": true, "webhook_status": 202}}},
-  "worker": {"last_tick": "2026-12-30T00:00:05Z", "last_result": {"sent_emails": 1, "...": 0}, "errors_total": 0, "last_error": null, "last_error_at": null, "tick_age_s": 4.2, "stalled": false},
+  "worker": {"last_tick": "2026-12-30T00:00:05Z", "last_result": {"sent_emails": 1, "...": 0}, "errors_total": 0, "last_error": null, "last_error_at": null, "tick_age_s": 4.2, "stalled": false, "in_flight": false, "draining": false, "last_tick_duration_s": 0.042},
   "provider_errors": {"rate_limit_403": 0, "quota_exceeded": 0},
   "spool_files": 0,
   "spool_bytes": 0,
@@ -202,7 +202,7 @@ Self-contained static HTML panel (no external assets; favicon/logo served by the
 Always unauthenticated. `200`:
 
 ```json
-{"ok": true, "service": "niura-gmaild", "version": "1.35.0", "uptime_s": 12.5, "transport": "apps_script", "pending": 0, "failed": 0, "quota_remaining": 468, "quota_day": "2026-12-30", "quota_profile": "consumer", "draining": false, "worker": {"errors_total": 0, "tick_age_s": 3.2, "stalled": false, "in_flight": false, "draining": false}, "inbound": {"last_poll_errors": 0, "last_poll_age_s": 42.0}, "alerts": []}
+{"ok": true, "service": "niura-gmaild", "version": "1.35.0", "uptime_s": 12.5, "transport": "apps_script", "pending": 0, "failed": 0, "quota_remaining": 468, "quota_day": "2026-12-30", "quota_profile": "consumer", "draining": false, "worker": {"errors_total": 0, "tick_age_s": 3.2, "stalled": false, "in_flight": false, "draining": false, "last_tick_duration_s": 0.042}, "inbound": {"last_poll_errors": 0, "last_poll_age_s": 42.0}, "alerts": []}
 ```
 
 `503 {"ok": false, "service": "niura-gmaild", "error": "unavailable"}` when storage access fails.
@@ -216,7 +216,7 @@ Prometheus text format:
 - `niura_events_total`
 - `niura_quota_used`, `niura_quota_limit`, `niura_quota_remaining`, `niura_quota_exhausted`
 - `niura_build_info{version}`, `niura_quota_profile_info{profile}`
-- `niura_worker_errors_total`, `niura_worker_last_tick_age_seconds`, `niura_worker_stalled`, `niura_worker_in_flight`, `niura_worker_draining`
+- `niura_worker_errors_total`, `niura_worker_last_tick_age_seconds`, `niura_worker_stalled`, `niura_worker_in_flight`, `niura_worker_draining`, `niura_worker_last_tick_duration_seconds`
 - `niura_inbound_last_poll_errors`, `niura_inbound_last_poll_age_seconds`
 - `niura_spool_encrypted` (1 = at-rest spool encryption aktif via `NIURA_SPOOL_KEY_FILE`, 0 = plaintext 0600)
 - `niura_spool_files`, `niura_uptime_seconds`
