@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.83.0 — CLI brief drain + tick duration (2027-01-03)
+
+- Produk utama (observabilitas CLI): `status --brief` dan `uptime --brief` menambah `draining=false|true` + `last_tick_duration_s=<x.xxx>` (`-` bila belum ada tick) di akhir baris; tes CLI diperluas (total 296); docs QUALITY/ROADMAP/CHANGELOG.
+
 ### v1.82.1 — hotfix flaky drain CLI test (2027-01-03)
 
 - Hotfix: tes `test_cli.HttpCliTests` (`test_drain_trigger_only`, `test_drain_accepts_url_after_subcommand`, `test_drain_timeout_exits_2`) kini menunggu efek callback drain (`wait_calls`) setelah `202` — memperbaiki flake di workflow `Release` v1.82.0 (job `test` gagal, `build-release` ter-skip, tidak ada GitHub Release v1.82.0). Perilaku produk tidak berubah; 296 tes.

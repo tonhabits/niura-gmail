@@ -127,6 +127,8 @@ class DirectCliTests(CliTestBase):
         self.assertIn("inbound_errors=0", out_sb)
         self.assertIn("inbound_age_s=", out_sb)
         self.assertIn("spool_encrypted=false", out_sb)
+        self.assertIn("draining=false", out_sb)
+        self.assertIn("last_tick_duration_s=", out_sb)
 
         code_d, out_d, err_d = self.run_cli(["doctor", "--json"])
         self.assertEqual(code_d, 0, out_d + err_d)
@@ -269,6 +271,14 @@ class DirectCliTests(CliTestBase):
         with mock.patch.object(NiuraService, "status", return_value=status):
             code, out, err = self.run_cli(["status", "--direct", "--brief", "--fail-on-alert"])
             self.assertEqual(code, 0, err + out)
+            self.assertIn("draining=false", out)
+            self.assertIn("last_tick_duration_s=-", out)
+        status["worker"] = {"errors_total": 0, "stalled": False, "tick_age_s": 0.5, "draining": True, "last_tick_duration_s": 0.012}
+        with mock.patch.object(NiuraService, "status", return_value=status):
+            code, out, err = self.run_cli(["status", "--direct", "--brief"])
+            self.assertEqual(code, 0, err + out)
+            self.assertIn("draining=true", out)
+            self.assertIn("last_tick_duration_s=0.012", out)
 
     def test_doctor_fail_on_warn(self):
         checks_clean = {"ok": True, "checks": [{"name": "a", "status": "ok", "detail": "x"}]}
@@ -308,6 +318,8 @@ class DirectCliTests(CliTestBase):
         self.assertIn(" worker_stalled=false", line)
         self.assertIn(" tick_age_s=", line)
         self.assertIn(" spool_encrypted=false", line)
+        self.assertIn(" draining=false", line)
+        self.assertIn(" last_tick_duration_s=", line)
         self.assertNotIn("\n", line)
 
     def test_uptime_fail_on_alert(self):
