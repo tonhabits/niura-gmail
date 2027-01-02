@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.73.0 — POST /v1/drain API trigger (2027-01-02)
+
+- Produk utama (reliabilitas/SLA): `POST /v1/drain` memicu graceful drain yang sama dengan SIGTERM lewat API (202 `{ok, draining:true}`, log `drain requested via API`, `/healthz` `draining:true` selama menunggu tick in-flight, lalu exit 0); idempoten, auth token, 503 tanpa callback; 4 tes baru (total 279) termasuk proses nyata; docs README/API/OPERATIONS/QUALITY.
+
 ### v1.72.0 — replay --dry-run preview (2027-01-02)
 
 - Produk utama (kontrol operator aman): `niura-gmail-ctl replay --dry-run` + `POST /v1/replay {"dry_run": true}` melaporkan `would_replay`/`skipped` tanpa mengubah antrean/audit/flush; validasi boolean → 400; respons normal `dry_run:false`; 5 tes baru (total 275); docs README/API/OPERATIONS/QUALITY.

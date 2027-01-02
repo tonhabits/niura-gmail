@@ -187,8 +187,12 @@ def run(
     )
     inbound.start()
 
-    def _request_stop(signum: int, frame: Any) -> None:
-        LOG.info("received signal %s, draining and shutting down", signum)
+    drain_started = threading.Event()
+
+    def _start_drain() -> bool:
+        if drain_started.is_set():
+            return False
+        drain_started.set()
         service.set_draining(True)
         stop_event.set()
         wake_event.set()
@@ -197,6 +201,17 @@ def run(
             args=(worker, server, config.drain_seconds),
             daemon=True,
         ).start()
+        return True
+
+    def _request_stop(signum: int, frame: Any) -> None:
+        LOG.info("received signal %s, draining and shutting down", signum)
+        _start_drain()
+
+    def _api_drain() -> None:
+        if _start_drain():
+            LOG.info("drain requested via API, shutting down")
+
+    server.drain_callback = _api_drain
 
     try:
         signal.signal(signal.SIGTERM, _request_stop)

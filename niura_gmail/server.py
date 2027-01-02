@@ -73,12 +73,14 @@ class NiuraHTTPServer(ThreadingHTTPServer):
         config: Config,
         wake_event: Optional[threading.Event] = None,
         metrics: Optional[RequestMetrics] = None,
+        drain_callback: Optional[Any] = None,
     ):
         super().__init__(address, Handler)
         self.service = service
         self.config = config
         self.wake_event = wake_event
         self.metrics = metrics or RequestMetrics()
+        self.drain_callback = drain_callback
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -302,6 +304,14 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.svc.purge_spool()
                 self._send_json(200, {"ok": True, **result})
                 return
+            if endpoint == "/v1/drain":
+                callback = getattr(self.server, "drain_callback", None)
+                if callback is None:
+                    self._send_json(503, {"ok": False, "error": "drain_unavailable"})
+                    return
+                callback()
+                self._send_json(202, {"ok": True, "draining": True})
+                return
             if endpoint == "/v1/replay":
                 ids = body.get("ids")
                 statuses = body.get("statuses")
@@ -329,6 +339,13 @@ def make_server(
     service: NiuraService,
     wake_event: Optional[threading.Event] = None,
     port: Optional[int] = None,
+    drain_callback: Optional[Any] = None,
 ) -> NiuraHTTPServer:
     bind_port = config.port if port is None else int(port)
-    return NiuraHTTPServer((config.host, bind_port), service, config, wake_event=wake_event)
+    return NiuraHTTPServer(
+        (config.host, bind_port),
+        service,
+        config,
+        wake_event=wake_event,
+        drain_callback=drain_callback,
+    )
