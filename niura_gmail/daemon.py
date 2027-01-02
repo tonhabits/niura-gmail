@@ -6,6 +6,7 @@ import logging
 import signal
 import sys
 import threading
+import time
 from typing import Any, Optional
 
 from pathlib import Path
@@ -31,6 +32,7 @@ class QueueWorker(threading.Thread):
         self.wake_event = wake_event
         self.stop_event = stop_event
         self.tick_seconds = tick_seconds
+        self.in_flight = False
 
     def run(self) -> None:
         last_alerts: Optional[frozenset] = None
@@ -43,7 +45,13 @@ class QueueWorker(threading.Thread):
                     if (last_alerts or frozenset()) - codes:
                         LOG.info("alerts cleared: %s", ",".join(sorted((last_alerts or frozenset()) - codes)))
                     last_alerts = codes
-                result = self.service.process_once()
+                self.in_flight = True
+                self.service.worker_tick_started()
+                try:
+                    result = self.service.process_once()
+                finally:
+                    self.service.worker_tick_finished()
+                    self.in_flight = False
                 if (
                     result.get("sent_events")
                     or result.get("failed")
@@ -119,6 +127,26 @@ class InboundWorker(threading.Thread):
             self.stop_event.wait(self.config.poll_seconds)
 
 
+def _wait_for_drain(worker: QueueWorker, timeout: float, poll: float = 0.05) -> bool:
+    deadline = time.monotonic() + max(0.0, float(timeout))
+    while worker.in_flight and time.monotonic() < deadline:
+        time.sleep(poll)
+    return not worker.in_flight
+
+
+def _drain_then_shutdown(worker: QueueWorker, server: Any, drain_seconds: float) -> None:
+    was_in_flight = worker.in_flight
+    if drain_seconds > 0:
+        if was_in_flight:
+            LOG.info("draining worker (in_flight=true timeout=%ss)", drain_seconds)
+        done = _wait_for_drain(worker, drain_seconds)
+        if not done:
+            LOG.warning("drain timeout after %ss with a tick still in flight", drain_seconds)
+        elif was_in_flight:
+            LOG.info("drain complete: in-flight tick finished")
+    server.shutdown()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="niura-gmaild", description="Niura Gmail gateway daemon")
     parser.add_argument("--host", default=None, help="bind host (default 127.0.0.1)")
@@ -160,10 +188,15 @@ def run(
     inbound.start()
 
     def _request_stop(signum: int, frame: Any) -> None:
-        LOG.info("received signal %s, shutting down", signum)
+        LOG.info("received signal %s, draining and shutting down", signum)
+        service.set_draining(True)
         stop_event.set()
         wake_event.set()
-        threading.Thread(target=server.shutdown, daemon=True).start()
+        threading.Thread(
+            target=_drain_then_shutdown,
+            args=(worker, server, config.drain_seconds),
+            daemon=True,
+        ).start()
 
     try:
         signal.signal(signal.SIGTERM, _request_stop)
@@ -177,7 +210,8 @@ def run(
     finally:
         stop_event.set()
         wake_event.set()
-        worker.join(timeout=5.0)
+        service.set_draining(True)
+        worker.join(timeout=0.5 if config.drain_seconds > 0 else 0.2)
         inbound.join(timeout=2.0)
         server.server_close()
         LOG.info("niura-gmaild stopped")

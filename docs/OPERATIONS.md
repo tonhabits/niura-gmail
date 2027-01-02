@@ -58,6 +58,17 @@ Once the gateway is live, run a light periodic routine (no content is ever store
 - Payload cap: 2 MiB validated; HTTP body cap 4 MiB (`413`).
 - `NIURA_MAX_ATTEMPTS` (5), `NIURA_BACKOFF_BASE` (30 s), `NIURA_BACKOFF_MAX` (3600 s).
 
+## Graceful drain on stop/restart
+
+On `SIGTERM`/`SIGINT` (including `niura-gmail stop` and `restart`), the daemon stops
+scheduling new worker ticks, marks itself draining, and keeps the HTTP API answering
+while it waits up to `NIURA_DRAIN_SECONDS` (default 8 s, 0–120, `0` disables) for an
+in-flight worker tick to finish. Only then does it shut down the HTTP server and exit 0.
+
+- Logs: `received signal 15, draining and shutting down`, then `draining worker (in_flight=true timeout=8.0s)`, `drain complete: in-flight tick finished`, or `drain timeout after 8.0s with a tick still in flight`; final `niura-gmaild stopped`.
+- Observability while draining: `GET /healthz` returns `"draining": true` and `"worker": {..., "in_flight": true, "draining": true}`; `/v1/status` and `/v1/uptime` expose `worker.in_flight` and `worker.draining`; `/metrics` adds `niura_worker_in_flight` and `niura_worker_draining`.
+- `niura-gmail stop --wait` defaults to 10 s (> 8 s drain). If the drain window exceeds the stop wait, stop force-kills the process and reports `"forced": true`; pass `--wait 20` when using slow transports.
+
 ## Audit log rotation
 
 - `NIURA_AUDIT_MAX_BYTES` (default 1 MiB, 0 disables rotation) and `NIURA_AUDIT_BACKUPS` (default 3).

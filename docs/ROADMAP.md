@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.69.0 — graceful drain on stop/restart (2027-01-02)
+
+- Produk utama (reliabilitas/SLA): SIGTERM/SIGINT menghentikan tick baru dan menunggu tick worker in-flight selesai hingga `NIURA_DRAIN_SECONDS` (default 8 dtk, 0–120) sebelum shutdown; server tetap melayani `/healthz` (`draining`, `worker.in_flight`) selama drain; `/v1/status` + `/v1/uptime` + metrik `niura_worker_in_flight`/`niura_worker_draining`; 11 tes baru `tests/test_drain.py` (total 262) termasuk proses nyata SIGTERM → exit 0; docs OPERATIONS/API/QUALITY/README.
+
 ### v1.68.0 — desktop Copy diagnostics button (2027-01-02)
 
 - Produk utama (desktop UX): tombol Copy diagnostics di header bar menyalin ringkasan (desktop/daemon version, transport, spool_encrypted, home, log, panel) ke clipboard tanpa token/rahasia + feedback subtitle + log `action copy_diagnostics`; helper `_diagnostics_text` fallback offline/unknown; 2 tes baru (total 251); screenshot `desktop-app.png` di-refresh menampilkan tombol; docs APP/USER-GUIDE/QUALITY/README.

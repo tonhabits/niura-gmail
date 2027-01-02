@@ -103,6 +103,7 @@ class Config:
     backoff_base: int = 30
     backoff_max: int = 3600
     tick_seconds: float = 5.0
+    drain_seconds: float = 8.0
     transport: str = "auto"
     webapp_url: str = field(default="", repr=False)
     webapp_token: str = field(default="", repr=False)
@@ -155,6 +156,8 @@ class Config:
             raise ValueError("backoff values must be >= 0")
         if self.tick_seconds <= 0:
             raise ValueError("NIURA_TICK_SECONDS must be > 0")
+        if self.drain_seconds < 0 or self.drain_seconds > 120:
+            raise ValueError("NIURA_DRAIN_SECONDS must be 0..120")
         if self.poll_seconds <= 0:
             raise ValueError("NIURA_POLL_SECONDS must be > 0")
         if self.max_spool_files < 1:
@@ -260,6 +263,7 @@ class Config:
             backoff_base=_as_int(get("NIURA_BACKOFF_BASE", "30"), 30),
             backoff_max=_as_int(get("NIURA_BACKOFF_MAX", "3600"), 3600),
             tick_seconds=_as_float(get("NIURA_TICK_SECONDS", "5"), 5.0),
+            drain_seconds=_as_float(get("NIURA_DRAIN_SECONDS", "8"), 8.0),
             transport=get("NIURA_TRANSPORT", "auto").lower(),
             webapp_url=webapp_url,
             webapp_token=webapp_token,

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.69.0] - 2027-01-02
+
+### Added
+
+- Produk utama (reliabilitas/SLA): **graceful drain** saat daemon berhenti. Pada `SIGTERM`/`SIGINT` (termasuk `niura-gmail stop`/`restart`), daemon berhenti menjadwalkan tick baru, menandai state `draining`, tetap melayani HTTP API selama menunggu tick worker yang sedang berjalan selesai — dibatasi `NIURA_DRAIN_SECONDS` (default 8 dtk, 0–120, `0` = tanpa tunggu) — lalu menutup server dan exit 0. Log `draining and shutting down`, `draining worker (in_flight=true timeout=8.0s)`, `drain complete: in-flight tick finished`, atau `drain timeout after ... with a tick still in flight`. Event yang sedang dikirim tidak diputus di tengah jalan.
+- Observabilitas drain: `/healthz` memuat `draining` + `worker.in_flight`/`worker.draining`; `/v1/status` dan `/v1/uptime` memuat `worker.in_flight`/`worker.draining`; `/metrics` menambah `niura_worker_in_flight` dan `niura_worker_draining`.
+- Tes: 262 stdlib tests (baru 11 tes `tests/test_drain.py`: default/validasi config, state drain di status/healthz/metrics, `in_flight` selama tick, `_wait_for_drain` selesai/timeout/idle, `_drain_then_shutdown` menunggu tick lalu shutdown + timeout + drain 0, dan tes proses nyata `niura-gmaild` SIGTERM → drain → exit 0 dengan log drain/stopped).
+- Docs: README (env table), OPERATIONS (graceful drain), API (`/healthz` + metrics), QUALITY (Q8 + evidence log), ROADMAP.
+
 ## [1.68.0] - 2027-01-02
 
 ### Added
