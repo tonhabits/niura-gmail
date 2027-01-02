@@ -7,7 +7,8 @@ mengirim email nyata, tidak menyentuh antrean produksi), lalu:
   - burst: 100 event dikirim paralel, ukur latensi (p50/p95/max) & throughput enqueue
   - simulasi hari sibuk: total N event (default 1500) -> flush sampai habis
   - ukur throughput kirim (event/s, email/s), memori RSS daemon, ukuran antrean,
-    efektivitas batching (event per email)
+    efektivitas batching (event per email), dan statistik durasi tick worker
+    (`worker_tick`: samples/max_s/p95_s/mean_s, sampling `/v1/status`)
   - verifikasi ZDR: penanda unik tidak boleh tersisa di spool, audit.log, SQLite,
     maupun log daemon setelah event terkirim
 
@@ -18,6 +19,7 @@ Contoh:
 """
 import argparse
 import json
+import math
 import os
 import shutil
 import signal
@@ -61,6 +63,25 @@ def pct(values, p):
     s = sorted(values)
     idx = min(len(s) - 1, int(round((p / 100.0) * (len(s) - 1))))
     return round(s[idx], 4)
+
+
+def tick_stats(samples):
+    vals = []
+    for s in samples or []:
+        if isinstance(s, bool) or not isinstance(s, (int, float)):
+            continue
+        if not math.isfinite(float(s)):
+            continue
+        vals.append(float(s))
+    if not vals:
+        return {"samples": 0, "max_s": None, "p95_s": None, "mean_s": None}
+    ordered = sorted(vals)
+    return {
+        "samples": len(vals),
+        "max_s": round(ordered[-1], 4),
+        "p95_s": round(pct(ordered, 95), 4),
+        "mean_s": round(sum(vals) / len(vals), 4),
+    }
 
 
 def rss_kb(pid):
@@ -148,6 +169,22 @@ def scenario(args):
     try:
         wait_health(base, proc)
         report["rss_kb_idle"] = rss_kb(proc.pid)
+        tick_samples = []
+        tick_stop = threading.Event()
+
+        def _sample_ticks():
+            while not tick_stop.is_set():
+                try:
+                    _, cur, _ = http(base + "/v1/status", timeout=5.0)
+                    v = (cur.get("worker") or {}).get("last_tick_duration_s")
+                    if isinstance(v, (int, float)) and not isinstance(v, bool):
+                        tick_samples.append(float(v))
+                except Exception:
+                    pass
+                tick_stop.wait(max(0.05, args.tick_sample_interval))
+
+        tick_thread = threading.Thread(target=_sample_ticks, daemon=True)
+        tick_thread.start()
 
         # ---- Phase 1: burst enqueue (parallel) ----
         burst_n = min(args.burst, args.events)
@@ -262,6 +299,10 @@ def scenario(args):
         drain_s = time.monotonic() - t0
 
         st, after, _ = http(base + "/v1/status")
+        tick_stop.set()
+        tick_thread.join(timeout=2.0)
+        report["worker_tick"] = tick_stats(tick_samples)
+        report["worker_tick"]["interval_s"] = args.tick_sample_interval
         report["drain"] = {
             "duration_s": round(drain_s, 3),
             "first_drain_s": round(first_drain_s, 3) if first_drain_s is not None else None,
@@ -391,6 +432,7 @@ def main():
     ap.add_argument("--pace-timeout", type=float, default=30.0)
     ap.add_argument("--max-flush-calls", type=int, default=60)
     ap.add_argument("--spool-key", action="store_true", help="run with an isolated 0600 NIURA_SPOOL_KEY_FILE (encrypted spool)")
+    ap.add_argument("--tick-sample-interval", type=float, default=0.25, help="poll interval (s) for worker.last_tick_duration_s stats")
     ap.add_argument("--out", default=None)
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()

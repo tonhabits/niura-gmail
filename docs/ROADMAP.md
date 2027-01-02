@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.80.0 — load test worker tick duration stats (2027-01-02)
+
+- Produk utama (observabilitas performa worker): `ops/load_test.py` men-sample `worker.last_tick_duration_s` dari `/v1/status` selama skenario (`--tick-sample-interval`, default 0,25 dtk) dan melaporkan `worker_tick {samples, max_s, p95_s, mean_s, interval_s}` via `tick_stats()`; 3 tes baru `tests/test_load_test.py` (total 296); bukti 300 event/burst 50: 50 sampel, max/p95/mean 0,003 dtk, 300 sent, ZDR pass; docs LOAD_TEST/QUALITY.
+
 ### v1.79.0 — panel Dry-run preview buttons (2027-01-02)
 
 - Sekunder (operator UX aman): tombol **Dry-run replay** dan **Dry-run cleanup** di toolbar `/panel` — memanggil `POST /v1/replay`/`POST /v1/spool/cleanup` dengan `dry_run: true` (kontrak v1.71/v1.72), merangkum hasil manusiawi di `#dryRunOut` (`would replay N, skipped M (alasan)` / `would shred N orphan file(s), free B B (grace Gs)` + `— no changes made`), tanpa mengubah antrean/spool/audit; 1 tes baru (total 293); docs APP/USER-GUIDE/QUALITY.

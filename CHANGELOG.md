@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.80.0] - 2027-01-02
+
+### Added
+
+- Produk utama (observabilitas performa worker): `ops/load_test.py` kini men-sample `worker.last_tick_duration_s` dari `/v1/status` di thread latar selama seluruh skenario (interval `--tick-sample-interval`, default 0,25 dtk) dan melaporkan `worker_tick {samples, max_s, p95_s, mean_s, interval_s}` di report JSON. Statistik dihitung fungsi murni `tick_stats(samples)` (nilai non-numerik/non-finite diabaikan; tanpa sampel → `null`).
+- Tes: 296 stdlib tests (3 baru di `tests/test_load_test.py`: `test_empty_and_invalid_samples`, `test_stats_values`, `test_filters_non_numeric_entries`).
+- Bukti terukur (300 event, burst 50, transport mock, `--tick-sample-interval 0.5`): `worker_tick {samples: 50, max_s: 0.003, p95_s: 0.003, mean_s: 0.003}`, burst 50/50 + fase 2 250/250 HTTP 202, akhir `sent=300 failed=0 deferred=0`, spool 0, `zdr.pass=true`, `encryption.pass=true`. Catatan: satu run lebih awal pada interval 0,25 dtk saat host sibuk mencatat satu outlier `max_s=15.222` (p95 0,059 dtk).
+- Docs: LOAD_TEST (bagian `worker_tick`), QUALITY (Q5 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.79.0] - 2027-01-02
 
 ### Added
