@@ -175,6 +175,30 @@ class ApiFlowTests(ApiTestBase):
         with urllib.request.urlopen(self.base + "/favicon.svg", timeout=5) as resp:
             self.assertIn(b"<svg", resp.read())
 
+    def test_panel_first_run_checklist_copy_ready(self):
+        code, html, _ = http_raw(self.base, "/panel")
+        self.assertEqual(code, 200)
+        self.assertIn("First-run checklist", html)
+        self.assertIn('id="firstRun"', html)
+        self.assertIn("function renderFirstRun(st)", html)
+        self.assertIn("renderFirstRun(st);", html)
+        self.assertIn("function firstRunRow(", html)
+        for token in (
+            "1. Daemon up",
+            "2. Transport ready",
+            "3. Worker healthy",
+            "4. Spool encryption",
+            "niura-gmail quickstart --desktop",
+            "niura-gmail spool-key init",
+            "niura-gmail-ctl doctor --brief --fail-on-warn",
+            "niura-gmail oauth start --client-json client_secret.json",
+        ):
+            self.assertIn(token, html)
+        self.assertIn("data-cmd=\"' + esc(command) + '\"", html)
+        self.assertIn("firstRunRow(true, '1. Daemon up'", html)
+        self.assertIn("last_tick_duration_s", html)
+        self.assertIn("onclick=\"copyCmd(this)\"", html)
+
     def test_panel_spool_encryption_status(self):
         code, body, _ = http_raw(self.base, "/panel")
         self.assertEqual(code, 200)

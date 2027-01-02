@@ -76,6 +76,10 @@ PANEL_HTML = """<!DOCTYPE html>
     <span id="msg" class="muted"></span>
   </div>
   <div id="banners" class="banners"></div>
+  <div class="card" id="firstRunCard" style="margin-bottom:12px;">
+    <h2>First-run checklist</h2>
+    <div id="firstRun">loading…</div>
+  </div>
   <div class="grid">
     <div class="card"><h2>Health &amp; transport</h2><div id="health">loading…</div></div>
     <div class="card"><h2>Quota</h2><div id="quota">loading…</div></div>
@@ -196,10 +200,29 @@ function copyCmd(btn) {
     fallbackCopy(text, done);
   }
 }
+function firstRunRow(ok, label, detail, command) {
+  const b = ok ? badge(true, 'ok') : badge(false, 'action');
+  return '<div class="row"><span><b>' + esc(label) + '</b> <span class="muted">' + esc(detail) + '</span></span><span>' + b +
+    (command ? ' <code>' + esc(command) + '</code> <button type="button" data-cmd="' + esc(command) + '" onclick="copyCmd(this)">Copy</button>' : '') + '</span></div>';
+}
+function renderFirstRun(st) {
+  const worker = st.worker || {};
+  const transportReady = !!st.transport_ready;
+  const workerOk = !worker.stalled && !(worker.errors_total > 0);
+  const enc = !!st.spool_encrypted;
+  const tick = worker.last_tick_duration_s == null ? '—' : worker.last_tick_duration_s + 's';
+  $('firstRun').innerHTML =
+    firstRunRow(true, '1. Daemon up', 'v' + st.version + ' · home ok', '') +
+    firstRunRow(transportReady, '2. Transport ready', st.transport || '—', transportReady ? '' : 'niura-gmail oauth start --client-json client_secret.json') +
+    firstRunRow(workerOk, '3. Worker healthy', 'tick age ' + (worker.tick_age_s == null ? '—' : worker.tick_age_s + 's') + ' · last tick ' + tick, 'niura-gmail-ctl doctor --brief --fail-on-warn') +
+    firstRunRow(enc, '4. Spool encryption', enc ? 'enabled' : 'optional · plaintext 0600', enc ? '' : 'niura-gmail spool-key init') +
+    '<div class="row"><span><b>Quickstart / desktop</b> <span class="muted">checks, starts daemon, opens the native window</span></span><span><code>niura-gmail quickstart --desktop</code> <button type="button" data-cmd="niura-gmail quickstart --desktop" onclick="copyCmd(this)">Copy</button></span></div>';
+}
 async function refresh() {
   try {
     const st = await api('/v1/status');
     try { const inf = await api('/v1/info'); st.info = inf; } catch (e) {}
+    renderFirstRun(st);
     $('health').innerHTML = row('version', st.version) + row('uptime (s)', st.uptime_s) + row('transport', st.transport) +
       row('transport ready', st.transport_ready ? 'yes' : 'no') + row('daemon', 'up') +
       row('last tick', st.worker.last_tick || '—') + row('oldest pending', st.oldest_pending_at || '—') +

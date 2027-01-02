@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.78.0 — panel First-run checklist card (2027-01-02)
+
+- Sekunder (onboarding UX): kartu First-run checklist di `/panel` (daemon, transport, worker + `last_tick_duration_s`, spool encryption, quickstart) dengan perintah copy-ready + tombol Copy; 1 tes baru (total 292); docs APP/USER-GUIDE/QUALITY.
+
 ### v1.77.0 — release smoke linux_api_drain_e2e (2027-01-02)
 
 - Produk utama (reliabilitas/SLA): `ops/release_smoke.py` check `linux_api_drain_e2e` — daemon dari arsip rilis: healthz drain fields + `last_tick_duration_s`, `POST /v1/drain` 202 `{ok, draining:true}`, exit 0, log API drain + stopped, tanpa traceback; docs OPERATIONS/QUALITY.

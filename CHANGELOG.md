@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.78.0] - 2027-01-02
+
+### Added
+
+- Panel (sekunder — onboarding UX): kartu **First-run checklist** di `/panel` yang dirender dari `/v1/status`: (1) Daemon up (`v<version> · home ok`), (2) Transport ready (bila belum siap menampilkan perintah copy-ready `niura-gmail oauth start --client-json client_secret.json`), (3) Worker healthy (`tick age`, `last tick <last_tick_duration_s>s`, perintah `niura-gmail-ctl doctor --brief --fail-on-warn`), (4) Spool encryption (`enabled` atau opsional `plaintext 0600` + perintah `niura-gmail spool-key init`), plus baris `niura-gmail quickstart --desktop`. Setiap perintah punya tombol **Copy** (`copyCmd`, clipboard + fallback `execCommand`). Kartu berada di atas grid kartu status.
+- Tes: 292 stdlib tests (1 baru `test_panel_first_run_checklist_copy_ready`: kartu + `renderFirstRun` + semua token perintah copy-ready + `data-cmd` dinamis + `last_tick_duration_s`).
+- Docs: APP (Local panel), USER-GUIDE (panel), QUALITY (Q13/Q14 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.77.0] - 2027-01-02
 
 ### Added
