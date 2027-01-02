@@ -220,9 +220,16 @@ def _find_edge() -> Optional[str]:
 
 
 def _header_subtitle(health: Optional[Dict[str, Any]]) -> str:
-    daemon_version = (health or {}).get("version") or "offline"
-    transport = (health or {}).get("transport") or "unknown"
-    return "desktop v%s · daemon v%s · %s" % (__version__, daemon_version, transport)
+    health = health or {}
+    daemon_version = health.get("version") or "offline"
+    transport = health.get("transport") or "unknown"
+    text = "desktop v%s · daemon v%s · %s" % (__version__, daemon_version, transport)
+    pending = health.get("pending")
+    if isinstance(pending, int) and not isinstance(pending, bool) and pending > 0:
+        text += " · pending %d" % pending
+    if health.get("draining") is True:
+        text += " · draining"
+    return text
 
 
 def _diag_bool(value: Any) -> str:

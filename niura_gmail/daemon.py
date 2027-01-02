@@ -210,8 +210,10 @@ def run(
         _start_drain()
 
     def _api_drain() -> None:
-        if _start_drain():
-            LOG.info("drain requested via API, shutting down")
+        if drain_started.is_set():
+            return
+        LOG.info("drain requested via API, shutting down")
+        _start_drain()
 
     server.drain_callback = _api_drain
 

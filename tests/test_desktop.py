@@ -65,9 +65,19 @@ class DesktopTests(unittest.TestCase):
     def test_header_subtitle_shows_desktop_and_daemon_versions(self):
         sub = desktop._header_subtitle({"version": "9.9.9", "transport": "gmail_api"})
         self.assertEqual(sub, "desktop v%s · daemon v9.9.9 · gmail_api" % desktop.__version__)
+        zero = desktop._header_subtitle({"version": "9.9.9", "transport": "gmail_api", "pending": 0, "draining": False})
+        self.assertEqual(zero, sub)
+        pending = desktop._header_subtitle({"version": "9.9.9", "transport": "gmail_api", "pending": 3})
+        self.assertEqual(pending, sub + " · pending 3")
+        draining = desktop._header_subtitle({"version": "9.9.9", "transport": "gmail_api", "draining": True})
+        self.assertEqual(draining, sub + " · draining")
+        both = desktop._header_subtitle({"version": "9.9.9", "transport": "gmail_api", "pending": 5, "draining": True})
+        self.assertEqual(both, sub + " · pending 5 · draining")
         offline = desktop._header_subtitle(None)
         self.assertIn("daemon voffline", offline)
         self.assertIn("desktop v%s" % desktop.__version__, offline)
+        self.assertNotIn("pending", offline)
+        self.assertNotIn("draining", offline)
 
     def test_logs_tail_includes_desktop_and_daemon_logs(self):
         with tempfile.TemporaryDirectory() as tmp:

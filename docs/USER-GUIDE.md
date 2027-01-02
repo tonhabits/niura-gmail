@@ -102,7 +102,7 @@ how many orphan files would be shredded and how many bytes freed, and states
   application menu, or run `niura-gmail-desktop`. The window starts the daemon
   if needed, shows the panel with the app icon, and logs failures to
   `$NIURA_HOME/logs/desktop.log` (with a dialog if it cannot start/render).
-  The header bar shows the desktop/daemon version and transport, and provides
+  The header bar shows the desktop/daemon version and transport (plus `pending N` when events are waiting and `draining` while the daemon is shutting down gracefully), and provides
   **Reload**, **Copy URL**, **Copy diagnostics** (versions, transport, `spool_encrypted`, queue pending/failed, `draining`, worker tick age/`last_tick_duration_s`, paths — no secrets), **Logs** (tail of desktop + daemon logs),
   **Versions** (list installed versions, switch or rollback; user data stays in
   `$NIURA_HOME`; restart the daemon to apply), and **Restart** (with

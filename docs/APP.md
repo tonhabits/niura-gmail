@@ -112,7 +112,9 @@ experience: it starts the daemon when needed, opens `/panel` inside a native
 GTK3/WebKit2 window titled **Niura Gmail** with the embedded app icon, injects
 the local API token from config so the panel is authenticated immediately, and
 supports F5/Ctrl+R reload and Ctrl+Q quit. The native header bar shows
-`desktop v<version> · daemon v<version> · <transport>` and provides:
+`desktop v<version> · daemon v<version> · <transport>`, appending
+`· pending N` when the queue has pending events and `· draining` while the
+daemon is draining (v1.86.0), and provides:
 
 - **Reload** — reload the embedded panel (same as F5/Ctrl+R);
 - **Copy URL** — copy the local panel URL to the clipboard with header feedback;

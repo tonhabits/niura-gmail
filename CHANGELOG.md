@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.86.0] - 2027-01-03
+
+### Added
+
+- Produk utama (desktop app): subtitle header jendela desktop (`_header_subtitle` di `niura_gmail/desktop.py`) kini menambahkan `· pending N` bila antrean punya event pending (`health.pending > 0`, bool ditolak) dan `· draining` bila daemon sedang drain (`health.draining is True`) — dari `/healthz`. Baris dasar `desktop v<v> · daemon v<v> · <transport>` tidak berubah saat normal/offline.
+- Perbaikan race (ditemukan saat smoke lokal v1.86.0): `_api_drain` di `niura_gmail/daemon.py` kini menulis log `drain requested via API, shutting down` SEBELUM memulai thread shutdown. Sebelumnya log ditulis setelah `_start_drain()`; bila worker tidak sedang in-flight, thread drain bisa mematikan server dan proses keluar sebelum baris log ter-flush (`linux_api_drain_e2e` flaky: `api_log False`). Urutan respons 202 → callback tetap; perilaku drain tidak berubah.
+- Tes: 296 stdlib tests (tes `test_header_subtitle_shows_desktop_and_daemon_versions` diperluas: normal, pending 0/draining false, pending 3, draining, pending 5 + draining, offline tanpa suffix).
+- Docs: APP (header bar), USER-GUIDE (desktop header), QUALITY (Q10 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.85.0] - 2027-01-03
 
 ### Added
