@@ -212,7 +212,12 @@ HTML panel with no external assets:
   alerts, `Niura/*` label presence, ZDR spool files/bytes/limits, recent events
   (metadata only);
 - actions: refresh, flush queue (`POST /v1/flush`), replay failed/deferred
-  (`POST /v1/replay`), purge spool (`POST /v1/spool/purge` with confirm);
+  (`POST /v1/replay`), dry-run previews (`Dry-run replay` → `POST /v1/replay`
+  with `dry_run: true`; `Dry-run cleanup` → `POST /v1/spool/cleanup` with
+  `dry_run: true`; the human-readable summary lands in `#dryRunOut`, e.g.
+  `Dry-run spool cleanup: would shred 2 orphan file(s), free 4096 B (grace
+  600s, spool files 2) — no changes made`, without mutating queue, spool or
+  audit), purge spool (`POST /v1/spool/purge` with confirm);
 - optional API token field (stored in browser `localStorage`) when
   `NIURA_API_TOKEN` is enabled;
 - full-width **alert banners** for every active alert (`quota_exhausted`,

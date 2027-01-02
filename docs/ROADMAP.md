@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.79.0 — panel Dry-run preview buttons (2027-01-02)
+
+- Sekunder (operator UX aman): tombol **Dry-run replay** dan **Dry-run cleanup** di toolbar `/panel` — memanggil `POST /v1/replay`/`POST /v1/spool/cleanup` dengan `dry_run: true` (kontrak v1.71/v1.72), merangkum hasil manusiawi di `#dryRunOut` (`would replay N, skipped M (alasan)` / `would shred N orphan file(s), free B B (grace Gs)` + `— no changes made`), tanpa mengubah antrean/spool/audit; 1 tes baru (total 293); docs APP/USER-GUIDE/QUALITY.
+
 ### v1.78.0 — panel First-run checklist card (2027-01-02)
 
 - Sekunder (onboarding UX): kartu First-run checklist di `/panel` (daemon, transport, worker + `last_tick_duration_s`, spool encryption, quickstart) dengan perintah copy-ready + tombol Copy; 1 tes baru (total 292); docs APP/USER-GUIDE/QUALITY.

@@ -61,7 +61,9 @@ PANEL_HTML = """<!DOCTYPE html>
     <button class="primary" onclick="refresh()">Refresh</button>
     <button onclick="action('/v1/flush', {max_batches: 10})">Flush queue</button>
     <button onclick="action('/v1/replay', {statuses: ['failed','deferred']})">Replay failed/deferred</button>
+    <button onclick="dryRun('/v1/replay', {statuses: ['failed','deferred']}, 'replay')">Dry-run replay</button>
     <button onclick="action('/v1/spool/cleanup', {})">Cleanup orphan spool</button>
+    <button onclick="dryRun('/v1/spool/cleanup', {}, 'spool cleanup')">Dry-run cleanup</button>
     <button onclick="purgeSpool()">Purge spool (ZDR)</button>
     <label class="muted" for="autoRefresh">Auto-refresh:</label>
     <select id="autoRefresh" onchange="setAutoRefresh()">
@@ -74,6 +76,7 @@ PANEL_HTML = """<!DOCTYPE html>
     <button onclick="exportJson('/v1/uptime','niura-uptime.json')">Export uptime</button>
     <button onclick="exportJson('/v1/audit?limit=200','niura-audit.json')">Export audit</button>
     <span id="msg" class="muted"></span>
+    <div id="dryRunOut" class="muted" role="status" style="margin-top:8px;"></div>
   </div>
   <div id="banners" class="banners"></div>
   <div class="card" id="firstRunCard" style="margin-bottom:12px;">
@@ -280,6 +283,30 @@ async function action(path, body) {
     $('msg').textContent = JSON.stringify(res).slice(0, 180);
     refresh();
   } catch (e) { $('msg').textContent = 'error: ' + e.message; }
+}
+function dryRunText(label, r) {
+  if (r && Array.isArray(r.would_replay)) {
+    const reasons = {};
+    (r.skipped || []).forEach((s) => { reasons[s.reason] = (reasons[s.reason] || 0) + 1; });
+    const parts = Object.keys(reasons).sort().map((k) => k + ' ' + reasons[k]).join(', ');
+    return 'Dry-run ' + label + ': would replay ' + r.would_replay.length + ', skipped ' + (r.skipped || []).length + (parts ? ' (' + parts + ')' : '') + ' — no changes made';
+  }
+  if (r && r.would_shred != null) {
+    return 'Dry-run ' + label + ': would shred ' + r.would_shred + ' orphan file(s), free ' + r.would_free_bytes + ' B (grace ' + r.grace_seconds + 's, spool files ' + r.spool_files + ') — no changes made';
+  }
+  return 'Dry-run ' + label + ': ' + JSON.stringify(r).slice(0, 160);
+}
+async function dryRun(path, body, label) {
+  try {
+    const payload = Object.assign({dry_run: true}, body || {});
+    const res = await api(path, { method: 'POST', headers: headers({'Content-Type': 'application/json'}), body: JSON.stringify(payload) });
+    const text = dryRunText(label, res);
+    $('dryRunOut').textContent = text;
+    $('msg').textContent = text;
+  } catch (e) {
+    $('dryRunOut').textContent = 'error: ' + e.message;
+    $('msg').textContent = 'error: ' + e.message;
+  }
 }
 function purgeSpool() {
   if (!confirm('Shred all pending spool payloads and mark queued events failed?')) return;

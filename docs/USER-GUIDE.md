@@ -90,7 +90,11 @@ Open the local panel at <http://127.0.0.1:8790/panel> to see transport health,
 quota, queue, alerts, Gmail labels, ZDR spool, and recent metadata. The
 **First-run checklist** card at the top tracks daemon, transport, worker and
 spool-encryption status and offers copy-ready commands (`quickstart --desktop`,
-`spool-key init`, `doctor --brief`, `oauth start`).
+`spool-key init`, `doctor --brief`, `oauth start`). Before running a real
+replay or spool cleanup, click **Dry-run replay** or **Dry-run cleanup**: the
+panel previews how many events would be replayed (and which are skipped) or
+how many orphan files would be shredded and how many bytes freed, and states
+`— no changes made`.
 
 ### Desktop app (no terminal)
 
