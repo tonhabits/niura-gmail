@@ -135,8 +135,12 @@ explains what failed (with the daemon log tail on start failure).
   (256/512 PNG + SVG + ICO) and writes `~/.local/share/applications/niura-gmail.desktop`
   (`Exec=<bin>/niura-gmail-desktop`, `Terminal=false`, `Icon=niura-gmail`).
 - Windows: double-click `niura-gmail-app.pyw` (Python's `pythonw` runs it with
-  no console window); the app uses Edge `--app=<url>` when available for an
-  app-style window, otherwise the default browser.
+  no console window), or run `packaging\windows\install-shortcut.ps1 -AppDir
+  <extracted release>` to create Desktop and Start Menu shortcuts
+  (`Niura Gmail.lnk`, `pythonw.exe` → fallback `pyw.exe -3` → `.pyw`
+  association, `icon.ico`, `-NoDesktop`/`-NoStartMenu`/`-PythonW`/`-Remove`);
+  the app uses Edge `--app=<url>` when available for an app-style window,
+  otherwise the default browser.
 - Fallback: if GTK/WebKit2 is not installed, the launcher opens the panel in an
   app-style browser window and records the fallback in `desktop.log`.
 - Diagnostics without opening a window: `niura-gmail-desktop --check` prints

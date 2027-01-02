@@ -70,7 +70,7 @@ The header bar exposes Reload, Copy URL, Logs, **Versions** (list/switch/rollbac
 
 - **Deterministic**: no RNG in routing/IDs/output (the only runtime key generation is `spool-key init` using `ssl.RAND_bytes`); event IDs = SHA-256 of canonical payload + dedupe key, batch IDs = hash of event IDs, MIME Message-ID/boundary = content hash, stable ordering, audit timestamps from injected clock, reproducible builds (`SOURCE_DATE_EPOCH`).
 - **Native Gmail services**: labels `Niura/*`, threads via `thread_key`, drafts (`--draft`), reply routing via `outbound_refs` + inbound poller.
-- **Desktop app, no console**: `bin/niura-gmail-desktop` (or the installed **Niura Gmail** application-menu entry) starts the daemon when needed and opens the panel in a native GTK/WebKit2 window with the app icon; the header bar shows desktop/daemon version + transport and offers **Reload**, **Copy URL**, **Logs** (tail dialog), **Versions** (list/switch/rollback installed versions; data stays in `$NIURA_HOME`) and **Restart** (with confirmation). Failures are logged to `$NIURA_HOME/logs/desktop.log` and shown in a dialog. On Windows, double-click `niura-gmail-app.pyw` (runs under `pythonw`, no console) or use the Edge app-window fallback.
+- **Desktop app, no console**: `bin/niura-gmail-desktop` (or the installed **Niura Gmail** application-menu entry) starts the daemon when needed and opens the panel in a native GTK/WebKit2 window with the app icon; the header bar shows desktop/daemon version + transport and offers **Reload**, **Copy URL**, **Logs** (tail dialog), **Versions** (list/switch/rollback installed versions; data stays in `$NIURA_HOME`) and **Restart** (with confirmation). Failures are logged to `$NIURA_HOME/logs/desktop.log` and shown in a dialog. On Windows, run `packaging\windows\install-shortcut.ps1 -AppDir <extracted zip>` to create Desktop/Start Menu shortcuts (pythonw, no console, `icon.ico`), or double-click `niura-gmail-app.pyw` directly (runs under `pythonw`) / use the Edge app-window fallback.
 - **Self-managing versions**: installed copies under `$NIURA_HOME/versions/<ver>/` with `current` pointer; data (queue, spool, audit, token) stays in `$NIURA_HOME` root.
 - **Multi-account profiles**: `niura-gmail profiles create work`, then `niura-gmail --profile work oauth start|start|status` (or `NIURA_PROFILE=work` for daemon/ctl) — each profile has its own isolated `NIURA_HOME` (queue, spool, audit, token, historyId).
 - Docs: [docs/APP.md](docs/APP.md), [docs/USER-GUIDE.md](docs/USER-GUIDE.md), [docs/DETERMINISM.md](docs/DETERMINISM.md).
@@ -140,7 +140,7 @@ python3 bin/niura-gmail-ctl quota   # add --brief for a one-line summary
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (243 tests, stdlib `unittest`, no network):
+Run the whole test suite (245 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -313,7 +313,7 @@ docker compose up -d --build     # non-root, read-only rootfs, 256m, healthcheck
 
 - Prometheus scrape snippet: `examples/prometheus-scrape.yml`
 - Grafana dashboard: `examples/grafana-dashboard.json`
-- Windows Scheduled Task installer: `packaging/windows/install-task.ps1`
+- Windows Scheduled Task installer: `packaging/windows/install-task.ps1`; Windows desktop shortcut installer: `packaging/windows/install-shortcut.ps1` (Desktop/Start Menu `Niura Gmail.lnk` via `pythonw`, `icon.ico`, `-Remove`)
 - ZDR orphan spool files are swept automatically (`NIURA_ORPHAN_GRACE_SECONDS`=300, `NIURA_ORPHAN_SWEEP_SECONDS`=60) and via `niura-gmail spool cleanup`.
 
 ### Inbound replies & adapter

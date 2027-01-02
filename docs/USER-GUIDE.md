@@ -101,11 +101,15 @@ quota, queue, alerts, Gmail labels, ZDR spool, and recent metadata.
   confirmation; service-managed daemons without a pid file are reported instead
   of duplicated). `niura-gmail-desktop --check` prints
   diagnostics JSON without opening a window.
-- **Windows**: after extracting the release zip, double-click
-  `niura-gmail-app.pyw` (runs under `pythonw`, so no console window appears).
-  It opens the panel in an Edge app-style window when Edge is installed, or
-  your default browser; errors are logged to `%NIURA_HOME%\logs\desktop.log`
-  and shown in a message box.
+- **Windows**: after extracting the release zip, either double-click
+  `niura-gmail-app.pyw` (runs under `pythonw`, so no console window appears) or
+  create Desktop/Start Menu shortcuts with
+  `powershell -ExecutionPolicy Bypass -File .\packaging\windows\install-shortcut.ps1 -AppDir .`
+  (targets `pythonw.exe` when on PATH, falls back to `pyw.exe -3` or the `.pyw`
+  association, uses `docs\assets\icon.ico`; `-NoDesktop`, `-NoStartMenu`,
+  `-PythonW <path>`, `-Remove`). It opens the panel in an Edge app-style window
+  when Edge is installed, or your default browser; errors are logged to
+  `%NIURA_HOME%\logs\desktop.log` and shown in a message box.
 - **From source**: `./bin/niura-gmail-desktop` (same behavior; falls back to an
   app-style browser window when GTK3/WebKit2 is not installed).
 
@@ -255,6 +259,10 @@ curl -s http://127.0.0.1:8790/v1/uptime
 ```powershell
 # Windows: run the daemon as a Scheduled Task at logon
 .\packaging\windows\install-task.ps1 -AppDir C:\niura-gmail-1.3.0 -HomeDir $env:USERPROFILE\.capy\niura
+# Windows: create Desktop + Start Menu shortcuts for the desktop app (pythonw, no console)
+.\packaging\windows\install-shortcut.ps1 -AppDir C:\niura-gmail-1.3.0
+# Remove those shortcuts later
+.\packaging\windows\install-shortcut.ps1 -Remove
 ```
 
 ## 10. Troubleshooting

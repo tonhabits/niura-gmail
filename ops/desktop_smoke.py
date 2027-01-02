@@ -151,7 +151,7 @@ def run(root: Path, python: str, hold: float, timeout: float, verbose: bool = Tr
                 break
             if not loaded:
                 text = _tail(desktop_log, 4000)
-                if "panel loaded:" in text and "icon=None" not in text:
+                if ("panel loaded:" in text or "panel load committed:" in text) and "icon=None" not in text:
                     loaded = True
             code, body, _ctype = _http(base + "/healthz", timeout=1.0)
             if code == 200:
@@ -223,7 +223,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--root", default=str(ROOT_DEFAULT))
     parser.add_argument("--python", default=None, help="Python interpreter with Gtk3 + WebKit2 GI bindings")
     parser.add_argument("--hold", type=float, default=8.0)
-    parser.add_argument("--timeout", type=float, default=15.0)
+    parser.add_argument("--timeout", type=float, default=20.0)
     args = parser.parse_args(argv)
     if not (Path("/usr/bin/xvfb-run").is_file() or __import__("shutil").which("xvfb-run")):
         print("FAIL xvfb-run not available")

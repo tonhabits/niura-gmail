@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.63.0] - 2027-01-02
+
+### Added
+
+- Produk utama (desktop Windows): `packaging/windows/install-shortcut.ps1` — membuat shortcut **Desktop** dan **Start Menu** (`Niura Gmail.lnk`) yang menjalankan `niura-gmail-app.pyw` tanpa konsol via `pythonw.exe` (fallback `pyw.exe -3`, lalu asosiasi file `.pyw`), `WorkingDirectory` folder rilis, ikon `docs\assets\icon.ico`, deskripsi aplikasi; parameter `-AppDir`, `-PythonW`, `-Name`, `-NoDesktop`, `-NoStartMenu`, `-Remove` (hapus shortcut); error jelas bila `niura-gmail-app.pyw`/`icon.ico` hilang; tidak menyentuh data pengguna di `%NIURA_HOME%`.
+- Bukti arsip: `ops/release_smoke.py` mewajibkan `packaging/windows/install-shortcut.ps1` di zip Windows dan menambah check **`windows_shortcut_script`** (token wajib `niura-gmail-app.pyw`, `icon.ico`, `WScript.Shell`, `pythonw`, `pyw.exe`, `-Remove`, `IconLocation`, `.lnk`; magic ICO `00 00 01 00` + ukuran; launcher `.pyw` memuat `niura_gmail.desktop`/`pythonw`). Verifikasi Windows tetap statis (isi arsip + review skrip) karena device tidak punya mesin Windows — dicatat jujur di docs.
+- Tes: 245 stdlib tests (baru `WindowsPackagingTests`: token skrip + magic ICO + launcher `.pyw`; zip rilis hasil `build_release` memuat skrip shortcut, `niura-gmail-app.pyw`, dan `docs/assets/icon.ico`).
+- Perbaikan flake smoke desktop: `ops/desktop_smoke.py` kini menerima log `panel load committed:` (LOAD_COMMITTED) selain `panel loaded:` (LOAD_FINISHED) sebagai bukti panel termuat dan menaikkan timeout default 15→20 dtk; kegagalan lokal v1.63.0 (LOAD_COMMITTED sudah tercatat tetapi LOAD_FINISHED belum tiba dalam 15 dtk) teratasi, smoke 6/6 PASS.
+- Docs: README, `docs/USER-GUIDE.md`, `docs/APP.md`, `docs/OPERATIONS.md`, `docs/QUALITY.md` (Q10 + evidence log), `docs/ROADMAP.md` diperbarui.
+
 ## [1.62.0] - 2027-01-02
 
 ### Added

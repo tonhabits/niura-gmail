@@ -71,6 +71,7 @@ REQUIRED_LINUX = [
 ]
 REQUIRED_WINDOWS = REQUIRED_LINUX + [
     "packaging/windows/install-task.ps1",
+    "packaging/windows/install-shortcut.ps1",
     "niura_gmail/inbound.py",
     "niura_gmail/gmail_api.py",
 ]
@@ -462,6 +463,26 @@ def test_windows(archive: Path, version: str, checks: List[Dict[str, Any]]) -> N
         checks.append({"check": "windows_version", "ok": has_version, "expected": version})
         if not has_version:
             raise SystemExit("windows archive version mismatch")
+        shortcut = zf.read(prefix + "packaging/windows/install-shortcut.ps1").decode("utf-8", errors="replace")
+        pyw = zf.read(prefix + "niura-gmail-app.pyw").decode("utf-8", errors="replace")
+        ico = zf.read(prefix + "docs/assets/icon.ico")
+        shortcut_tokens = ["niura-gmail-app.pyw", "icon.ico", "WScript.Shell", "pythonw", "pyw.exe", "-Remove", "IconLocation", ".lnk"]
+        missing_tokens = [t for t in shortcut_tokens if t not in shortcut]
+        ico_ok = len(ico) > 1000 and ico[:4] == b"\x00\x00\x01\x00"
+        pyw_ok = "niura_gmail.desktop" in pyw and "pythonw" in pyw
+        shortcut_ok = not missing_tokens and ico_ok and pyw_ok
+        checks.append(
+            {
+                "check": "windows_shortcut_script",
+                "ok": shortcut_ok,
+                "missing_tokens": missing_tokens,
+                "ico_bytes": len(ico),
+                "ico_magic_ok": ico_ok,
+                "pyw_ok": pyw_ok,
+            }
+        )
+        if not shortcut_ok:
+            raise SystemExit("windows shortcut packaging check failed: %r" % {"missing_tokens": missing_tokens, "ico_ok": ico_ok, "pyw_ok": pyw_ok})
 
 
 def main(argv: List[str] | None = None) -> int:
