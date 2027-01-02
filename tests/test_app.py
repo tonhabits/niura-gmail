@@ -291,6 +291,38 @@ class VersionsTests(AppCliTestBase):
         self.assertFalse((Path(self.tmpdir).parent / "escape.txt").exists())
 
 
+class WindowsPackagingTests(TempDirTestCase):
+    def test_shortcut_script_and_icon_assets(self):
+        script = REPO_ROOT / "packaging" / "windows" / "install-shortcut.ps1"
+        self.assertTrue(script.is_file())
+        text = script.read_text(encoding="utf-8")
+        for token in ("niura-gmail-app.pyw", "icon.ico", "WScript.Shell", "pythonw", "pyw.exe", "-Remove", "IconLocation", ".lnk"):
+            self.assertIn(token, text)
+        ico = (REPO_ROOT / "docs" / "assets" / "icon.ico").read_bytes()
+        self.assertGreater(len(ico), 1000)
+        self.assertEqual(ico[:4], b"\x00\x00\x01\x00")
+        pyw = (REPO_ROOT / "niura-gmail-app.pyw").read_text(encoding="utf-8")
+        self.assertIn("niura_gmail.desktop", pyw)
+        self.assertIn("pythonw", pyw)
+
+    def test_release_zip_includes_shortcut_script(self):
+        import zipfile
+
+        out = Path(self.tmpdir) / "win"
+        built = build_release.build(version="9.9.9", out_dir=out, epoch=1767225600)
+        zips = [p for p in built if p.suffix == ".zip"]
+        self.assertEqual(len(zips), 1)
+        with zipfile.ZipFile(zips[0]) as zf:
+            names = zf.namelist()
+            script_entry = [n for n in names if n.endswith("packaging/windows/install-shortcut.ps1")]
+            self.assertEqual(len(script_entry), 1)
+            data = zf.read(script_entry[0]).decode("utf-8")
+            self.assertIn("WScript.Shell", data)
+            self.assertIn("icon.ico", data)
+            self.assertTrue(any(n.endswith("niura-gmail-app.pyw") for n in names))
+            self.assertTrue(any(n.endswith("docs/assets/icon.ico") for n in names))
+
+
 class SpoolKeyTests(AppCliTestBase):
     def test_spool_key_init_creates_0600_without_printing_key(self):
         from niura_gmail.spool_crypto import load_key

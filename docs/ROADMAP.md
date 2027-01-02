@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.63.0 — Windows shortcut installer + zip packaging evidence (2027-01-02)
+
+- Produk utama (desktop Windows): `packaging/windows/install-shortcut.ps1` membuat shortcut Desktop/Start Menu `Niura Gmail.lnk` → `niura-gmail-app.pyw` via `pythonw.exe` (fallback `pyw.exe -3`/asosiasi `.pyw`), ikon `docs\assets\icon.ico`, opsi `-AppDir`/`-PythonW`/`-Name`/`-NoDesktop`/`-NoStartMenu`/`-Remove`, validasi aset hilang; `release_smoke.py` check `windows_shortcut_script` (token skrip + magic ICO + launcher `.pyw`); `WindowsPackagingTests` 2 tes (total 245); docs README/USER-GUIDE/APP/OPERATIONS/QUALITY; fix flake `ops/desktop_smoke.py` (terima `panel load committed:` + timeout 20 dtk).
+
 ### v1.62.0 — spool-key init helper (ZDR operator tooling) (2027-01-02)
 
 - Produk utama: `niura-gmail spool-key init [--path FILE] [--json]` membuat kunci enkripsi spool 0600 (64 hex, `ssl.RAND_bytes(32)`, atomik `O_EXCL`+`fsync`, validasi `load_key`), menolak menimpa kunci lama (`key_exists`), tidak mencetak kunci, memberi `env_line` + langkah restart/doctor; tes `SpoolKeyTests` (total 243); docs ZDR/APP/USER-GUIDE/OPERATIONS/QUALITY/INSIGHTS/README.
