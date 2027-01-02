@@ -219,6 +219,7 @@ touched by install/switch/reinstall/rollback.
 ./bin/niura-gmail spool status    # files, bytes, limits
 ./bin/niura-gmail spool purge     # shred all pending payloads (confirm in panel)
 ./bin/niura-gmail spool cleanup   # shred orphaned spool files older than grace
+./bin/niura-gmail spool cleanup --dry-run --grace 0   # preview would_shred without deleting
 ./bin/niura-gmail spool-key init  # optional: create $NIURA_HOME/spool.key (0600, never overwrites)
 ./bin/niura-gmail spool-key status  # check key file + daemon spool_encrypted state (never prints the key)
 ```

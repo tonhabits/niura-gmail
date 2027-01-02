@@ -316,7 +316,7 @@ docker compose up -d --build     # non-root, read-only rootfs, 256m, healthcheck
 - Prometheus scrape snippet: `examples/prometheus-scrape.yml`
 - Grafana dashboard: `examples/grafana-dashboard.json`
 - Windows Scheduled Task installer: `packaging/windows/install-task.ps1`; Windows desktop shortcut installer: `packaging/windows/install-shortcut.ps1` (Desktop/Start Menu `Niura Gmail.lnk` via `pythonw`, `icon.ico`, `-Remove`)
-- ZDR orphan spool files are swept automatically (`NIURA_ORPHAN_GRACE_SECONDS`=300, `NIURA_ORPHAN_SWEEP_SECONDS`=60) and via `niura-gmail spool cleanup`.
+- ZDR orphan spool files are swept automatically (`NIURA_ORPHAN_GRACE_SECONDS`=300, `NIURA_ORPHAN_SWEEP_SECONDS`=60) and via `niura-gmail spool cleanup` (add `--dry-run` to preview `would_shred`/`would_free_bytes` without deleting anything).
 
 ### Inbound replies & adapter
 

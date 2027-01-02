@@ -94,6 +94,91 @@ class OrphanCleanupTests(TempDirTestCase):
         svc.process_once()
         self.assertEqual(svc.spool.count(), 0)
 
+    def test_dry_run_reports_without_deleting(self):
+        kept = self.svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "real", "context": "x"})
+        self.svc.spool.write("evt_orphan_dry", {"secret": "orphan"})
+        self.clock.advance(20)
+        out = self.svc.cleanup_orphans(dry_run=True)
+        self.assertTrue(out["dry_run"])
+        self.assertEqual(out["would_shred"], 1)
+        self.assertGreater(out["would_free_bytes"], 0)
+        self.assertEqual(out["orphaned_removed"], 0)
+        self.assertEqual(out["bytes_freed"], 0)
+        self.assertEqual(out["spool_files"], 2)
+        self.assertEqual(out["grace_seconds"], 10.0)
+        self.assertTrue(self.svc.spool.exists("evt_orphan_dry.json"))
+        self.assertTrue(self.svc.spool.exists(kept["id"] + ".json"))
+        audit = Path(self.config.audit_log).read_text(encoding="utf-8") if Path(self.config.audit_log).exists() else ""
+        self.assertNotIn("orphan_cleanup", audit)
+        real = self.svc.cleanup_orphans()
+        self.assertFalse(real["dry_run"])
+        self.assertEqual(real["orphaned_removed"], 1)
+        self.assertEqual(real["spool_files"], 1)
+
+    def test_dry_run_respects_grace_and_referenced(self):
+        self.svc.enqueue({"sender": "Capy Agent", "kind": "summary", "title": "real", "context": "x"})
+        self.svc.spool.write("evt_fresh_dry", {"x": 1})
+        self.clock.advance(1)
+        out = self.svc.cleanup_orphans(dry_run=True)
+        self.assertEqual(out["would_shred"], 0)
+        self.assertEqual(out["would_free_bytes"], 0)
+        self.assertEqual(out["spool_files"], 2)
+        out2 = self.svc.cleanup_orphans(dry_run=True, grace_seconds=0)
+        self.assertEqual(out2["would_shred"], 1)
+        self.assertTrue(self.svc.spool.exists("evt_fresh_dry.json"))
+
+    def test_cleanup_api_dry_run(self):
+        import threading as _threading
+        import urllib.error as _urllib_error
+        import urllib.request as _urllib
+
+        from niura_gmail.server import make_server
+
+        self.svc.spool.write("evt_api_dry", {"x": 1})
+        server = make_server(self.config, self.svc, port=0)
+        base = "http://127.0.0.1:%d" % server.server_address[1]
+        thread = _threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        thread.start()
+        try:
+            req = _urllib.Request(
+                base + "/v1/spool/cleanup",
+                data=b'{"grace_seconds": 0, "dry_run": true}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with _urllib.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(data["ok"])
+            self.assertTrue(data["dry_run"])
+            self.assertEqual(data["would_shred"], 1)
+            self.assertEqual(data["orphaned_removed"], 0)
+            self.assertEqual(data["spool_files"], 1)
+            self.assertTrue(self.svc.spool.exists("evt_api_dry.json"))
+            bad = _urllib.Request(
+                base + "/v1/spool/cleanup",
+                data=b'{"dry_run": "yes"}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(_urllib_error.HTTPError) as ctx:
+                _urllib.urlopen(bad, timeout=5)
+            self.assertEqual(ctx.exception.code, 400)
+            self.assertEqual(json.loads(ctx.exception.read().decode("utf-8"))["error"], "validation_error")
+            req2 = _urllib.Request(
+                base + "/v1/spool/cleanup",
+                data=b'{"grace_seconds": 0}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with _urllib.urlopen(req2, timeout=5) as resp:
+                data2 = json.loads(resp.read().decode("utf-8"))
+            self.assertFalse(data2["dry_run"])
+            self.assertEqual(data2["orphaned_removed"], 1)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
     def test_cleanup_api(self):
         import threading as _threading
         import urllib.request as _urllib

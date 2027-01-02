@@ -454,6 +454,25 @@ class AppSpoolLabelsTests(AppCliTestBase):
         self.assertEqual(data["orphaned_removed"], 1)
         self.assertEqual(data["spool_files"], 0)
 
+    def test_spool_cleanup_dry_run_via_app(self):
+        cfg = Config.load(home=self.home)
+        svc = NiuraService(cfg, transport=MockTransport())
+        svc.spool.write("evt_cli_dry_orphan", {"x": 1})
+        code, out, _ = self.run_app(["--home", str(self.home), "spool", "cleanup", "--grace", "0", "--dry-run"])
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertTrue(data["dry_run"])
+        self.assertEqual(data["would_shred"], 1)
+        self.assertEqual(data["orphaned_removed"], 0)
+        self.assertEqual(data["spool_files"], 1)
+        self.assertTrue(svc.spool.exists("evt_cli_dry_orphan.json"))
+        code, out, _ = self.run_app(["--home", str(self.home), "spool", "cleanup", "--grace", "0"])
+        self.assertEqual(code, 0)
+        data2 = json.loads(out)
+        self.assertFalse(data2["dry_run"])
+        self.assertEqual(data2["orphaned_removed"], 1)
+        self.assertEqual(data2["spool_files"], 0)
+
     def test_oauth_status_and_logout_via_app(self):
         token_path = Path(self.tmpdir) / "app-token.json"
         oauth.write_token(token_path, {"client_id": "a", "client_secret": "b", "refresh_token": "c"})

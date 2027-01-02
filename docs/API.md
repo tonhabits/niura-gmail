@@ -155,10 +155,16 @@ Alert codes: `quota_exhausted` (info), `transport_unconfigured` (warning), `queu
 
 ## POST /v1/spool/cleanup
 
-Shreds unreferenced spool files older than the grace period (default `NIURA_ORPHAN_GRACE_SECONDS`, 300 s). Body `{"grace_seconds": 0}` overrides grace for this call.
+Shreds unreferenced spool files older than the grace period (default `NIURA_ORPHAN_GRACE_SECONDS`, 300 s). Body `{"grace_seconds": 0}` overrides grace for this call. Optional `"dry_run": true` (boolean, otherwise `400 validation_error`) previews the action without deleting files or writing audit entries.
 
 ```json
-{"ok": true, "orphaned_removed": 1, "bytes_freed": 412, "spool_files": 0}
+{"ok": true, "dry_run": false, "orphaned_removed": 1, "bytes_freed": 412, "spool_files": 0}
+```
+
+Dry run:
+
+```json
+{"ok": true, "dry_run": true, "would_shred": 1, "would_free_bytes": 412, "orphaned_removed": 0, "bytes_freed": 0, "spool_files": 1, "grace_seconds": 60.0}
 ```
 
 ## POST /v1/spool/purge

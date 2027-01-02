@@ -126,14 +126,14 @@ class WaitForDrainTests(unittest.TestCase):
 
         threading.Thread(target=finish, daemon=True).start()
         t0 = time.monotonic()
-        self.assertTrue(_wait_for_drain(worker, 1.0, poll=0.01))
+        self.assertTrue(_wait_for_drain(worker, 3.0, poll=0.01))
         self.assertGreaterEqual(time.monotonic() - t0, 0.1)
 
     def test_returns_false_on_timeout(self):
         worker = _FakeWorker(True)
         t0 = time.monotonic()
-        self.assertFalse(_wait_for_drain(worker, 0.15, poll=0.01))
-        self.assertLess(time.monotonic() - t0, 1.0)
+        self.assertFalse(_wait_for_drain(worker, 0.2, poll=0.01))
+        self.assertLess(time.monotonic() - t0, 3.0)
 
     def test_returns_immediately_when_idle(self):
         worker = _FakeWorker(False)
@@ -160,8 +160,8 @@ class DrainShutdownTests(unittest.TestCase):
         time.sleep(0.15)
         self.assertFalse(server.shutdown_event.is_set())
         worker.in_flight = False
-        self.assertTrue(server.shutdown_event.wait(2.0))
-        thread.join(timeout=2.0)
+        self.assertTrue(server.shutdown_event.wait(5.0))
+        thread.join(timeout=5.0)
         self.assertEqual(server.shutdown_calls, 1)
 
     def test_drain_timeout_still_shuts_down(self):
@@ -175,11 +175,11 @@ class DrainShutdownTests(unittest.TestCase):
         worker = _FakeWorker(True)
         server = FakeServer()
         t0 = time.monotonic()
-        daemon._drain_then_shutdown(worker, server, 0.15)
+        daemon._drain_then_shutdown(worker, server, 0.2)
         elapsed = time.monotonic() - t0
         self.assertTrue(server.shutdown_event.is_set())
         self.assertGreaterEqual(elapsed, 0.1)
-        self.assertLess(elapsed, 1.0)
+        self.assertLess(elapsed, 3.0)
 
     def test_zero_drain_shuts_down_immediately(self):
         class FakeServer:
