@@ -101,6 +101,29 @@ Hasil v1.67.0: burst 50/50 HTTP 202, fase 2 250/250 HTTP 202 (kini tercatat di
 `encryption.pass=true`, `zdr.pass=true`. Sisa latensi enqueue didominasi fsync
 spool + commit SQLite per event (durabilitas yang disengaja), bukan lagi AES.
 
+## Statistik durasi tick worker (`worker_tick`, v1.80.0)
+
+`ops/load_test.py` kini men-sample `worker.last_tick_duration_s` dari `/v1/status`
+di thread latar selama seluruh skenario (default tiap 0,25 dtk; atur dengan
+`--tick-sample-interval S`) dan melaporkannya di report JSON:
+
+```json
+"worker_tick": {"samples": 50, "max_s": 0.003, "p95_s": 0.003, "mean_s": 0.003, "interval_s": 0.5}
+```
+
+Nilai non-numerik / non-finite diabaikan; tanpa sampel → `samples: 0` dan
+`max_s/p95_s/mean_s: null`. Statistik dihitung `tick_stats(samples)` (fungsi
+murni, dites di `tests/test_load_test.py`, 3 tes).
+
+Hasil terukur (instabox, 2027-01-02, v1.80.0, 300 event, burst 50, transport
+`mock`, `--tick-sample-interval 0.5`, port 8798): `worker_tick {samples: 50,
+max_s: 0.003, p95_s: 0.003, mean_s: 0.003, interval_s: 0.5}`; burst 50/50 HTTP
+202, fase 2 250/250 HTTP 202, akhir `sent=300 failed=0 deferred=0`, spool 0,
+`zdr.pass=true`, `encryption.pass=true`. Catatan jujur: satu run lebih awal
+dengan interval 0,25 dtk saat mesin sedang sibuk mencatat satu outlier
+`max_s=15.222` (p95 tetap 0,059 dtk, mean 0,3749 dtk) — sampling melaporkan apa
+adanya, termasuk gangguan host lain.
+
 ## Batas yang jujur
 
 - Transport `mock` mengukur antrean/kuota/digest/ZDR, bukan latensi jaringan Google.
