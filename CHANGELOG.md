@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.84.0] - 2027-01-03
+
+### Added
+
+- Produk utama (bukti rilis end-to-end): check baru **`linux_cli_drain_e2e`** di `ops/release_smoke.py` (workflow `Release` + `Ops checks`). Dari arsip rilis yang diekstrak: daemon segar terisolasi (`NIURA_TRANSPORT=mock`, `NIURA_TICK_SECONDS=1`, `NIURA_DRAIN_SECONDS=3`, `NIURA_POLL_SECONDS=60`) → `bin/niura-gmail-ctl --url http://127.0.0.1:PORT drain --wait 10 --interval 0.1` → rc 0 dan JSON `{ok:true, draining:true, stopped:true, waited_s>=0}`; daemon keluar rc 0; log memuat `drain requested via API, shutting down` + `niura-gmaild stopped`; tanpa traceback. Total check smoke menjadi 17.
+- Tes: 296 stdlib tests (tidak berubah; check dijalankan `ops/release_smoke.py`).
+- Docs: OPERATIONS (release smoke), QUALITY (Q8 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.83.0] - 2027-01-03
 
 ### Added
