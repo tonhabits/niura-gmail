@@ -65,6 +65,7 @@ The header bar exposes Reload, Copy URL, Logs, **Versions** (list/switch/rollbac
 ./bin/niura-gmail versions list|install|switch|reinstall|rollback
 ./bin/niura-gmail spool status|purge          # ZDR spool control
 ./bin/niura-gmail spool-key init              # generate optional 0600 spool encryption key (never overwrites)
+./bin/niura-gmail spool-key status            # key file + daemon spool_encrypted state (never prints key)
 ./bin/niura-gmail stop
 ```
 
@@ -140,7 +141,7 @@ python3 bin/niura-gmail-ctl quota   # add --brief for a one-line summary
 python3 bin/niura-gmail-ctl flush
 ```
 
-Run the whole test suite (245 tests, stdlib `unittest`, no network):
+Run the whole test suite (248 tests, stdlib `unittest`, no network):
 
 ```bash
 python3 -m unittest discover -s tests -v

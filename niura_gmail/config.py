@@ -138,7 +138,7 @@ class Config:
 
         return load_key(Path(self.spool_key_file).expanduser())
 
-    def validate(self) -> None:
+    def validate(self, validate_spool_key: bool = True) -> None:
         if not (0 <= self.reset_utc_hour <= 23):
             raise ValueError("NIURA_RESET_UTC_HOUR must be 0..23")
         if self.daily_limit < 1:
@@ -165,7 +165,7 @@ class Config:
             raise ValueError("NIURA_AUDIT_MAX_BYTES must be >= 1024 and backups >= 0")
         if self.audit_retention_days < 0:
             raise ValueError("NIURA_AUDIT_RETENTION_DAYS must be >= 0")
-        if self.spool_key_file:
+        if self.spool_key_file and validate_spool_key:
             from .spool_crypto import load_key
 
             try:
@@ -184,6 +184,7 @@ class Config:
         cls,
         home: Optional[Path] = None,
         env: Optional[Mapping[str, str]] = None,
+        validate_spool_key: bool = True,
     ) -> "Config":
         env = os.environ if env is None else env
         profile = normalize_profile(env.get("NIURA_PROFILE") or "")
@@ -283,5 +284,5 @@ class Config:
             mail_env=mail_env,
             config_env=config_env if config_env.exists() else None,
         )
-        cfg.validate()
+        cfg.validate(validate_spool_key=validate_spool_key)
         return cfg

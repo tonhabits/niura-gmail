@@ -70,7 +70,17 @@ niura-gmail-ctl doctor --brief  # spool_encryption: ok enabled key=spool.key mod
 Alternatif manual: `openssl rand -hex 32 > ~/.capy/niura/spool.key && chmod 600 ~/.capy/niura/spool.key`
 lalu set `NIURA_SPOOL_KEY_FILE=~/.capy/niura/spool.key` di `config.env` atau environment.
 Helper `spool-key init [--path FILE] [--json]` memakai `ssl.RAND_bytes(32)` dan
-menolak menimpa file yang sudah ada (`error=key_exists`, exit 1).
+menolak menimpa file yang sudah ada (`error=key_exists`, exit 1). Untuk memeriksa
+status kunci + aktivasi tanpa mencetak isi kunci:
+
+```bash
+niura-gmail spool-key status          # spool key: ... / daemon: ... / state: enabled|disabled|configured_not_active|invalid
+niura-gmail spool-key status --json   # state, file {path,mode,bytes,valid,key_bytes,mode_ok,error}, daemon {reachable,spool_encrypted,...}
+```
+
+Exit 0 untuk `disabled`/`enabled`/`configured_not_active`; exit 1 untuk
+`invalid` (file hilang/rusak). Kunci yang hilang/rusak tetap dilaporkan dengan
+jelas karena `status` memakai `Config.load(validate_spool_key=False)`.
 
 - Format file: magic `NIURAENC1` + nonce 12 byte + ciphertext AES-256-CTR +
   tag HMAC-SHA256 32 byte (**encrypt-then-MAC**); file berekstensi `.enc`.

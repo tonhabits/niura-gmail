@@ -346,6 +346,74 @@ class SpoolKeyTests(AppCliTestBase):
         self.assertEqual(json.loads(out2)["error"], "key_exists")
         self.assertEqual(key_path.read_text(encoding="ascii").strip(), raw)
 
+    def test_spool_key_status_disabled_and_human_output(self):
+        code, out, err = self.run_app(["--home", str(self.home), "spool-key", "status", "--json"])
+        self.assertEqual(code, 0, out + err)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["state"], "disabled")
+        self.assertFalse(data["file"]["configured"])
+        self.assertIsNone(data["file"]["path"])
+        self.assertFalse(data["file"]["valid"])
+        code, out, _ = self.run_app(["--home", str(self.home), "spool-key", "status"])
+        self.assertEqual(code, 0)
+        self.assertIn("spool key: disabled", out)
+        self.assertIn("state: disabled", out)
+
+    def test_spool_key_status_valid_key_never_prints_key(self):
+        from niura_gmail.spool_crypto import load_key
+
+        key_path = Path(self.tmpdir) / "status.key"
+        code, _, _ = self.run_app(["--home", str(self.home), "spool-key", "init", "--path", str(key_path)])
+        self.assertEqual(code, 0)
+        raw = key_path.read_text(encoding="ascii").strip()
+        self.assertEqual(len(load_key(key_path)), 32)
+        env = dict(self.env)
+        env["NIURA_SPOOL_KEY_FILE"] = str(key_path)
+        with mock.patch.dict(os.environ, env, clear=False):
+            code, out, err = self.run_app(["--home", str(self.home), "spool-key", "status", "--json"])
+        self.assertEqual(code, 0, out + err)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["state"], "enabled")
+        self.assertTrue(data["daemon"]["spool_encrypted"])
+        self.assertEqual(data["file"]["path"], str(key_path.resolve()))
+        self.assertTrue(data["file"]["exists"])
+        self.assertTrue(data["file"]["valid"])
+        self.assertTrue(data["file"]["mode_ok"])
+        self.assertEqual(data["file"]["key_bytes"], 32)
+        self.assertEqual(data["file"]["mode"], "0o600")
+        self.assertNotIn(raw, out)
+        with mock.patch.dict(os.environ, env, clear=False):
+            code, out, _ = self.run_app(["--home", str(self.home), "spool-key", "status"])
+        self.assertEqual(code, 0)
+        self.assertIn("state: enabled", out)
+        self.assertNotIn(raw, out)
+
+    def test_spool_key_status_invalid_key_reports_error(self):
+        bad = Path(self.tmpdir) / "bad.key"
+        bad.write_text("short\n", encoding="ascii")
+        os.chmod(bad, 0o600)
+        env = dict(self.env)
+        env["NIURA_SPOOL_KEY_FILE"] = str(bad)
+        with mock.patch.dict(os.environ, env, clear=False):
+            code, out, err = self.run_app(["--home", str(self.home), "spool-key", "status", "--json"])
+        self.assertEqual(code, 1, out + err)
+        data = json.loads(out)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["state"], "invalid")
+        self.assertTrue(data["file"]["exists"])
+        self.assertFalse(data["file"]["valid"])
+        self.assertIn("error", data["file"])
+        missing = Path(self.tmpdir) / "missing.key"
+        env["NIURA_SPOOL_KEY_FILE"] = str(missing)
+        with mock.patch.dict(os.environ, env, clear=False):
+            code, out, _ = self.run_app(["--home", str(self.home), "spool-key", "status", "--json"])
+        self.assertEqual(code, 1)
+        data = json.loads(out)
+        self.assertEqual(data["state"], "invalid")
+        self.assertEqual(data["file"]["error"], "key_file_missing")
+
     def test_spool_key_init_default_path_and_human_output(self):
         self.home.mkdir(parents=True, exist_ok=True)
         code, out, err = self.run_app(["--home", str(self.home), "spool-key", "init"])
