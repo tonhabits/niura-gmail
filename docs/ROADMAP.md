@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.86.0 — desktop header pending + draining status (2027-01-03)
+
+- Produk utama (desktop app): subtitle header `_header_subtitle` menambah `· pending N` bila `health.pending > 0` dan `· draining` bila `health.draining` true (dari `/healthz`); baris normal/offline tidak berubah; tes desktop diperluas (total 296); docs APP/USER-GUIDE/QUALITY.
+
 ### v1.85.0 — release smoke linux_cli_brief_e2e (2027-01-03)
 
 - Produk utama (bukti rilis end-to-end): check baru `linux_cli_brief_e2e` di `ops/release_smoke.py` — daemon segar dari arsip (mock, tick 1 dtk), tunggu `worker.last_tick_duration_s` non-null, `bin/niura-gmail-ctl --url ... status --brief --fail-on-alert` dan `uptime --brief --fail-on-alert` → rc 0, satu baris memuat `version=1.85.0`, `spool_encrypted=false`, `draining=false`, `alerts=none`, `last_tick_duration_s=0.002`/`0.001`; daemon exit 0 tanpa traceback; total 18 check smoke; docs OPERATIONS/QUALITY.
