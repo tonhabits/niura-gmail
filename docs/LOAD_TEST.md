@@ -80,6 +80,27 @@ mode plaintext, tetapi memadai untuk kuota consumer 480 email/hari; untuk burst
 tinggi dengan enkripsi, optimasi AES pure-Python atau batch flush bisa jadi
 pekerjaan lanjutan.
 
+### Optimasi v1.67.0 (T-table AES + cache key schedule)
+
+`niura_gmail/spool_crypto.py` kini memakai T-table 32-bit untuk AES-256-CTR,
+jalur word-level untuk blok penuh, serta `lru_cache` untuk round key schedule
+dan derived keys. Format `NIURAENC1` tidak berubah — ciphertext byte-identik
+dengan v1.57–v1.66 (dikunci oleh tes vektor referensi SHA-256 + vektor
+FIPS-197). Hasil ukur ulang:
+
+| Metrik (300 event, burst 50, `--spool-key`) | v1.66.0 | v1.67.0 |
+| --- | --- | --- |
+| Micro encrypt 600 B (100×) | 20,97 ms/op | **5,94 ms/op** (~3,5×) |
+| Micro decrypt 600 B (100×) | 24,90 ms/op | **6,01 ms/op** (~4,1×) |
+| Burst 50 wall | 5,09 dtk | **3,00 dtk** |
+| Enqueue p50 / p95 / max | 1.098,7 / 2.488,7 / 4.385,6 ms | **795,1 / 1.592,8 / 1.611,0 ms** |
+| Total skenario | ~63 dtk | **~44 dtk** |
+
+Hasil v1.67.0: burst 50/50 HTTP 202, fase 2 250/250 HTTP 202 (kini tercatat di
+`phase2.http_codes`), 300 sent / 0 failed / 0 deferred, spool 0,
+`encryption.pass=true`, `zdr.pass=true`. Sisa latensi enqueue didominasi fsync
+spool + commit SQLite per event (durabilitas yang disengaja), bukan lagi AES.
+
 ## Batas yang jujur
 
 - Transport `mock` mengukur antrean/kuota/digest/ZDR, bukan latensi jaringan Google.

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.67.0] - 2027-01-02
+
+### Changed
+
+- Produk utama (performa ZDR P1): `niura_gmail/spool_crypto.py` dioptimalkan tanpa mengubah format `NIURAENC1` — AES-256-CTR kini memakai T-table 32-bit (`_TE0.._TE3`) + jalur word-level untuk blok penuh, round key schedule (`_expand_key`) dan derived keys (`_derive_keys`) di-cache `lru_cache`, dan jadwal kata per `enc_key` (`_words_for_enc_key`) dihitung sekali per kunci. Ciphertext **byte-identik** dengan v1.57–v1.66 (vektor referensi SHA-256 untuk 5 payload/kategori + vektor FIPS-197 tetap PASS), sehingga file spool `.enc` lama tetap terbaca.
+- Benchmark micro (600 B, 100 iterasi): encrypt 20,97 → **5,94 ms/op** (~3,5×), decrypt 24,90 → **6,01 ms/op** (~4,1×). Load test terenkripsi 300 event/burst 50 (`--spool-key`): burst wall 5,09 → **3,00 dtk**, p50 1.098,7 → **795,1 ms**, p95 2.488,7 → **1.592,8 ms**, max 4.385,6 → **1.611,0 ms**; 50/50 + 250/250 HTTP 202, 300 sent / 0 failed / 0 deferred, spool 0, `encryption.pass=true`, `zdr.pass=true`.
+- `ops/load_test.py`: mencatat `phase2.http_codes` agar kegagalan enqueue fase 2 terlihat di report (bukan diasumsikan sukses); tes baru `test_ciphertext_format_compatible_reference_vectors` (total 249).
+- Docs: `docs/LOAD_TEST.md`, `docs/ZDR.md`, `docs/QUALITY.md` (Q7 + evidence log), README, ROADMAP.
+
 ## [1.66.0] - 2027-01-02
 
 ### Added

@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.67.0 — spool crypto performance (T-table AES + key schedule cache) (2027-01-02)
+
+- Produk utama: `spool_crypto.py` AES-256-CTR T-table + word-level + `lru_cache` round keys/derived keys; ciphertext byte-identik (vektor referensi SHA-256 + FIPS-197 PASS); micro encrypt 20,97→5,94 ms/op, decrypt 24,90→6,01 ms/op; load test terenkripsi 300/50: burst wall 5,09→3,00 dtk, p50 1098,7→795,1 ms, p95 2488,7→1592,8 ms, max 4385,6→1611,0 ms, 300/300 202, sent 300, spool 0, ZDR pass; `load_test.py phase2.http_codes`; tes 249; docs LOAD_TEST/ZDR/QUALITY/README.
+
 ### v1.66.0 — encrypted load test with NIURA_SPOOL_KEY_FILE (2027-01-02)
 
 - Produk utama: `ops/load_test.py --spool-key` (kunci 0600 terisolasi) + report `encryption {configured, spool_encrypted, spool_extensions, spool_magic_ok, pass}`; `zdr.pass` menuntut `spool_encrypted=true` + sisa `.enc` magic `NIURAENC1`; bukti 300 event/burst 50: 50/50 202, 300 sent, 0 failed/deferred, spool 0, ZDR pass, marker bersih; catatan CPU AES pure-Python jujur; docs LOAD_TEST/ZDR/OPERATIONS/QUALITY/README.

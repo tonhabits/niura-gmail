@@ -114,7 +114,10 @@ jelas karena `status` memakai `Config.load(validate_spool_key=False)`.
 - Bukti beban terenkripsi (v1.66.0): `ops/load_test.py --spool-key` (300 event,
   burst 50) → `encryption.pass=true`, `zdr.pass=true`, `spool_encrypted=true`,
   300 sent / 0 failed / 0 deferred, spool 0, marker bersih di audit/DB/log;
-  biaya CPU AES pure-Python dicatat di `docs/LOAD_TEST.md`.
+  biaya CPU AES pure-Python dicatat di `docs/LOAD_TEST.md`. v1.67.0
+  mengoptimalkan AES-256-CTR (T-table + cache key schedule) tanpa mengubah
+  format `NIURAENC1` — ciphertext byte-identik, encrypt/decrypt ~3,5–4,1× lebih
+  cepat (micro 600 B: 20,97→5,94 ms / 24,90→6,01 ms; burst 50 wall 5,09→3,00 dtk).
 - Bukti tamper dari arsip rilis (v1.64.0): `ops/release_smoke.py`
   `linux_encrypted_spool_tamper_e2e` — 2 event terenkripsi, 1 file `.enc`
   di-tamper 1 byte, restart transport `mock` → tepat 1 event `failed`

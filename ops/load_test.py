@@ -186,6 +186,7 @@ def scenario(args):
         total_enqueued = burst_n
         remaining = args.events - burst_n
         chunk = 100
+        phase2_codes = {}
         while remaining > 0:
             n = min(chunk, remaining)
             batch = [event_payload(total_enqueued + j, MARKER) for j in range(n)]
@@ -195,7 +196,8 @@ def scenario(args):
                 except Exception:
                     return 0
             with ThreadPoolExecutor(max_workers=args.concurrency) as ex:
-                list(ex.map(_post2, batch))
+                for code in ex.map(_post2, batch):
+                    phase2_codes[str(code)] = phase2_codes.get(str(code), 0) + 1
             total_enqueued += n
             remaining -= n
             # backpressure: tunggu antrean turun sebelum chunk berikutnya
@@ -214,6 +216,7 @@ def scenario(args):
                     time.sleep(0.2)
 
         st, before, _ = http(base + "/v1/status")
+        report["phase2"] = {"http_codes": phase2_codes}
         report["after_enqueue"] = {
             "queue": before.get("queue", {}).get("by_status"),
             "spool_files": before.get("spool_files"),

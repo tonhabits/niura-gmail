@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from functools import lru_cache
 from pathlib import Path
 from typing import Tuple
 
@@ -46,7 +47,8 @@ def _xtime(value: int) -> int:
     return ((value << 1) ^ 0x1B) & 0xFF if value & 0x80 else (value << 1) & 0xFF
 
 
-def _expand_key(key: bytes) -> list[bytes]:
+@lru_cache(maxsize=64)
+def _expand_key(key: bytes) -> Tuple[bytes, ...]:
     words = [list(key[i : i + 4]) for i in range(0, 32, 4)]
     for i in range(8, 60):
         temp = list(words[i - 1])
@@ -57,51 +59,100 @@ def _expand_key(key: bytes) -> list[bytes]:
         elif i % 8 == 4:
             temp = [SBOX[b] for b in temp]
         words.append([words[i - 8][j] ^ temp[j] for j in range(4)])
-    return [bytes(sum(words[r * 4 : (r + 1) * 4], [])) for r in range(15)]
+    return tuple(bytes(sum(words[r * 4 : (r + 1) * 4], [])) for r in range(15))
+
+
+def _build_tables() -> Tuple[Tuple[int, ...], Tuple[int, ...], Tuple[int, ...], Tuple[int, ...]]:
+    te0 = []
+    te1 = []
+    te2 = []
+    te3 = []
+    for x in range(256):
+        s = SBOX[x]
+        s2 = _xtime(s)
+        s3 = s2 ^ s
+        w = (s2 << 24) | (s << 16) | (s << 8) | s3
+        te0.append(w)
+        te1.append(((w >> 8) | (w << 24)) & 0xFFFFFFFF)
+        te2.append(((w >> 16) | (w << 16)) & 0xFFFFFFFF)
+        te3.append(((w >> 24) | (w << 8)) & 0xFFFFFFFF)
+    return tuple(te0), tuple(te1), tuple(te2), tuple(te3)
+
+
+_TE0, _TE1, _TE2, _TE3 = _build_tables()
+
+
+def _round_words(round_keys) -> Tuple[int, ...]:
+    words = []
+    for rk in round_keys:
+        words.extend(int.from_bytes(rk[i : i + 4], "big") for i in range(0, 16, 4))
+    return tuple(words)
+
+
+@lru_cache(maxsize=64)
+def _words_for_enc_key(enc_key: bytes) -> Tuple[int, ...]:
+    return _round_words(_expand_key(enc_key))
+
+
+def _encrypt_words(s0: int, s1: int, s2: int, s3: int, rk: Tuple[int, ...]) -> Tuple[int, int, int, int]:
+    te0 = _TE0
+    te1 = _TE1
+    te2 = _TE2
+    te3 = _TE3
+    s0 ^= rk[0]
+    s1 ^= rk[1]
+    s2 ^= rk[2]
+    s3 ^= rk[3]
+    for r in range(1, 14):
+        o = r * 4
+        t0 = te0[s0 >> 24] ^ te1[(s1 >> 16) & 0xFF] ^ te2[(s2 >> 8) & 0xFF] ^ te3[s3 & 0xFF] ^ rk[o]
+        t1 = te0[s1 >> 24] ^ te1[(s2 >> 16) & 0xFF] ^ te2[(s3 >> 8) & 0xFF] ^ te3[s0 & 0xFF] ^ rk[o + 1]
+        t2 = te0[s2 >> 24] ^ te1[(s3 >> 16) & 0xFF] ^ te2[(s0 >> 8) & 0xFF] ^ te3[s1 & 0xFF] ^ rk[o + 2]
+        t3 = te0[s3 >> 24] ^ te1[(s0 >> 16) & 0xFF] ^ te2[(s1 >> 8) & 0xFF] ^ te3[s2 & 0xFF] ^ rk[o + 3]
+        s0, s1, s2, s3 = t0, t1, t2, t3
+    o = 56
+    sb = SBOX
+    t0 = (sb[s0 >> 24] << 24 | sb[(s1 >> 16) & 0xFF] << 16 | sb[(s2 >> 8) & 0xFF] << 8 | sb[s3 & 0xFF]) ^ rk[o]
+    t1 = (sb[s1 >> 24] << 24 | sb[(s2 >> 16) & 0xFF] << 16 | sb[(s3 >> 8) & 0xFF] << 8 | sb[s0 & 0xFF]) ^ rk[o + 1]
+    t2 = (sb[s2 >> 24] << 24 | sb[(s3 >> 16) & 0xFF] << 16 | sb[(s0 >> 8) & 0xFF] << 8 | sb[s1 & 0xFF]) ^ rk[o + 2]
+    t3 = (sb[s3 >> 24] << 24 | sb[(s0 >> 16) & 0xFF] << 16 | sb[(s1 >> 8) & 0xFF] << 8 | sb[s2 & 0xFF]) ^ rk[o + 3]
+    return t0, t1, t2, t3
 
 
 def aes256_encrypt_block(block: bytes, round_keys: list[bytes]) -> bytes:
     if len(block) != 16:
         raise ValueError("AES block must be 16 bytes")
-    s = [block[i] ^ round_keys[0][i] for i in range(16)]
-    for r in range(1, 15):
-        s = [SBOX[b] for b in s]
-        s = [
-            s[0], s[5], s[10], s[15],
-            s[4], s[9], s[14], s[3],
-            s[8], s[13], s[2], s[7],
-            s[12], s[1], s[6], s[11],
-        ]
-        if r != 14:
-            mixed = []
-            for c in range(4):
-                a0, a1, a2, a3 = s[4 * c : 4 * c + 4]
-                t = a0 ^ a1 ^ a2 ^ a3
-                mixed.extend(
-                    [
-                        a0 ^ t ^ _xtime(a0 ^ a1),
-                        a1 ^ t ^ _xtime(a1 ^ a2),
-                        a2 ^ t ^ _xtime(a2 ^ a3),
-                        a3 ^ t ^ _xtime(a3 ^ a0),
-                    ]
-                )
-            s = mixed
-        rk = round_keys[r]
-        s = [s[i] ^ rk[i] for i in range(16)]
-    return bytes(s)
+    rk = _round_words(round_keys)
+    t0, t1, t2, t3 = _encrypt_words(
+        int.from_bytes(block[0:4], "big"),
+        int.from_bytes(block[4:8], "big"),
+        int.from_bytes(block[8:12], "big"),
+        int.from_bytes(block[12:16], "big"),
+        rk,
+    )
+    return b"".join(w.to_bytes(4, "big") for w in (t0, t1, t2, t3))
 
 
 def _ctr_xor(data: bytes, key: bytes, nonce: bytes) -> bytes:
-    round_keys = _expand_key(key)
+    rk = _words_for_enc_key(key)
+    n0 = int.from_bytes(nonce[0:4], "big")
+    n1 = int.from_bytes(nonce[4:8], "big")
+    n2 = int.from_bytes(nonce[8:12], "big")
     out = bytearray(len(data))
     counter = 1
-    for offset in range(0, len(data), 16):
-        block = nonce + counter.to_bytes(4, "big")
-        keystream = aes256_encrypt_block(block, round_keys)
-        chunk = data[offset : offset + 16]
-        for i, byte in enumerate(chunk):
-            out[offset + i] = byte ^ keystream[i]
+    full = len(data) - (len(data) % 16)
+    for offset in range(0, full, 16):
+        w0, w1, w2, w3 = _encrypt_words(n0, n1, n2, counter, rk)
+        ks = (w0 << 96) | (w1 << 64) | (w2 << 32) | w3
+        chunk = int.from_bytes(data[offset : offset + 16], "big") ^ ks
+        out[offset : offset + 16] = chunk.to_bytes(16, "big")
         counter += 1
+    if full < len(data):
+        w0, w1, w2, w3 = _encrypt_words(n0, n1, n2, counter, rk)
+        ks_bytes = b"".join(w.to_bytes(4, "big") for w in (w0, w1, w2, w3))
+        tail = data[full:]
+        for i, byte in enumerate(tail):
+            out[full + i] = byte ^ ks_bytes[i]
     return bytes(out)
 
 
@@ -121,6 +172,7 @@ def load_key(path: Path) -> bytes:
     return raw
 
 
+@lru_cache(maxsize=64)
 def _derive_keys(master: bytes) -> Tuple[bytes, bytes]:
     enc_key = hmac.new(master, b"niura-spool-enc-v1", hashlib.sha256).digest()
     mac_key = hmac.new(master, b"niura-spool-mac-v1", hashlib.sha256).digest()
