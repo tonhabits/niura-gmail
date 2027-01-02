@@ -232,9 +232,12 @@ def _print_status_brief(status: Dict[str, Any]) -> None:
     alerts = [a.get("code") for a in (status.get("alerts") or []) if isinstance(a, dict)]
     tick_age = worker.get("tick_age_s")
     inbound_age = inbound.get("last_poll_age_s")
+    last_tick = worker.get("last_tick_duration_s")
+    draining = status.get("draining") if status.get("draining") is not None else worker.get("draining")
     print(
         "version=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s quota_profile=%s quota_day=%s alerts=%s "
-        "worker_errors=%s worker_stalled=%s tick_age_s=%s inbound_errors=%s inbound_age_s=%s spool_encrypted=%s"
+        "worker_errors=%s worker_stalled=%s tick_age_s=%s inbound_errors=%s inbound_age_s=%s spool_encrypted=%s "
+        "draining=%s last_tick_duration_s=%s"
         % (
             status.get("version", "?"),
             status.get("transport", "?"),
@@ -252,6 +255,8 @@ def _print_status_brief(status: Dict[str, Any]) -> None:
             inbound.get("last_poll_errors", 0),
             "%.3f" % inbound_age if isinstance(inbound_age, (int, float)) else "-",
             "true" if status.get("spool_encrypted") else "false",
+            "true" if draining else "false",
+            "%.3f" % last_tick if isinstance(last_tick, (int, float)) and not isinstance(last_tick, bool) else "-",
         )
     )
 
@@ -306,9 +311,11 @@ def _print_uptime_brief(uptime: Dict[str, Any]) -> None:
     worker = uptime.get("worker") or {}
     alerts = uptime.get("alerts") or []
     tick_age = worker.get("tick_age_s")
+    last_tick = worker.get("last_tick_duration_s")
+    draining = uptime.get("draining") if uptime.get("draining") is not None else worker.get("draining")
     print(
         "version=%s uptime_s=%s transport=%s transport_ready=%s pending=%s failed=%s quota=%s/%s quota_profile=%s quota_day=%s "
-        "alerts=%s worker_errors=%s worker_stalled=%s tick_age_s=%s spool_encrypted=%s"
+        "alerts=%s worker_errors=%s worker_stalled=%s tick_age_s=%s spool_encrypted=%s draining=%s last_tick_duration_s=%s"
         % (
             uptime.get("version", "?"),
             uptime.get("uptime_s", "?"),
@@ -325,6 +332,8 @@ def _print_uptime_brief(uptime: Dict[str, Any]) -> None:
             "true" if worker.get("stalled") else "false",
             "%.3f" % tick_age if isinstance(tick_age, (int, float)) else "-",
             "true" if uptime.get("spool_encrypted") else "false",
+            "true" if draining else "false",
+            "%.3f" % last_tick if isinstance(last_tick, (int, float)) and not isinstance(last_tick, bool) else "-",
         )
     )
 

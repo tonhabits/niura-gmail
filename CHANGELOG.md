@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.83.0] - 2027-01-03
+
+### Added
+
+- Produk utama (observabilitas CLI operator): `niura-gmail-ctl status --brief` dan `uptime --brief` (HTTP maupun `--direct`) kini menampilkan `draining=false|true` dan `last_tick_duration_s=<x.xxx>` (atau `-` bila belum ada tick) di akhir baris ringkasan — sumber `worker.draining`/`worker.last_tick_duration_s` dari `/v1/status`/`/v1/uptime` (fallback ke `draining` top-level bila ada). Operator bisa melihat status graceful-drain dan durasi tick terakhir langsung dari satu baris brief.
+- Tes: 296 stdlib tests (tes brief diperluas: `draining=false` + `last_tick_duration_s=` pada `status --brief`/`uptime --brief` nyata; kasus mock `draining=true` + `last_tick_duration_s=0.012` dan kasus tanpa tick `last_tick_duration_s=-`).
+- Docs: QUALITY (Q4 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.82.1] - 2027-01-03
 
 ### Fixed
