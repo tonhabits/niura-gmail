@@ -101,6 +101,11 @@ menolak menimpa file yang sudah ada (`error=key_exists`, exit 1).
   enabled, lalu restart transport `mock` → terkirim, spool kosong, audit bersih.
   `ops/resilience_test.py` skenario E menambah bukti tamper → `failed`
   `spool_decrypt_failed` + shred dengan sisa antrean tetap terkirim.
+- Bukti tamper dari arsip rilis (v1.64.0): `ops/release_smoke.py`
+  `linux_encrypted_spool_tamper_e2e` — 2 event terenkripsi, 1 file `.enc`
+  di-tamper 1 byte, restart transport `mock` → tepat 1 event `failed`
+  `spool_decrypt_failed` + file di-shred, 1 event terkirim, spool kosong,
+  `spool_encrypted=true`, audit bebas marker, SIGTERM rc 0 tanpa traceback.
 
 ## Cara verifikasi (audit mandiri)
 

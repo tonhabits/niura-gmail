@@ -19,6 +19,11 @@ python3 ops/resilience_test.py --json   # JSON lengkap
 | D — kuota habis + restart | `NIURA_DAILY_LIMIT=1`, 3 event → 1 email terkirim (batching/digest bisa membawa 1–2 event), sisanya deferred; restart | **PASS** — kuota email terpakai ≤ 1, total 3 event utuh, status antrean identik sebelum/sesudah restart |
 | E — spool terenkripsi + tamper (v1.61.0) | `NIURA_SPOOL_KEY_FILE` 0600, transport `none`: 3 event → 3 file `.enc` ciphertext tanpa marker; 1 file di-tamper 1 byte; restart transport `mock` | **PASS** — 1 event `failed` `last_error=spool_decrypt_failed` + file di-shred, 2 event terkirim, spool 0 file, audit bebas plaintext |
 
+Bukti tamper yang sama juga dijalankan dari arsip rilis sejak v1.64.0:
+`ops/release_smoke.py` check `linux_encrypted_spool_tamper_e2e` pada daemon
+hasil ekstraksi (2 event `.enc` → tamper 1 byte → 1 `failed`
+`spool_decrypt_failed` + shred, 1 `sent`, spool kosong, audit bersih).
+
 ## Pelajaran operasional
 
 - Event yang sudah di-`deferred` (mis. karena kuota/transport error) disimpan di

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.64.0] - 2027-01-02
+
+### Added
+
+- Produk utama (bukti ZDR P1 tamper dari arsip rilis): `ops/release_smoke.py` menambah check **`linux_encrypted_spool_tamper_e2e`** pada daemon hasil ekstraksi arsip (home + kunci `tamper.key` 0600 terisolasi): enqueue 2 event bertanda `TAMPER-E2E-MARKER-<versi>-A/B` saat transport `none` → 2 file `.enc` magic `NIURAENC1` ciphertext tanpa marker; stop → **tamper 1 byte** pada satu file → restart transport `mock` dengan kunci sama → tepat 1 event `failed` `last_error=spool_decrypt_failed` (file di-shred), 1 event `sent`, `spool_files=0`, `/v1/status spool_encrypted=true`, spool kosong, `audit.log` bebas marker, SIGTERM rc 0 dan log tanpa traceback.
+- Docs: `docs/ZDR.md`, `docs/OPERATIONS.md`, `docs/RESILIENCE.md`, `docs/QUALITY.md` (Q7 + evidence log), README, ROADMAP diperbarui. Tes stdlib tetap 245 (skrip ops diuji lewat CI `ops-checks` + Release).
+
 ## [1.63.0] - 2027-01-02
 
 ### Added
