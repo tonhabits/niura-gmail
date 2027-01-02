@@ -111,6 +111,10 @@ jelas karena `status` memakai `Config.load(validate_spool_key=False)`.
   enabled, lalu restart transport `mock` → terkirim, spool kosong, audit bersih.
   `ops/resilience_test.py` skenario E menambah bukti tamper → `failed`
   `spool_decrypt_failed` + shred dengan sisa antrean tetap terkirim.
+- Bukti beban terenkripsi (v1.66.0): `ops/load_test.py --spool-key` (300 event,
+  burst 50) → `encryption.pass=true`, `zdr.pass=true`, `spool_encrypted=true`,
+  300 sent / 0 failed / 0 deferred, spool 0, marker bersih di audit/DB/log;
+  biaya CPU AES pure-Python dicatat di `docs/LOAD_TEST.md`.
 - Bukti tamper dari arsip rilis (v1.64.0): `ops/release_smoke.py`
   `linux_encrypted_spool_tamper_e2e` — 2 event terenkripsi, 1 file `.enc`
   di-tamper 1 byte, restart transport `mock` → tepat 1 event `failed`

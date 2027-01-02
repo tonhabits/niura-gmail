@@ -56,6 +56,30 @@ latensi variatif). `202 Accepted` untuk 100/100 event di ketiga skenario; 0 gaga
 event/email, rasio penghematan 87,4%), 0 gagal/tertunda; enqueue p50 7 ms, p95 92,5 ms;
 flush p95 53,8 dtk (digerus oleh worker); spool setelah selesai 0 file.
 
+## Encrypted spool load test (v1.66.0)
+
+```bash
+python3 ops/load_test.py --events 300 --burst 50 --spool-key --port 8798 --out /tmp/lt-enc.json
+```
+
+`--spool-key` membuat file kunci `0600` (64 hex) di home sementara dan menjalankan
+daemon dengan `NIURA_SPOOL_KEY_FILE` — kunci produksi tidak disentuh. Report JSON
+memuat `config.spool_key` dan objek `encryption` (`configured`, `spool_encrypted`,
+`spool_extensions`, `spool_magic_ok`, `pass`); `zdr.pass` menuntut
+`spool_encrypted=true`, semua sisa spool berakhiran `.enc` dengan magic
+`NIURAENC1`, serta marker konten tetap tidak ada di `audit.log`, `queue.db`,
+maupun daemon log.
+
+Hasil terukur (instabox, 2027-01-02, v1.66.0, 300 event, burst 50, transport `mock`):
+burst 50/50 HTTP `202`; antrean akhir `sent=300 failed=0 deferred=0`; spool 0 file;
+`encryption {configured:true, spool_encrypted:true, pass:true}`; `zdr.pass=true`
+(marker bersih di audit/DB/log). Biaya CPU enkripsi AES-256-CTR + HMAC-SHA256
+pure-Python terlihat jujur: burst 50 wall **5,09 dtk** (p50 1.098,7 ms, p95
+2.488,7 ms, max 4.385,6 ms) dan total skenario ~63 dtk — jauh lebih lambat dari
+mode plaintext, tetapi memadai untuk kuota consumer 480 email/hari; untuk burst
+tinggi dengan enkripsi, optimasi AES pure-Python atau batch flush bisa jadi
+pekerjaan lanjutan.
+
 ## Batas yang jujur
 
 - Transport `mock` mengukur antrean/kuota/digest/ZDR, bukan latensi jaringan Google.
