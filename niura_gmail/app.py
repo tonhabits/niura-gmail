@@ -857,8 +857,100 @@ def cmd_spool(args: argparse.Namespace, config: Config) -> int:
     return 0
 
 
+def _spool_key_status(args: argparse.Namespace, config: Config) -> int:
+    home = Path(config.home).expanduser()
+    configured = (config.spool_key_file or "").strip()
+    file_info: Dict[str, Any] = {"configured": bool(configured), "path": None, "exists": False, "valid": False}
+    if configured:
+        path = Path(configured).expanduser().resolve()
+        file_info["path"] = str(path)
+        if path.exists():
+            st = path.stat()
+            file_info.update({"exists": True, "mode": oct(stat.S_IMODE(st.st_mode)), "bytes": st.st_size})
+            try:
+                from .spool_crypto import load_key
+
+                key = load_key(path)
+                file_info["valid"] = True
+                file_info["key_bytes"] = len(key)
+                file_info["mode_ok"] = stat.S_IMODE(st.st_mode) == 0o600
+            except ValueError as exc:
+                file_info["error"] = str(exc)
+        else:
+            file_info["error"] = "key_file_missing"
+    daemon_info: Dict[str, Any] = {"reachable": False}
+    status_res = _http(config, "GET", "/v1/status", timeout=3.0)
+    if status_res is not None and status_res.get("ok"):
+        daemon_info = {
+            "reachable": True,
+            "version": status_res.get("version"),
+            "transport": status_res.get("transport"),
+            "spool_encrypted": status_res.get("spool_encrypted"),
+        }
+    elif file_info.get("valid") or not configured:
+        try:
+            svc = NiuraService(config)
+            direct = svc.status()
+            daemon_info = {
+                "reachable": False,
+                "source": "direct",
+                "version": direct.get("version"),
+                "spool_encrypted": direct.get("spool_encrypted"),
+            }
+        except Exception as exc:
+            daemon_info["error"] = type(exc).__name__
+    if not configured:
+        state = "disabled"
+    elif not file_info["valid"]:
+        state = "invalid"
+    elif daemon_info.get("spool_encrypted") is True:
+        state = "enabled"
+    else:
+        state = "configured_not_active"
+    ok = state != "invalid"
+    result = {
+        "ok": ok,
+        "action": "spool_key_status",
+        "state": state,
+        "home": str(home),
+        "file": file_info,
+        "daemon": daemon_info,
+    }
+    if getattr(args, "json", False):
+        _print(result)
+        return 0 if ok else 1
+    if not configured:
+        print("spool key: disabled (NIURA_SPOOL_KEY_FILE not set; plaintext spool 0600)")
+    elif not file_info["exists"]:
+        print("spool key: MISSING at %s" % file_info["path"])
+    elif not file_info["valid"]:
+        print("spool key: INVALID at %s (%s)" % (file_info["path"], file_info.get("error", "unknown")))
+    else:
+        print(
+            "spool key: %s (mode %s, %d bytes, valid%s)"
+            % (file_info["path"], file_info.get("mode"), file_info.get("bytes", 0), "" if file_info.get("mode_ok") else ", WARNING mode is not 0600")
+        )
+    if daemon_info.get("reachable"):
+        print(
+            "daemon: reachable version=%s spool_encrypted=%s"
+            % (daemon_info.get("version"), "true" if daemon_info.get("spool_encrypted") else "false")
+        )
+    elif "spool_encrypted" in daemon_info:
+        print(
+            "daemon: unreachable (direct read) spool_encrypted=%s"
+            % ("true" if daemon_info.get("spool_encrypted") else "false")
+        )
+    else:
+        print("daemon: unreachable")
+    print("state: %s" % state)
+    return 0 if ok else 1
+
+
 def cmd_spool_key(args: argparse.Namespace, config: Config) -> int:
-    if getattr(args, "spool_key_action", "") != "init":
+    action = getattr(args, "spool_key_action", "")
+    if action == "status":
+        return _spool_key_status(args, config)
+    if action != "init":
         _print({"ok": False, "error": "unknown_spool_key_action"})
         return 2
     home = Path(config.home).expanduser()
@@ -1007,6 +1099,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ski = sk_sub.add_parser("init", help="generate a new 0600 spool key (never overwrites)")
     p_ski.add_argument("--path", default=None, help="key file path (default $NIURA_HOME/spool.key)")
     p_ski.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    p_sks = sk_sub.add_parser("status", help="show key file + daemon encryption state (never prints the key)")
+    p_sks.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
     p_spool = sub.add_parser("spool", help="inspect or purge the ZDR spool")
     spool_sub = p_spool.add_subparsers(dest="spool_action", required=True)
@@ -1076,8 +1170,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     if getattr(args, "command", "") == "profiles":
         return _cmd_profiles(args)
+    spool_key_status = getattr(args, "command", "") == "spool-key" and getattr(args, "spool_key_action", "") == "status"
     try:
-        config = Config.load(home=args.home, env=env_for_profile(getattr(args, "profile", None)))
+        config = Config.load(
+            home=args.home,
+            env=env_for_profile(getattr(args, "profile", None)),
+            validate_spool_key=not spool_key_status,
+        )
     except ValueError as exc:
         print("config error: %s" % exc, file=sys.stderr)
         return 2

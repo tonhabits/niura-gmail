@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.65.0] - 2027-01-02
+
+### Added
+
+- Produk utama (ZDR operator tooling): `niura-gmail spool-key status [--json]` — melaporkan status kunci enkripsi spool **tanpa pernah mencetak isi kunci**: `state` (`disabled` bila `NIURA_SPOOL_KEY_FILE` kosong, `enabled` bila kunci valid dan daemon/direct report `spool_encrypted=true`, `configured_not_active` bila kunci valid tetapi belum aktif, `invalid` bila file hilang/rusak), detail `file` (`configured`, `path`, `exists`, `mode`, `bytes`, `valid`, `key_bytes`, `mode_ok`, `error`) dan `daemon` (`reachable`, `version`, `transport`, `spool_encrypted`, atau `source: direct` saat daemon HTTP tidak terjangkau). Exit 0 untuk `disabled`/`enabled`/`configured_not_active`, exit 1 untuk `invalid`; output manusia menampilkan `spool key:`, `daemon:`, `state:`.
+- `Config.load(..., validate_spool_key=False)` + `validate(validate_spool_key=...)` agar `spool-key status` tetap bisa melaporkan kunci yang hilang/rusak dengan jelas (perintah lain tetap memvalidasi kunci seperti sebelumnya dan gagal `config error`).
+- Tes: 248 stdlib tests (baru 3 tes `SpoolKeyTests`: status disabled + output manusia; status kunci valid → `enabled`/`configured_not_active`, mode 0600, `key_bytes=32`, kunci tidak muncul di output; status kunci invalid/missing → rc 1 `state=invalid` + `error`).
+- Docs: `docs/ZDR.md`, `docs/USER-GUIDE.md`, `docs/APP.md`, `docs/OPERATIONS.md`, `docs/QUALITY.md` (Q7 + evidence log), `docs/INSIGHTS.md`, README, ROADMAP.
+
 ## [1.64.0] - 2027-01-02
 
 ### Added

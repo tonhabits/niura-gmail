@@ -44,6 +44,7 @@ niura-gmail versions remove 1.1.0
 
 niura-gmail spool status
 niura-gmail spool-key init [--path FILE] [--json]  # create a new 0600 spool key (never overwrites)
+niura-gmail spool-key status [--json]  # key file + daemon spool_encrypted state (never prints the key)
 niura-gmail spool cleanup [--grace N]   # shred orphaned spool files older than grace
 niura-gmail spool purge       # shred all pending payloads (ZDR)
 
