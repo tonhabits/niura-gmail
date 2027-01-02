@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.60.0] - 2027-01-02
+
+### Added
+
+- Produk utama (onboarding Q13): `niura-gmail quickstart --desktop` membuka jendela native `niura-gmail-desktop` (proses detached: `start_new_session` di POSIX, `DETACHED_PROCESS|CREATE_NEW_PROCESS_GROUP` di Windows) setelah cek Python/home/daemon siap; tidak pernah mengirim sample card. JSON kini memuat objek `desktop` (`requested`, `available`, `launched`, `pid`, `command`, `error`); di Linux tanpa `DISPLAY`/`WAYLAND_DISPLAY` gagal jelas dengan `error=desktop_launch_failed`, `desktop.error=no_display`, exit code 1; output manusia menampilkan `desktop: launched pid=...` atau alasan kegagalan.
+- Tes: 241 stdlib tests (baru `test_quickstart_desktop_flag_launches_detached` + `test_quickstart_desktop_no_display_fails`).
+- Dokumentasi visual diperbarui ke v1.59.0: `docs/assets/panel.png` (logo + kartu ZDR dengan baris `at-rest encryption` badge `plaintext 0600`) dan `docs/assets/status-terminal.png` (`status/uptime/quota/doctor --brief` live v1.59.0 termasuk `spool_encrypted=false`); README caption + Guided quickstart + docs/APP.md/USER-GUIDE/QUALITY/ROADMAP diperbarui.
+
 ## [1.59.0] - 2027-01-02
 
 ### Added

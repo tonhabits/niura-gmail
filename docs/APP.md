@@ -22,7 +22,7 @@ Installed via `pip install .` the entrypoints are `niura-gmail`,
 ## App commands
 
 ```bash
-niura-gmail quickstart [--json] [--no-start] [--wait S]  # check setup, start daemon, print panel + ready sample card
+niura-gmail quickstart [--json] [--no-start] [--desktop] [--wait S]  # check setup, start daemon, print panel + sample card; --desktop opens the native window
 niura-gmail start [--host H] [--port P] [--transport T] [--wait S]
 niura-gmail stop
 niura-gmail restart
@@ -94,8 +94,13 @@ or settings.
 running, prints the panel URL and `niura-gmail-desktop` launcher, and prints a
 ready-to-send sample card (`niura-gmail-ctl enqueue ... --dedupe-key
 quickstart-hello` + `niura-gmail-ctl flush`). The sample is never sent
-automatically. `--json` returns structured checks/daemon/sample data;
+automatically. `--json` returns structured checks/daemon/desktop/sample data;
 `--no-start` skips daemon startup (useful for CI or inspecting a stopped home).
+`--desktop` launches `niura-gmail-desktop` detached once the checks pass
+(`start_new_session` on POSIX, `DETACHED_PROCESS` on Windows) and records
+`desktop: {requested, available, launched, pid, command, error}` in JSON;
+without `DISPLAY`/`WAYLAND_DISPLAY` on Linux it fails clearly with exit 1,
+`error=desktop_launch_failed` and `desktop.error=no_display`.
 
 ## Desktop app
 

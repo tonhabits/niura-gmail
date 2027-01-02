@@ -37,6 +37,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.60.0 — quickstart --desktop + visual refresh v1.59.0 (2027-01-02)
+
+- Produk utama (onboarding Q13): `niura-gmail quickstart --desktop` meluncurkan `niura-gmail-desktop` detached setelah setup/daemon siap (POSIX `start_new_session`, Windows `DETACHED_PROCESS`); JSON `desktop {requested, available, launched, pid, command, error}`; tanpa display di Linux → `desktop_launch_failed` / `no_display` exit 1; sample card tetap tidak pernah terkirim otomatis; 2 tes baru (total 241).
+- Visual: `docs/assets/panel.png` + `docs/assets/status-terminal.png` di-refresh dari produksi live v1.59.0 (at-rest encryption row, `spool_encrypted=false`); README + docs/APP/USER-GUIDE/QUALITY diperbarui.
+
 ### v1.0.0 — Gmail-native core (2026-12-30)
 
 - Python stdlib + SQLite WAL daemon (`niura-gmaild`) on `127.0.0.1:8790`.

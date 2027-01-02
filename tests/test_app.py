@@ -420,6 +420,39 @@ class AppDaemonLifecycleTests(AppCliTestBase):
             if started:
                 self.run_app(["--home", str(self.home), "stop"])
 
+    def test_quickstart_desktop_flag_launches_detached(self):
+        class FakeProc:
+            pid = 4242
+
+        with mock.patch.dict(os.environ, {"DISPLAY": ":99"}, clear=False):
+            with mock.patch("niura_gmail.app.subprocess.Popen", return_value=FakeProc()) as popen:
+                code, out, err = self.run_app(["--home", str(self.home), "quickstart", "--json", "--no-start", "--desktop"])
+        self.assertEqual(code, 0, out + err)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["desktop"]["requested"], True)
+        self.assertEqual(data["desktop"]["available"], True)
+        self.assertEqual(data["desktop"]["launched"], True)
+        self.assertEqual(data["desktop"]["pid"], 4242)
+        cmd = popen.call_args[0][0]
+        self.assertIn("-m", cmd)
+        self.assertIn("niura_gmail.desktop", cmd)
+        self.assertIn("--home", cmd)
+        self.assertIn(str(self.home), cmd)
+        self.assertTrue(popen.call_args[1].get("start_new_session") or os.name == "nt")
+
+    def test_quickstart_desktop_no_display_fails(self):
+        clean = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+        with mock.patch.dict(os.environ, clean, clear=True):
+            code, out, err = self.run_app(["--home", str(self.home), "quickstart", "--json", "--no-start", "--desktop"])
+        self.assertEqual(code, 1, out + err)
+        data = json.loads(out)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["error"], "desktop_launch_failed")
+        self.assertEqual(data["desktop"]["requested"], True)
+        self.assertFalse(data["desktop"]["launched"])
+        self.assertEqual(data["desktop"]["error"], "no_display")
+
     def test_quickstart_human_output_without_start(self):
         code, out, err = self.run_app(["--home", str(self.home), "quickstart", "--no-start"])
         self.assertEqual(code, 0, out + err)
