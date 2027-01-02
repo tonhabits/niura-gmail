@@ -221,6 +221,15 @@ HTML panel with no external assets:
   hint, a copy-ready `niura-gmail-ctl` / `niura-gmail` command, and a **Copy**
   button (`navigator.clipboard` with `execCommand` fallback). Banners are
   hidden when there are no alerts.
+- **First-run checklist** card (`#firstRunCard`) rendered from `/v1/status`:
+  1. Daemon up (`v<version> · home ok`), 2. Transport ready (shows
+  `niura-gmail oauth start --client-json client_secret.json` with Copy when not
+  ready), 3. Worker healthy (`tick age`, `last tick <last_tick_duration_s>s`;
+  copy-ready `niura-gmail-ctl doctor --brief --fail-on-warn`), 4. Spool
+  encryption (enabled, or optional plaintext 0600 with copy-ready
+  `niura-gmail spool-key init`), plus a copy-ready
+  `niura-gmail quickstart --desktop` row. Each actionable command has a **Copy**
+  button using the same `copyCmd` clipboard helper.
 
 ## Determinism contract
 

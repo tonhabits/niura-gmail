@@ -87,7 +87,10 @@ on Windows it uses `pythonw.exe` when available so no console window opens).
 Use `--json` for scripts or `--no-start` to skip starting.
 
 Open the local panel at <http://127.0.0.1:8790/panel> to see transport health,
-quota, queue, alerts, Gmail labels, ZDR spool, and recent metadata.
+quota, queue, alerts, Gmail labels, ZDR spool, and recent metadata. The
+**First-run checklist** card at the top tracks daemon, transport, worker and
+spool-encryption status and offers copy-ready commands (`quickstart --desktop`,
+`spool-key init`, `doctor --brief`, `oauth start`).
 
 ### Desktop app (no terminal)
 
