@@ -2,10 +2,13 @@
 
 One app to start/stop/status the daemon, connect Gmail via native OAuth,
 manage installed versions (install/switch/reinstall/rollback), inspect labels,
-manage the ZDR spool, open the local panel, and enqueue/flush/replay cards.
+manage the ZDR spool (and generate its optional encryption key), open the local
+panel, and enqueue/flush/replay cards.
 
-Determinism: no RNG anywhere; identifiers are SHA-256 derived, outputs are
-JSON with sorted keys, and version state is plain files under NIURA_HOME.
+Determinism: routing/IDs/outputs use no RNG (identifiers are SHA-256 derived,
+JSON has sorted keys, version state is plain files under NIURA_HOME); the only
+non-deterministic step is `spool-key init`, which generates a fresh encryption
+key with ssl.RAND_bytes.
 """
 from __future__ import annotations
 
@@ -16,6 +19,7 @@ import os
 import re
 import shutil
 import signal
+import ssl
 import stat
 import subprocess
 import sys
@@ -853,6 +857,74 @@ def cmd_spool(args: argparse.Namespace, config: Config) -> int:
     return 0
 
 
+def cmd_spool_key(args: argparse.Namespace, config: Config) -> int:
+    if getattr(args, "spool_key_action", "") != "init":
+        _print({"ok": False, "error": "unknown_spool_key_action"})
+        return 2
+    home = Path(config.home).expanduser()
+    target = Path(args.path).expanduser().resolve() if getattr(args, "path", None) else (home / "spool.key").resolve()
+    if os.path.lexists(str(target)):
+        _print(
+            {
+                "ok": False,
+                "error": "key_exists",
+                "path": str(target),
+                "message": "refusing to overwrite existing spool key; choose another --path or remove it explicitly",
+            }
+        )
+        return 1
+    created_parent = False
+    try:
+        if not target.parent.exists():
+            target.parent.mkdir(parents=True, mode=0o700)
+            created_parent = True
+            try:
+                os.chmod(target.parent, 0o700)
+            except OSError:
+                pass
+        key_hex = ssl.RAND_bytes(32).hex()
+        fd = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            os.write(fd, (key_hex + "\n").encode("ascii"))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.chmod(target, 0o600)
+        from .spool_crypto import load_key
+
+        load_key(target)
+    except FileExistsError:
+        _print({"ok": False, "error": "key_exists", "path": str(target)})
+        return 1
+    except Exception as exc:
+        _print({"ok": False, "error": "key_write_failed", "path": str(target), "message": type(exc).__name__})
+        return 1
+    mode = oct(stat.S_IMODE(os.stat(target).st_mode))
+    env_line = "NIURA_SPOOL_KEY_FILE=%s" % target
+    result = {
+        "ok": True,
+        "action": "spool_key_init",
+        "created": True,
+        "path": str(target),
+        "mode": mode,
+        "bytes": len(key_hex) + 1,
+        "parent_created": created_parent,
+        "env_line": env_line,
+        "next": [
+            "append env_line to %s (mode 0600)" % (home / "config.env"),
+            "niura-gmail restart --wait",
+            "niura-gmail-ctl doctor --brief",
+        ],
+    }
+    if getattr(args, "json", False):
+        _print(result)
+        return 0
+    print("created spool key: %s (mode %s)" % (target, mode))
+    print("add to config.env: %s" % env_line)
+    print("then: niura-gmail restart --wait && niura-gmail-ctl doctor --brief")
+    return 0
+
+
 def cmd_labels(args: argparse.Namespace, config: Config) -> int:
     result = _http(config, "GET", "/v1/labels", timeout=10.0)
     if result is not None:
@@ -929,6 +1001,12 @@ def build_parser() -> argparse.ArgumentParser:
     ver_sub.add_parser("rollback", help="rollback to previous version")
     p_vr = ver_sub.add_parser("remove", help="remove an installed version")
     p_vr.add_argument("version")
+
+    p_sk = sub.add_parser("spool-key", help="manage the optional ZDR spool encryption key")
+    sk_sub = p_sk.add_subparsers(dest="spool_key_action", required=True)
+    p_ski = sk_sub.add_parser("init", help="generate a new 0600 spool key (never overwrites)")
+    p_ski.add_argument("--path", default=None, help="key file path (default $NIURA_HOME/spool.key)")
+    p_ski.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
     p_spool = sub.add_parser("spool", help="inspect or purge the ZDR spool")
     spool_sub = p_spool.add_subparsers(dest="spool_action", required=True)
@@ -1015,6 +1093,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "oauth": cmd_oauth,
         "versions": cmd_versions,
         "spool": cmd_spool,
+        "spool-key": cmd_spool_key,
         "labels": cmd_labels,
     }
     return handlers[args.command](args, config)

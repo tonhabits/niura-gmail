@@ -61,10 +61,16 @@ spool masih antre di disk (mis. mesin/backup tanpa enkripsi disk), v1.57.0
 menambahkan enkripsi at-rest **opsional**:
 
 ```bash
-openssl rand -hex 32 > ~/.capy/niura/spool.key
-chmod 600 ~/.capy/niura/spool.key
-export NIURA_SPOOL_KEY_FILE=~/.capy/niura/spool.key   # atau tulis di config.env
+niura-gmail spool-key init      # $NIURA_HOME/spool.key: 64 hex, mode 0600, tidak menimpa kunci lama, tidak mencetak isi kunci
+# tempel baris NIURA_SPOOL_KEY_FILE=... yang dicetak ke config.env (0600), lalu:
+niura-gmail restart --wait
+niura-gmail-ctl doctor --brief  # spool_encryption: ok enabled key=spool.key mode=0600
 ```
+
+Alternatif manual: `openssl rand -hex 32 > ~/.capy/niura/spool.key && chmod 600 ~/.capy/niura/spool.key`
+lalu set `NIURA_SPOOL_KEY_FILE=~/.capy/niura/spool.key` di `config.env` atau environment.
+Helper `spool-key init [--path FILE] [--json]` memakai `ssl.RAND_bytes(32)` dan
+menolak menimpa file yang sudah ada (`error=key_exists`, exit 1).
 
 - Format file: magic `NIURAENC1` + nonce 12 byte + ciphertext AES-256-CTR +
   tag HMAC-SHA256 32 byte (**encrypt-then-MAC**); file berekstensi `.enc`.

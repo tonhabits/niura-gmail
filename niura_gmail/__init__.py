@@ -4,5 +4,5 @@ Stdlib-only Python service with a priority SQLite queue, quota governor,
 digest batching, transport fallback and zero-retention (ZDR) spool.
 """
 
-__version__ = "1.61.0"
+__version__ = "1.62.0"
 __all__ = ["__version__"]
