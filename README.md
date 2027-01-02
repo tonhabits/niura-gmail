@@ -165,7 +165,7 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | --- | --- |
 | `POST /v1/send` | Enqueue an event. Returns `202` (`200` on dedupe hit) with `{id, status, duplicate, priority}`. |
 | `POST /v1/flush` | Process due events now (`{max_batches?: int}`). |
-| `POST /v1/replay` | Requeue `failed`/`deferred` events that still have a spool payload (`{ids?: [], statuses?: []}`). |
+| `POST /v1/replay` | Requeue `failed`/`deferred` events that still have a spool payload (`{ids?: [], statuses?: [], dry_run?: false}`); `dry_run: true` previews `would_replay`/`skipped` without changing the queue. |
 | `GET /v1/status` | Queue counts, quota snapshot, transport, worker state. |
 | `GET /v1/info` | Version, transport readiness, limits and feature flags (gmail_api, fallback, labels). |
 | `GET /v1/events` | Metadata-only event listing (`?status=sent&kind=request&limit=100`). |
@@ -246,6 +246,7 @@ niura-gmail-ctl events --status sent --kind request --limit 20
 niura-gmail-ctl flush --max-batches 5
 niura-gmail-ctl flush --wait --timeout 60   # poll until pending=0 or timeout (--fail-on-timeout exits 2, --fail-on-failed exits 4)
 niura-gmail-ctl replay --status failed
+niura-gmail-ctl replay --dry-run --status failed   # preview would_replay without changing the queue
 niura-gmail-ctl replay --wait --timeout 60   # replay, flush, poll until pending=0/timeout
 niura-gmail-ctl doctor --json   # full check list as JSON
 niura-gmail-ctl doctor --brief  # one-line summary for cron/logs (--fail-on-warn exits 5)

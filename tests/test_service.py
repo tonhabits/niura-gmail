@@ -490,6 +490,50 @@ class ReplayTests(ServiceTestBase):
         self.assertEqual(replay["replayed"], [])
         self.assertEqual(replay["skipped"][0]["reason"], "already_sent")
 
+    def test_replay_dry_run_reports_without_mutation(self):
+        self.transport.script.append(QuotaExceededError("quota"))
+        res = self.svc.enqueue(payload(title="Dry run me"))
+        self.svc.process_once()
+        row = self.db_rows("WHERE id = ?", (res["id"],))[0]
+        self.assertEqual(row["status"], "deferred")
+        audit_path = Path(self.svc.config.audit_log)
+        before = audit_path.read_text(encoding="utf-8") if audit_path.exists() else ""
+        dry = self.svc.replay(ids=[res["id"]], dry_run=True)
+        self.assertTrue(dry["dry_run"])
+        self.assertEqual(dry["would_replay"], [res["id"]])
+        self.assertEqual(dry["replayed"], [])
+        self.assertEqual(dry["skipped"], [])
+        row2 = self.db_rows("WHERE id = ?", (res["id"],))[0]
+        self.assertEqual(row2["status"], "deferred")
+        self.assertEqual(row2["attempts"], row["attempts"])
+        after = audit_path.read_text(encoding="utf-8") if audit_path.exists() else ""
+        self.assertEqual(after, before)
+        real = self.svc.replay(ids=[res["id"]])
+        self.assertFalse(real["dry_run"])
+        self.assertEqual(real["replayed"], [res["id"]])
+        self.assertEqual(self.db_rows("WHERE id = ?", (res["id"],))[0]["status"], "queued")
+
+    def test_replay_dry_run_skips_sent_and_shredded(self):
+        sent = self.svc.enqueue(payload(title="Already sent"))
+        self.svc.process_once()
+        self.transport.script.append(QuotaExceededError("quota"))
+        deferred = self.svc.enqueue(payload(title="Shredded payload"))
+        self.svc.process_once()
+        row = self.db_rows("WHERE id = ?", (deferred["id"],))[0]
+        self.svc.spool.shred(row["spool_name"])
+        audit_path = Path(self.svc.config.audit_log)
+        before = audit_path.read_text(encoding="utf-8") if audit_path.exists() else ""
+        dry = self.svc.replay(ids=[sent["id"], deferred["id"]], dry_run=True)
+        self.assertTrue(dry["dry_run"])
+        self.assertEqual(dry["would_replay"], [])
+        self.assertEqual(dry["replayed"], [])
+        reasons = {item["id"]: item["reason"] for item in dry["skipped"]}
+        self.assertEqual(reasons[sent["id"]], "already_sent")
+        self.assertEqual(reasons[deferred["id"]], "payload_shredded")
+        after = audit_path.read_text(encoding="utf-8") if audit_path.exists() else ""
+        self.assertEqual(after, before)
+        self.assertEqual(self.db_rows("WHERE id = ?", (deferred["id"],))[0]["status"], "deferred")
+
 
 class ZdrTests(ServiceTestBase):
     def test_no_content_in_audit_or_database_after_send(self):

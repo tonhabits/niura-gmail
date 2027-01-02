@@ -760,6 +760,7 @@ class NiuraService:
         ids: Optional[Sequence[str]] = None,
         statuses: Optional[Sequence[str]] = None,
         now: Optional[float] = None,
+        dry_run: bool = False,
     ) -> Dict[str, Any]:
         now = float(self.clock()) if now is None else float(now)
         if statuses is None:
@@ -776,7 +777,7 @@ class NiuraService:
                     ).fetchall()
                 else:
                     if not wanted_statuses:
-                        return {"replayed": [], "skipped": []}
+                        return {"dry_run": bool(dry_run), "replayed": [], "would_replay": [], "skipped": []}
                     placeholders = ",".join("?" for _ in wanted_statuses)
                     rows = conn.execute(
                         "SELECT id, kind, priority, status, payload_sha256, payload_size, spool_name "
@@ -791,6 +792,8 @@ class NiuraService:
                     continue
                 if not row["spool_name"] or not self.spool.exists(row["spool_name"]):
                     skipped.append({"id": row["id"], "reason": "payload_shredded"})
+                    if dry_run:
+                        continue
                     self.audit.log(
                         "replay_skipped",
                         event_id=row["id"],
@@ -800,6 +803,9 @@ class NiuraService:
                         status=row["status"],
                         reason="payload_shredded",
                     )
+                    continue
+                if dry_run:
+                    replayed.append(row["id"])
                     continue
                 self._update_event(
                     row["id"],
@@ -821,7 +827,9 @@ class NiuraService:
                     size=row["payload_size"],
                     status="queued",
                 )
-        return {"replayed": replayed, "skipped": skipped}
+        if dry_run:
+            return {"dry_run": True, "replayed": [], "would_replay": replayed, "skipped": skipped}
+        return {"dry_run": False, "replayed": replayed, "would_replay": [], "skipped": skipped}
 
     def _lookup_thread_ref(self, thread_id: str) -> Optional[Dict[str, Any]]:
         with self.db.connect() as conn:

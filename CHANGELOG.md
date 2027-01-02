@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.72.0] - 2027-01-02
+
+### Added
+
+- Produk utama (kontrol operator aman): **`niura-gmail-ctl replay --dry-run`** dan `POST /v1/replay {"dry_run": true}` — mempratinjau event yang akan di-requeue berdasarkan filter `--id`/`--status` (default failed/deferred), melaporkan JSON `{ok, dry_run:true, would_replay, replayed:[], skipped}` **tanpa mengubah baris event, tanpa menulis audit, tanpa flush**. Event `sent` dilaporkan `already_sent`, payload yang sudah di-shred `payload_shredded`. `dry_run` non-boolean → `400 validation_error`; respons replay normal kini menyertakan `dry_run: false` + `would_replay: []`. `--dry-run` mengabaikan `--wait`/flush.
+- Tes: 275 stdlib tests (baru 5: service dry-run tidak mengubah status/attempts/audit lalu replay nyata tetap requeue; dry-run melaporkan `already_sent` + `payload_shredded` tanpa audit; API dry-run + validasi 400 + replay nyata; CLI `replay --dry-run` direct dan HTTP).
+- Docs: README (tabel API + contoh CLI), API (`/v1/replay`), OPERATIONS, QUALITY (Q4 + evidence log), ROADMAP.
+
 ## [1.71.0] - 2027-01-02
 
 ### Added

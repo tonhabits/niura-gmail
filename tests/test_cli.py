@@ -13,7 +13,7 @@ from niura_gmail.cli import main as cli_main
 from niura_gmail.config import Config
 from niura_gmail.server import make_server
 from niura_gmail.service import NiuraService
-from niura_gmail.transport import MockTransport
+from niura_gmail.transport import MockTransport, QuotaExceededError
 
 from _helpers import TempDirTestCase, make_config
 
@@ -432,6 +432,32 @@ class DirectCliTests(CliTestBase):
         self.assertIn("replay", data)
         self.assertIn("flush", data)
 
+    def test_replay_dry_run_direct(self):
+        code, out, err = self.run_cli(
+            [
+                "enqueue",
+                "--direct",
+                "--sender",
+                "Capy Agent",
+                "--kind",
+                "summary",
+                "--title",
+                "dry run",
+                "--body",
+                "x",
+            ]
+        )
+        self.assertEqual(code, 0, err + out)
+        event_id = json.loads(out)["id"]
+        code2, out2, err2 = self.run_cli(["replay", "--direct", "--dry-run", "--id", event_id])
+        self.assertEqual(code2, 0, err2 + out2)
+        data = json.loads(out2)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["dry_run"])
+        self.assertEqual(data["would_replay"], [event_id])
+        self.assertEqual(data["replayed"], [])
+        self.assertNotIn("waited", data)
+
     def test_enqueue_validation_error(self):
         code, out, err = self.run_cli(["enqueue", "--direct", "--kind", "summary", "--title", "", "--sender", "Capy Agent"])
         self.assertEqual(code, 2)
@@ -517,6 +543,35 @@ class HttpCliTests(CliTestBase):
         code_r, out_r, _ = self.run_cli(["--url", self.base, "replay"])
         self.assertEqual(code_r, 0)
         self.assertEqual(json.loads(out_r)["replayed"], [])
+
+    def test_http_replay_dry_run(self):
+        self.transport.script.append(QuotaExceededError("quota"))
+        code, out, err = self.run_cli(
+            [
+                "--url",
+                self.base,
+                "enqueue",
+                "--sender",
+                "Capy Agent",
+                "--kind",
+                "summary",
+                "--title",
+                "dry run http",
+                "--body",
+                "x",
+            ]
+        )
+        self.assertEqual(code, 0, err + out)
+        event_id = json.loads(out)["id"]
+        self.run_cli(["--url", self.base, "flush"])
+        code2, out2, err2 = self.run_cli(["--url", self.base, "replay", "--dry-run"])
+        self.assertEqual(code2, 0, err2 + out2)
+        data = json.loads(out2)
+        self.assertTrue(data["dry_run"])
+        self.assertEqual(data["would_replay"], [event_id])
+        self.assertEqual(data["replayed"], [])
+        status = self.service.status()
+        self.assertEqual(status["queue"]["by_status"]["deferred"], 1)
 
     def test_http_error_propagated(self):
         code, out, err = self.run_cli(

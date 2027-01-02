@@ -466,11 +466,16 @@ def cmd_flush(args: argparse.Namespace, config: Config, base_url: str) -> int:
 def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
     ids = args.id or None
     statuses = args.status or None
-    wait = bool(getattr(args, "wait", False))
+    dry_run = bool(getattr(args, "dry_run", False))
+    wait = bool(getattr(args, "wait", False)) and not dry_run
     timeout = max(0.0, float(getattr(args, "timeout", 60.0)))
     interval = max(0.01, float(getattr(args, "interval", 2.0)))
     if args.direct:
         service = NiuraService(config)
+        if dry_run:
+            result = service.replay(ids=ids, statuses=statuses, dry_run=True)
+            _print_json({"ok": True, **result})
+            return 0
         if wait:
             result = service.replay(ids=ids, statuses=statuses)
             deadline = time.monotonic() + timeout
@@ -499,7 +504,9 @@ def cmd_replay(args: argparse.Namespace, config: Config, base_url: str) -> int:
         result = service.replay(ids=ids, statuses=statuses)
         _print_json({"ok": True, **result})
         return 0
-    body = {"ids": ids, "statuses": statuses}
+    body: Dict[str, Any] = {"ids": ids, "statuses": statuses}
+    if dry_run:
+        body["dry_run"] = True
     code, result = _http_request(config, base_url, "POST", "/v1/replay", body)
     if not wait or code >= 400:
         _print_json(result)
@@ -877,6 +884,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_replay = sub.add_parser("replay", help="requeue failed/deferred events that still have payloads")
     p_replay.add_argument("--id", action="append", default=None, help="event id (repeatable)")
     p_replay.add_argument("--status", action="append", default=None, help="status filter (repeatable)")
+    p_replay.add_argument("--dry-run", action="store_true", help="report what would be requeued without changing the queue")
     p_replay.add_argument("--direct", action="store_true")
     p_replay.add_argument("--wait", action="store_true", help="wait until pending queue is empty or timeout")
     p_replay.add_argument("--timeout", type=float, default=60.0, help="seconds to wait with --wait")

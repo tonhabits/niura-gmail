@@ -313,7 +313,10 @@ class Handler(BaseHTTPRequestHandler):
                     not isinstance(statuses, list) or not all(isinstance(s, str) for s in statuses)
                 ):
                     raise ValidationError("statuses must be a list of statuses")
-                result = self.svc.replay(ids=ids, statuses=statuses)
+                dry_run = body.get("dry_run", False)
+                if not isinstance(dry_run, bool):
+                    raise ValidationError("dry_run must be a boolean")
+                result = self.svc.replay(ids=ids, statuses=statuses, dry_run=dry_run)
                 self._send_json(200, {"ok": True, **result})
                 return
             self._send_json(404, {"ok": False, "error": "not_found"})

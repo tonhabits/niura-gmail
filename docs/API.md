@@ -49,12 +49,18 @@ Response:
 
 Requeue non-sent events whose spool payload still exists.
 
-Body: `{"ids": ["evt_…"]}` and/or `{"statuses": ["failed", "deferred"]}` (default: both).
+Body: `{"ids": ["evt_…"]}` and/or `{"statuses": ["failed", "deferred"]}` (default: both). Optional `"dry_run": true` (boolean, otherwise `400 validation_error`) previews the action without changing event rows or writing audit entries.
 
 Response:
 
 ```json
-{"ok": true, "replayed": ["evt_…"], "skipped": [{"id": "evt_…", "reason": "payload_shredded"}]}
+{"ok": true, "dry_run": false, "replayed": ["evt_…"], "would_replay": [], "skipped": [{"id": "evt_…", "reason": "payload_shredded"}]}
+```
+
+Dry run:
+
+```json
+{"ok": true, "dry_run": true, "replayed": [], "would_replay": ["evt_…"], "skipped": [{"id": "evt_…", "reason": "already_sent"}]}
 ```
 
 Skip reasons: `already_sent`, `payload_shredded`.
