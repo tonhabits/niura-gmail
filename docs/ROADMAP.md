@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.81.0 — desktop diagnostics v2 (2027-01-02)
+
+- Produk utama (desktop app diagnosa operator): **Copy diagnostics** kini memuat `queue_pending`, `queue_failed`, `draining`, `worker_tick_age_s`, `worker_last_tick_duration_s`, `worker_draining` dari `/v1/status` (fallback `unknown` saat offline; helper `_diag_bool`/`_diag_num`), tooltip diperbarui; tes desktop diperluas (total 296); docs APP/USER-GUIDE/QUALITY.
+
 ### v1.80.0 — load test worker tick duration stats (2027-01-02)
 
 - Produk utama (observabilitas performa worker): `ops/load_test.py` men-sample `worker.last_tick_duration_s` dari `/v1/status` selama skenario (`--tick-sample-interval`, default 0,25 dtk) dan melaporkan `worker_tick {samples, max_s, p95_s, mean_s, interval_s}` via `tick_stats()`; 3 tes baru `tests/test_load_test.py` (total 296); bukti 300 event/burst 50: 50 sampel, max/p95/mean 0,003 dtk, 300 sent, ZDR pass; docs LOAD_TEST/QUALITY.
