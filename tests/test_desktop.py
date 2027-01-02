@@ -94,13 +94,27 @@ class DesktopTests(unittest.TestCase):
             }
             config = Config.load(home=Path(tmp), env=env)
             log_path = Path(tmp) / "logs" / "desktop.log"
+            status_payload = {
+                "spool_encrypted": True,
+                "version": "9.9.9",
+                "transport": "gmail_api",
+                "draining": False,
+                "queue": {"pending": 3, "by_status": {"failed": 2}},
+                "worker": {"tick_age_s": 0.412, "last_tick_duration_s": 0.007, "draining": True},
+            }
             with mock.patch.object(desktop, "_daemon_alive", return_value={"version": "9.9.9", "transport": "gmail_api"}):
-                with mock.patch.object(desktop, "_http", side_effect=[{"spool_encrypted": True, "version": "9.9.9", "transport": "gmail_api"}, None]):
+                with mock.patch.object(desktop, "_http", side_effect=[status_payload, None]):
                     text = desktop._diagnostics_text(config, log_path)
             self.assertIn("desktop_version=%s" % desktop.__version__, text)
             self.assertIn("daemon_version=9.9.9", text)
             self.assertIn("transport=gmail_api", text)
             self.assertIn("spool_encrypted=true", text)
+            self.assertIn("queue_pending=3", text)
+            self.assertIn("queue_failed=2", text)
+            self.assertIn("draining=false", text)
+            self.assertIn("worker_tick_age_s=0.412", text)
+            self.assertIn("worker_last_tick_duration_s=0.007", text)
+            self.assertIn("worker_draining=true", text)
             self.assertIn("home=%s" % config.home, text)
             self.assertIn("log=%s" % log_path, text)
             self.assertNotIn("tok-secret-should-not-appear", text)
@@ -112,10 +126,18 @@ class DesktopTests(unittest.TestCase):
             self.assertIn("daemon_version=offline", offline)
             self.assertIn("transport=unknown", offline)
             self.assertIn("spool_encrypted=false", offline)
+            self.assertIn("queue_pending=unknown", offline)
+            self.assertIn("queue_failed=unknown", offline)
+            self.assertIn("draining=unknown", offline)
+            self.assertIn("worker_tick_age_s=unknown", offline)
+            self.assertIn("worker_last_tick_duration_s=unknown", offline)
+            self.assertIn("worker_draining=unknown", offline)
             with mock.patch.object(desktop, "_daemon_alive", return_value=None):
                 with mock.patch.object(desktop, "_http", return_value=None):
                     unknown = desktop._diagnostics_text(config, log_path)
             self.assertIn("spool_encrypted=unknown", unknown)
+            self.assertIn("worker_last_tick_duration_s=unknown", unknown)
+            self.assertIn("queue_failed=unknown", unknown)
 
     def test_copy_diagnostics_button_registered_in_header(self):
         source = Path(desktop.__file__).read_text(encoding="utf-8")

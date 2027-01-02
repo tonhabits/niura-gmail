@@ -117,10 +117,13 @@ supports F5/Ctrl+R reload and Ctrl+Q quit. The native header bar shows
 - **Reload** — reload the embedded panel (same as F5/Ctrl+R);
 - **Copy URL** — copy the local panel URL to the clipboard with header feedback;
 - **Copy diagnostics** — copy a plain-text summary (`desktop_version`,
-  `daemon_version`, `transport`, `spool_encrypted`, `home`, `log`, `panel`)
-  to the clipboard with header feedback; never includes tokens, webhooks or key
-  material, and falls back to `daemon_version=offline` / `spool_encrypted=unknown`
-  when the daemon is unreachable;
+  `daemon_version`, `transport`, `spool_encrypted`, `queue_pending`,
+  `queue_failed`, `draining`, `worker_tick_age_s`, `worker_last_tick_duration_s`,
+  `worker_draining`, `home`, `log`, `panel`) to the clipboard with header
+  feedback; never includes tokens, webhooks or key material, and falls back to
+  `daemon_version=offline` / `spool_encrypted=unknown` / `queue_pending=unknown`
+  / `draining=unknown` / `worker_*_=unknown` when the daemon is unreachable
+  (v1.81.0);
 - **Logs** — open a dialog with the tail of `desktop.log` and `daemon.log`;
 - **Versions** — open a dialog listing installed versions (current marked), the
   running daemon version, and the data directory; **Switch** changes the

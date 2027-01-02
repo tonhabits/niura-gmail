@@ -225,6 +225,20 @@ def _header_subtitle(health: Optional[Dict[str, Any]]) -> str:
     return "desktop v%s · daemon v%s · %s" % (__version__, daemon_version, transport)
 
 
+def _diag_bool(value: Any) -> str:
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    return "unknown"
+
+
+def _diag_num(value: Any) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return "unknown"
+    return str(value)
+
+
 def _diagnostics_text(config: Config, log_path: Path, health: Optional[Dict[str, Any]] = None) -> str:
     health = health or _daemon_alive(config) or {}
     status = _http(config, "GET", "/v1/status", timeout=2.0) or {}
@@ -238,12 +252,24 @@ def _diagnostics_text(config: Config, log_path: Path, health: Optional[Dict[str,
         enc_text = "false"
     else:
         enc_text = "unknown"
+    queue = status.get("queue") or {}
+    by_status = queue.get("by_status") or {}
+    worker = status.get("worker") or health.get("worker") or {}
+    draining = status.get("draining")
+    if draining is None:
+        draining = health.get("draining")
     lines = [
         "Niura Gmail diagnostics",
         "desktop_version=%s" % __version__,
         "daemon_version=%s" % (health.get("version") or status.get("version") or "offline"),
         "transport=%s" % (health.get("transport") or status.get("transport") or "unknown"),
         "spool_encrypted=%s" % enc_text,
+        "queue_pending=%s" % _diag_num(queue.get("pending")),
+        "queue_failed=%s" % _diag_num(by_status.get("failed")),
+        "draining=%s" % _diag_bool(draining),
+        "worker_tick_age_s=%s" % _diag_num(worker.get("tick_age_s")),
+        "worker_last_tick_duration_s=%s" % _diag_num(worker.get("last_tick_duration_s")),
+        "worker_draining=%s" % _diag_bool(worker.get("draining")),
         "home=%s" % config.home,
         "log=%s" % log_path,
         "panel=%s" % (_base_url(config) + "/panel"),
@@ -582,7 +608,7 @@ def _run_gtk(
     for label, callback, tooltip in (
         ("Reload", on_reload_clicked, "Reload the panel (F5 / Ctrl+R)"),
         ("Copy URL", on_copy_url_clicked, "Copy the local panel URL to the clipboard"),
-        ("Copy diagnostics", on_copy_diagnostics_clicked, "Copy diagnostics summary (versions, transport, spool_encrypted, paths; no secrets)"),
+        ("Copy diagnostics", on_copy_diagnostics_clicked, "Copy diagnostics summary (versions, transport, spool_encrypted, queue, worker, paths; no secrets)"),
         ("Logs", on_logs_clicked, "View desktop.log and daemon.log"),
         ("Versions", on_versions_clicked, "View/switch/rollback installed app versions (data stays in NIURA_HOME)"),
     ):

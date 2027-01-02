@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.81.0] - 2027-01-02
+
+### Added
+
+- Produk utama (desktop app diagnosa operator): **Copy diagnostics** (`niura_gmail/desktop.py::_diagnostics_text`) kini menyertakan `queue_pending`, `queue_failed`, `draining`, `worker_tick_age_s`, `worker_last_tick_duration_s`, dan `worker_draining` dari `/v1/status` (helper `_diag_bool`/`_diag_num`; nilai tidak tersedia/offline → `unknown`; tetap tanpa token/webhook/key). Tooltip tombol diperbarui.
+- Tes: 296 stdlib tests (tes `test_diagnostics_text_includes_state_without_secrets` diperluas: nilai queue/draining/worker + fallback offline `unknown` untuk semua field baru).
+- Docs: APP (Copy diagnostics), USER-GUIDE (desktop header), QUALITY (Q10 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.80.0] - 2027-01-02
 
 ### Added
