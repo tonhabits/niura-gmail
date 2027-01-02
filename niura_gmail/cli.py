@@ -922,6 +922,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_replay.add_argument("--fail-on-failed", action="store_true", help="exit 4 when --wait ends with failed events")
 
     p_drain = sub.add_parser("drain", help="gracefully drain the daemon via POST /v1/drain and wait for it to stop")
+    p_drain.add_argument("--url", default=argparse.SUPPRESS, help="daemon base URL (also accepted before the subcommand)")
     p_drain.add_argument("--wait", type=float, default=15.0, help="seconds to wait for the daemon to stop (0 = trigger only)")
     p_drain.add_argument("--interval", type=float, default=0.2, help="poll interval seconds")
 

@@ -73,6 +73,22 @@ class DrainStateTests(TempDirTestCase):
         self.assertFalse(svc.healthz()["draining"])
         self.assertFalse(svc.status()["worker"]["in_flight"])
 
+    def test_tick_duration_exposed_in_status_healthz_uptime_metrics(self):
+        cfg = make_config(self.tmpdir)
+        svc = NiuraService(cfg, transport=MockTransport(), clock=FakeClock(1798621200.0))
+        self.assertIsNone(svc.status()["worker"]["last_tick_duration_s"])
+        self.assertIsNone(svc.healthz()["worker"]["last_tick_duration_s"])
+        self.assertIsNone(svc.uptime()["worker"]["last_tick_duration_s"])
+        self.assertIn("niura_worker_last_tick_duration_seconds 0.000", svc.metrics())
+        svc.record_worker_tick_duration(0.12345)
+        self.assertEqual(svc.status()["worker"]["last_tick_duration_s"], 0.123)
+        self.assertEqual(svc.healthz()["worker"]["last_tick_duration_s"], 0.123)
+        self.assertEqual(svc.uptime()["worker"]["last_tick_duration_s"], 0.123)
+        self.assertIn("niura_worker_last_tick_duration_seconds 0.123", svc.metrics())
+        svc.record_worker_tick_duration(-1.0)
+        self.assertEqual(svc.status()["worker"]["last_tick_duration_s"], 0.0)
+        self.assertIn("niura_worker_last_tick_duration_seconds 0.000", svc.metrics())
+
     def test_queue_worker_marks_in_flight_during_tick(self):
         started = threading.Event()
         release = threading.Event()
@@ -91,6 +107,9 @@ class DrainStateTests(TempDirTestCase):
 
             def worker_tick_started(self):
                 self.flags.append("started")
+
+            def record_worker_tick_duration(self, seconds):
+                self.flags.append("duration")
 
             def worker_tick_finished(self):
                 self.flags.append("finished")
@@ -111,7 +130,7 @@ class DrainStateTests(TempDirTestCase):
         while worker.in_flight and time.monotonic() < deadline:
             time.sleep(0.01)
         self.assertFalse(worker.in_flight)
-        self.assertEqual(svc.flags, ["started", "finished"])
+        self.assertEqual(svc.flags, ["started", "duration", "finished"])
         stop.set()
         wake.set()
         worker.join(timeout=2.0)

@@ -145,6 +145,7 @@ class NiuraService:
         self._last_result: Optional[Dict[str, Any]] = None
         self._worker_in_flight = False
         self._draining = False
+        self._last_tick_duration: Optional[float] = None
         self._worker_errors = 0
         self._last_worker_error: Optional[str] = None
         self._last_worker_error_at: Optional[float] = None
@@ -1257,6 +1258,7 @@ class NiuraService:
                 "stalled": self._worker_stalled(now),
                 "in_flight": self._worker_in_flight,
                 "draining": self._draining,
+                "last_tick_duration_s": self._last_tick_duration,
             },
             "provider_errors": dict(self._provider_errors),
             "spool_files": self.spool.count(),
@@ -1288,6 +1290,9 @@ class NiuraService:
 
     def worker_tick_started(self) -> None:
         self._worker_in_flight = True
+
+    def record_worker_tick_duration(self, seconds: float) -> None:
+        self._last_tick_duration = round(max(0.0, float(seconds)), 3)
 
     def worker_tick_finished(self) -> None:
         self._worker_in_flight = False
@@ -1330,6 +1335,7 @@ class NiuraService:
                 "stalled": self._worker_stalled(now),
                 "in_flight": self._worker_in_flight,
                 "draining": self._draining,
+                "last_tick_duration_s": self._last_tick_duration,
             },
             "inbound": {
                 "last_poll_source": last_poll.get("source"),
@@ -1364,6 +1370,7 @@ class NiuraService:
                 "stalled": self._worker_stalled(now),
                 "in_flight": self._worker_in_flight,
                 "draining": self._draining,
+                "last_tick_duration_s": self._last_tick_duration,
             },
             "inbound": {
                 "last_poll_errors": int((self._inbound_last or {}).get("errors", 0) or 0),
@@ -1468,6 +1475,10 @@ class NiuraService:
                 "# HELP niura_worker_draining Whether the daemon is draining before shutdown",
                 "# TYPE niura_worker_draining gauge",
                 "niura_worker_draining %d" % (1 if self._draining else 0),
+                "# HELP niura_worker_last_tick_duration_seconds Duration of the last completed worker tick",
+                "# TYPE niura_worker_last_tick_duration_seconds gauge",
+                "niura_worker_last_tick_duration_seconds %.3f"
+                % (self._last_tick_duration if self._last_tick_duration is not None else 0.0),
                 "# HELP niura_inbound_last_poll_errors Errors reported by the last inbound poll",
                 "# TYPE niura_inbound_last_poll_errors gauge",
                 "niura_inbound_last_poll_errors %d" % int((self._inbound_last or {}).get("errors", 0) or 0),

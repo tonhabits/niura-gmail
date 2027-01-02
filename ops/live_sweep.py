@@ -22,10 +22,10 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 JSON_ENDPOINTS: List[Dict[str, Any]] = [
-    {"path": "/healthz", "keys": ["ok", "service", "version", "draining", "worker"], "worker_keys": ["in_flight", "draining"]},
+    {"path": "/healthz", "keys": ["ok", "service", "version", "draining", "worker"], "worker_keys": ["in_flight", "draining", "last_tick_duration_s"]},
     {"path": "/v1/info", "keys": ["ok", "version", "transport", "transport_ready", "spool_encrypted"]},
-    {"path": "/v1/status", "keys": ["ok", "version", "transport", "worker", "queue", "alerts"], "worker_keys": ["in_flight", "draining"]},
-    {"path": "/v1/uptime", "keys": ["ok", "version", "worker", "alerts"], "worker_keys": ["in_flight", "draining"]},
+    {"path": "/v1/status", "keys": ["ok", "version", "transport", "worker", "queue", "alerts"], "worker_keys": ["in_flight", "draining", "last_tick_duration_s"]},
+    {"path": "/v1/uptime", "keys": ["ok", "version", "worker", "alerts"], "worker_keys": ["in_flight", "draining", "last_tick_duration_s"]},
     {"path": "/v1/alerts", "keys": ["ok", "alerts"]},
     {"path": "/v1/quota", "keys": ["ok", "quota"]},
     {"path": "/v1/quota/history", "keys": ["ok", "days"]},
@@ -146,7 +146,7 @@ def sweep(
         match = BUILD_INFO_RE.search(text)
         if not match:
             missing.append("niura_build_info")
-        for metric in ("niura_worker_in_flight", "niura_worker_draining", "niura_spool_files"):
+        for metric in ("niura_worker_in_flight", "niura_worker_draining", "niura_worker_last_tick_duration_seconds", "niura_spool_files"):
             if metric not in text:
                 missing.append(metric)
         if "# HELP " not in text or "# TYPE " not in text:

@@ -613,6 +613,15 @@ class HttpCliTests(CliTestBase):
         self.assertEqual(data["waited_s"], 0.0)
         self.assertEqual(calls, [1])
 
+    def test_drain_accepts_url_after_subcommand(self):
+        calls = []
+        self.server.drain_callback = lambda: calls.append(1)
+        code, out, err = self.run_cli(["drain", "--url", self.base, "--wait", "0"])
+        self.assertEqual(code, 0, err + out)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertEqual(calls, [1])
+
     def test_drain_unavailable_returns_1(self):
         code, out, err = self.run_cli(["--url", self.base, "drain"])
         self.assertEqual(code, 1, err + out)

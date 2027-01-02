@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.76.0 — worker tick duration observability (2027-01-02)
+
+- Produk utama (observabilitas): `worker.last_tick_duration_s` di `/v1/status`, `/v1/uptime`, `/healthz` + metrik `niura_worker_last_tick_duration_seconds`; `ops/live_sweep.py` mengunci kontrak baru; CLI `drain --url` setelah subcommand; 2 tes baru (total 291); docs API/OPERATIONS/QUALITY.
+
 ### v1.75.0 — niura-gmail-ctl drain CLI wrapper (2027-01-02)
 
 - Produk utama (kontrol operator CLI): `niura-gmail-ctl drain [--wait 15] [--interval 0.2]` memanggil `POST /v1/drain` lalu polling `/healthz` sampai daemon berhenti; output `{ok, draining, stopped, waited_s}`; exit 0 stopped / 2 timeout atau unreachable / 1 rejected; `--wait 0` trigger-only; 5 tes baru (total 289); docs README/OPERATIONS/API/QUALITY.

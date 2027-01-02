@@ -47,9 +47,11 @@ class QueueWorker(threading.Thread):
                     last_alerts = codes
                 self.in_flight = True
                 self.service.worker_tick_started()
+                tick_started = time.monotonic()
                 try:
                     result = self.service.process_once()
                 finally:
+                    self.service.record_worker_tick_duration(time.monotonic() - tick_started)
                     self.service.worker_tick_finished()
                     self.in_flight = False
                 if (

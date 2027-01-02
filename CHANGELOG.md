@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.76.0] - 2027-01-02
+
+### Added
+
+- Produk utama (observabilitas reliabilitas): **durasi tick worker terakhir** dicatat per tick di `QueueWorker` (`time.monotonic()` di sekitar `process_once()`, via `service.record_worker_tick_duration(seconds)`, dibulatkan 3 desimal, negatif di-clamp 0). Diekspos sebagai `worker.last_tick_duration_s` di `/v1/status`, `/v1/uptime`, dan `/healthz`, serta gauge **`niura_worker_last_tick_duration_seconds`** di `/metrics` (0.000 sebelum tick pertama). Membantu mendeteksi perlambatan fsync/transport sebelum memicu `worker_stalled`.
+- `ops/live_sweep.py` kini mengunci kontrak baru: `worker.last_tick_duration_s` wajib ada di `/healthz`, `/v1/status`, `/v1/uptime`, dan metrik `niura_worker_last_tick_duration_seconds` wajib ada di `/metrics` (tetap 21 check).
+- Perbaikan UX CLI (catatan HOME-11 v1.75.0): `niura-gmail-ctl drain --url URL ...` kini juga menerima `--url` setelah subcommand (sebelumnya hanya sebelum subcommand; `default=argparse.SUPPRESS` agar tidak menimpa `--url` global).
+- Tes: 291 stdlib tests (2 baru: `test_tick_duration_exposed_in_status_healthz_uptime_metrics` di `tests/test_drain.py`; `test_drain_accepts_url_after_subcommand` di `tests/test_cli.py`; stub `SlowService` mencatat pemanggilan durasi).
+- Docs: API (`worker.last_tick_duration_s` + metrik), OPERATIONS (metrics), QUALITY (Q5 + evidence log), ROADMAP.
+
 ## [1.75.0] - 2027-01-02
 
 ### Added
