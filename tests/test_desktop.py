@@ -83,6 +83,45 @@ class DesktopTests(unittest.TestCase):
             self.assertIn("=== daemon.log", text)
             self.assertIn("daemon-line-1", text)
 
+    def test_diagnostics_text_includes_state_without_secrets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {
+                "NIURA_HOME": tmp,
+                "NIURA_TRANSPORT": "mock",
+                "NIURA_API_TOKEN": "tok-secret-should-not-appear",
+                "NIURA_WEBAPP_TOKEN": "webapp-secret-should-not-appear",
+                "NIURA_ROUTER_WEBHOOK": "https://hook.example/secret-path",
+            }
+            config = Config.load(home=Path(tmp), env=env)
+            log_path = Path(tmp) / "logs" / "desktop.log"
+            with mock.patch.object(desktop, "_daemon_alive", return_value={"version": "9.9.9", "transport": "gmail_api"}):
+                with mock.patch.object(desktop, "_http", side_effect=[{"spool_encrypted": True, "version": "9.9.9", "transport": "gmail_api"}, None]):
+                    text = desktop._diagnostics_text(config, log_path)
+            self.assertIn("desktop_version=%s" % desktop.__version__, text)
+            self.assertIn("daemon_version=9.9.9", text)
+            self.assertIn("transport=gmail_api", text)
+            self.assertIn("spool_encrypted=true", text)
+            self.assertIn("home=%s" % config.home, text)
+            self.assertIn("log=%s" % log_path, text)
+            self.assertNotIn("tok-secret-should-not-appear", text)
+            self.assertNotIn("webapp-secret-should-not-appear", text)
+            self.assertNotIn("secret-path", text)
+            with mock.patch.object(desktop, "_daemon_alive", return_value=None):
+                with mock.patch.object(desktop, "_http", side_effect=[None, {"spool_encrypted": False}]):
+                    offline = desktop._diagnostics_text(config, log_path)
+            self.assertIn("daemon_version=offline", offline)
+            self.assertIn("transport=unknown", offline)
+            self.assertIn("spool_encrypted=false", offline)
+            with mock.patch.object(desktop, "_daemon_alive", return_value=None):
+                with mock.patch.object(desktop, "_http", return_value=None):
+                    unknown = desktop._diagnostics_text(config, log_path)
+            self.assertIn("spool_encrypted=unknown", unknown)
+
+    def test_copy_diagnostics_button_registered_in_header(self):
+        source = Path(desktop.__file__).read_text(encoding="utf-8")
+        self.assertIn('("Copy diagnostics", on_copy_diagnostics_clicked', source)
+        self.assertIn("action copy_diagnostics", source)
+
     def test_restart_daemon_requires_live_pid_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:

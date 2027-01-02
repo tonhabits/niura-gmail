@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.68.0] - 2027-01-02
+
+### Added
+
+- Produk utama (desktop UX): tombol **Copy diagnostics** di header bar desktop menyalin ringkasan teks ke clipboard — `desktop_version`, `daemon_version`, `transport`, `spool_encrypted` (`true`/`false`/`unknown`), `home`, `log`, `panel` — tanpa token/rahasia (API token, webapp token, webhook, isi kunci tidak pernah disertakan), dengan feedback subtitle `Copied diagnostics` dan catatan `action copy_diagnostics` di `desktop.log`. Helper `_diagnostics_text(config, log_path, health=None)` membaca `/v1/status` (fallback `/v1/info`) dan tetap aman saat daemon offline (`daemon_version=offline`, `spool_encrypted=unknown`).
+- Tes: 251 stdlib tests (baru 2 tes `tests/test_desktop.py`: isi diagnostics lengkap + tidak memuat token/webhook + fallback offline/unknown; tombol `Copy diagnostics` terdaftar di header).
+- Visual: `docs/assets/desktop-app.png` di-refresh dari jendela GTK/WebKit2 nyata v1.68.0 (header bar dengan tombol Copy diagnostics); README/APP/USER-GUIDE/QUALITY/ROADMAP diperbarui.
+
 ## [1.67.0] - 2027-01-02
 
 ### Changed
