@@ -320,6 +320,29 @@ class ApiFlowTests(ApiTestBase):
         _, status, _ = http_json(self.base, "GET", "/v1/status")
         self.assertEqual(status["queue"]["by_status"]["queued"], 1)
 
+    def test_replay_dry_run_endpoint(self):
+        self.transport.script.append(QuotaExceededError("daily quota"))
+        code, body, _ = http_json(self.base, "POST", "/v1/send", self.sample(dedupe_key="dry1"))
+        self.assertEqual(code, 202)
+        http_json(self.base, "POST", "/v1/flush", {})
+        code_d, body_d, _ = http_json(self.base, "POST", "/v1/replay", {"ids": [body["id"]], "dry_run": True})
+        self.assertEqual(code_d, 200)
+        self.assertTrue(body_d["dry_run"])
+        self.assertEqual(body_d["would_replay"], [body["id"]])
+        self.assertEqual(body_d["replayed"], [])
+        _, status, _ = http_json(self.base, "GET", "/v1/status")
+        self.assertEqual(status["queue"]["by_status"]["deferred"], 1)
+        self.assertEqual(status["queue"]["by_status"]["queued"], 0)
+        code_bad, body_bad, _ = http_json(self.base, "POST", "/v1/replay", {"dry_run": "yes"})
+        self.assertEqual(code_bad, 400)
+        self.assertEqual(body_bad["error"], "validation_error")
+        code_r, body_r, _ = http_json(self.base, "POST", "/v1/replay", {"ids": [body["id"]]})
+        self.assertEqual(code_r, 200)
+        self.assertFalse(body_r["dry_run"])
+        self.assertEqual(body_r["replayed"], [body["id"]])
+        _, status2, _ = http_json(self.base, "GET", "/v1/status")
+        self.assertEqual(status2["queue"]["by_status"]["queued"], 1)
+
     def test_digest_through_api(self):
         self.config.force_batch = True
         self.config.batch_max = 2
