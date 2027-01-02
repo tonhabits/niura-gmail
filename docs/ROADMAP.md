@@ -37,6 +37,11 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.61.0 — encrypted spool end-to-end evidence from release archive (2027-01-02)
+
+- Produk utama (bukti ZDR P1): `ops/release_smoke.py` skenario `linux_encrypted_spool_e2e` pada daemon hasil ekstraksi arsip dengan `NIURA_SPOOL_KEY_FILE`: `.enc` + magic `NIURAENC1`, ciphertext tanpa marker, `/v1/status`/`/v1/info` `spool_encrypted=true`, `/v1/spool encrypted=true`, doctor `spool_encryption` ok enabled, restart mock → terkirim, spool kosong, audit bersih.
+- Ketahanan: `ops/resilience_test.py` skenario `E_encrypted_spool_tamper` (tamper 1 byte → `failed` `spool_decrypt_failed` + shred, 2 sisanya terkirim, spool kosong, audit bersih; 5/5 PASS); docs ZDR/OPERATIONS/RESILIENCE/QUALITY/README.
+
 ### v1.60.0 — quickstart --desktop + visual refresh v1.59.0 (2027-01-02)
 
 - Produk utama (onboarding Q13): `niura-gmail quickstart --desktop` meluncurkan `niura-gmail-desktop` detached setelah setup/daemon siap (POSIX `start_new_session`, Windows `DETACHED_PROCESS`); JSON `desktop {requested, available, launched, pid, command, error}`; tanpa display di Linux → `desktop_launch_failed` / `no_display` exit 1; sample card tetap tidak pernah terkirim otomatis; 2 tes baru (total 241).

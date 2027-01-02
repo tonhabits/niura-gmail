@@ -87,6 +87,14 @@ export NIURA_SPOOL_KEY_FILE=~/.capy/niura/spool.key   # atau tulis di config.env
   jaminan forensik media fisik. Rotasi kunci manual: ganti file kunci sebelum
   event baru (event yang masih antre dengan kunci lama harus di-flush dulu;
   belum ada multi-key envelope).
+- Bukti dari arsip rilis (v1.61.0): `ops/release_smoke.py` menjalankan
+  `linux_encrypted_spool_e2e` pada daemon hasil ekstraksi dengan
+  `NIURA_SPOOL_KEY_FILE` — memverifikasi file `.enc` + magic `NIURAENC1`,
+  ciphertext tanpa marker plaintext, `spool_encrypted=true` di `/v1/status` +
+  `/v1/info`, `encrypted=true` di `/v1/spool`, `doctor` `spool_encryption` ok
+  enabled, lalu restart transport `mock` → terkirim, spool kosong, audit bersih.
+  `ops/resilience_test.py` skenario E menambah bukti tamper → `failed`
+  `spool_decrypt_failed` + shred dengan sisa antrean tetap terkirim.
 
 ## Cara verifikasi (audit mandiri)
 

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.61.0] - 2027-01-02
+
+### Added
+
+- Produk utama (bukti ZDR P1 dari arsip rilis): `ops/release_smoke.py` kini menjalankan skenario **`linux_encrypted_spool_e2e`** pada daemon hasil ekstraksi arsip dengan `NIURA_SPOOL_KEY_FILE` (kunci uji 0600): enqueue event bertanda `ENCRYPTED-SPOOL-MARKER-<versi>` saat transport `none` → tepat 1 file spool `.enc`, magic `NIURAENC1`, ciphertext tanpa marker/`"title"` plaintext, `/v1/status` + `/v1/info` `spool_encrypted=true`, `/v1/spool` `encrypted=true`, `doctor` `spool_encryption=ok enabled`; restart dengan transport `mock` + kunci sama → event terkirim, spool kosong, `audit.log` bebas marker, exit 0 tanpa traceback.
+- Ketahanan: `ops/resilience_test.py` menambah skenario **E_encrypted_spool_tamper** — 3 event terenkripsi (`.enc`, ciphertext bersih), 1 file di-tamper 1 byte → restart → 1 event `failed` `last_error=spool_decrypt_failed` + file di-shred, 2 event terkirim, spool kosong, audit bebas plaintext (total 5/5 skenario PASS).
+- Docs: `docs/ZDR.md`, `docs/OPERATIONS.md`, `docs/RESILIENCE.md`, `docs/QUALITY.md` (Q7/Q8 + evidence log), README, ROADMAP diperbarui. Tes stdlib tetap 241 (skrip ops diuji lewat CI `ops-checks` + Release).
+
 ## [1.60.0] - 2027-01-02
 
 ### Added
