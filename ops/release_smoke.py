@@ -9,7 +9,11 @@ Linux tar.gz:
   * start the extracted daemon on an ephemeral port with an isolated
     NIURA_HOME and mock transport, verify /healthz + /v1/status, enqueue one
     event, confirm it is sent and the ZDR spool is empty, then stop it with
-    SIGTERM and check the exit code and stderr.
+    SIGTERM and check the exit code and stderr;
+  * API drain e2e (POST /v1/drain -> 202, clean exit 0) and panel dry-run e2e
+    (/panel has the Dry-run replay/cleanup buttons, POST /v1/replay and
+    /v1/spool/cleanup with dry_run:true report would_replay/would_shred
+    without touching queue, spool files or audit.log).
 
 Windows zip:
   * inspect entries: all Python modules, launchers, docs, ops scripts and
@@ -20,6 +24,7 @@ Exit code 0 only when every check passes.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -390,6 +395,169 @@ def test_linux_api_drain_e2e(root: Path, tmp: str, env: Dict[str, str], version:
         raise SystemExit("API drain end-to-end check failed: %r" % detail)
 
 
+def test_linux_panel_dryrun_e2e(root: Path, tmp: str, env: Dict[str, str], version: str, checks: List[Dict[str, Any]]) -> None:
+    home = Path(tmp) / "dryrun-home"
+    home.mkdir(mode=0o700)
+    port = _free_port()
+    dry_env = dict(env)
+    dry_env.update(
+        {
+            "NIURA_HOME": str(home),
+            "NIURA_LISTEN": "127.0.0.1:%d" % port,
+            "NIURA_TRANSPORT": "mock",
+            "NIURA_TICK_SECONDS": "30",
+            "NIURA_POLL_SECONDS": "60",
+            "NIURA_DAILY_LIMIT": "1",
+            "NIURA_BATCH_RESERVE": "0",
+        }
+    )
+    log_path = Path(tmp) / "panel-dryrun-daemon.log"
+    log_fh = open(log_path, "w", encoding="utf-8")
+    proc = subprocess.Popen(
+        [sys.executable, "bin/niura-gmaild"],
+        cwd=str(root),
+        env=dry_env,
+        stdout=log_fh,
+        stderr=subprocess.STDOUT,
+    )
+    base = "http://127.0.0.1:%d" % port
+    detail: Dict[str, Any] = {"version": version}
+    ok = False
+    try:
+        health: Dict[str, Any] = {}
+        up = False
+        deadline = time.time() + 12.0
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                break
+            try:
+                health = _http_json(base + "/healthz", timeout=1.0)
+                if health.get("ok") is True:
+                    up = True
+                    break
+            except Exception:
+                time.sleep(0.2)
+        if not up or health.get("version") != version:
+            raise RuntimeError("daemon failed health check: %r" % health)
+        first = _http_json(
+            base + "/v1/send",
+            body={
+                "sender": "Smoke Test",
+                "kind": "summary",
+                "title": "Dry-run panel first",
+                "context": "smoke",
+                "dedupe_key": "release-smoke-dryrun-a-%s" % version,
+            },
+        )
+        sent_deadline = time.time() + 8.0
+        st_wait: Dict[str, Any] = {}
+        while time.time() < sent_deadline:
+            st_wait = _http_json(base + "/v1/status", timeout=2.0)
+            if st_wait.get("queue", {}).get("by_status", {}).get("sent", 0) >= 1:
+                break
+            time.sleep(0.1)
+        second = _http_json(
+            base + "/v1/send",
+            body={
+                "sender": "Smoke Test",
+                "kind": "summary",
+                "title": "Dry-run panel second",
+                "context": "smoke",
+                "dedupe_key": "release-smoke-dryrun-b-%s" % version,
+            },
+        )
+        event_id = second.get("id")
+        detail["first_event_id"] = first.get("id")
+        detail["event_id"] = event_id
+        deferred_deadline = time.time() + 8.0
+        st_wait = {}
+        while time.time() < deferred_deadline:
+            st_wait = _http_json(base + "/v1/status", timeout=2.0)
+            if st_wait.get("queue", {}).get("by_status", {}).get("deferred", 0) >= 1:
+                break
+            time.sleep(0.1)
+        detail["wait_queue"] = st_wait.get("queue", {}).get("by_status")
+        orphan = home / "spool" / "orphan-dryrun.bin"
+        orphan_bytes = b"orphan-dryrun-payload"
+        orphan.write_bytes(orphan_bytes)
+        audit_path = home / "audit.log"
+
+        def _audit_hash() -> str | None:
+            if not audit_path.is_file():
+                return None
+            return hashlib.sha256(audit_path.read_bytes()).hexdigest()
+
+        audit_before = _audit_hash()
+        with urllib.request.urlopen(base + "/panel", timeout=3.0) as resp:
+            panel_code = resp.status
+            panel_text = resp.read().decode("utf-8", errors="replace")
+        tokens = [
+            'id="dryRunOut"',
+            "function dryRunText(label, r)",
+            "async function dryRun(path, body, label)",
+            "Dry-run replay",
+            "Dry-run cleanup",
+            "Object.assign({dry_run: true}",
+            "would_replay",
+            "would_shred",
+            "no changes made",
+        ]
+        missing = [t for t in tokens if t not in panel_text]
+        detail["panel_code"] = panel_code
+        detail["panel_missing_tokens"] = missing
+        st_before = _http_json(base + "/v1/status", timeout=2.0)
+        replay = _http_json(base + "/v1/replay", body={"statuses": ["failed", "deferred"], "dry_run": True})
+        cleanup = _http_json(base + "/v1/spool/cleanup", body={"dry_run": True, "grace_seconds": 0})
+        st_after = _http_json(base + "/v1/status", timeout=2.0)
+        audit_after = _audit_hash()
+        detail["replay"] = replay
+        detail["cleanup"] = cleanup
+        detail["audit_unchanged"] = audit_before is not None and audit_before == audit_after
+        detail["orphan_kept"] = orphan.is_file() and orphan.read_bytes() == orphan_bytes
+        detail["queue_unchanged"] = st_before.get("queue", {}).get("by_status") == st_after.get("queue", {}).get("by_status")
+        detail["spool_files_unchanged"] = st_before.get("spool_files") == st_after.get("spool_files")
+        ok = (
+            panel_code == 200
+            and not missing
+            and replay.get("ok") is True
+            and replay.get("dry_run") is True
+            and replay.get("would_replay") == [event_id]
+            and replay.get("replayed") == []
+            and cleanup.get("ok") is True
+            and cleanup.get("dry_run") is True
+            and cleanup.get("would_shred") == 1
+            and cleanup.get("would_free_bytes") == len(orphan_bytes)
+            and cleanup.get("orphaned_removed") == 0
+            and detail["audit_unchanged"]
+            and detail["orphan_kept"]
+            and detail["queue_unchanged"]
+            and detail["spool_files_unchanged"]
+            and st_before.get("queue", {}).get("by_status", {}).get("deferred") == 1
+            and st_before.get("queue", {}).get("by_status", {}).get("sent") == 1
+        )
+    except Exception as exc:
+        detail["error"] = type(exc).__name__
+        detail["message"] = str(exc)[:200]
+    finally:
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGTERM)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+        if not log_fh.closed:
+            log_fh.close()
+        log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
+        detail["traceback"] = "Traceback" in log_text
+        detail["rc"] = proc.returncode
+        if detail["traceback"]:
+            ok = False
+    checks.append({"check": "linux_panel_dryrun_e2e", "ok": ok, **detail})
+    if not ok:
+        raise SystemExit("panel dry-run end-to-end check failed: %r" % detail)
+
+
 def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], require_gui: bool = False) -> None:
     with tempfile.TemporaryDirectory(prefix="niura-smoke-") as tmp:
         root = Path(tmp) / "app"
@@ -538,6 +706,7 @@ def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], requir
             raise SystemExit("extracted daemon stop failed rc=%s log=%s" % (rc, log_text[-400:]))
 
         test_linux_api_drain_e2e(root, tmp, env, version, checks)
+        test_linux_panel_dryrun_e2e(root, tmp, env, version, checks)
 
         enc_home = Path(tmp) / "enc-home"
         enc_home.mkdir(mode=0o700)

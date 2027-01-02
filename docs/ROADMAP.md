@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.82.0 — release smoke linux_panel_dryrun_e2e (2027-01-02)
+
+- Produk utama (bukti rilis end-to-end): check baru `linux_panel_dryrun_e2e` di `ops/release_smoke.py` — daemon segar dari arsip rilis (`NIURA_DAILY_LIMIT=1` → 1 sent + 1 deferred), `/panel` memuat tombol Dry-run replay/cleanup + `#dryRunOut` + `dryRun`/`dryRunText`, file orphan 21 B ditanam, `POST /v1/replay {dry_run:true}` → `would_replay` event deferred + `replayed: []`, `POST /v1/spool/cleanup {dry_run:true, grace_seconds:0}` → `would_shred:1`, `would_free_bytes:21`, `orphaned_removed:0`, sha256 `audit.log` identik, orphan tetap ada, antrean/spool tidak berubah; docs OPERATIONS/QUALITY.
+
 ### v1.81.0 — desktop diagnostics v2 (2027-01-02)
 
 - Produk utama (desktop app diagnosa operator): **Copy diagnostics** kini memuat `queue_pending`, `queue_failed`, `draining`, `worker_tick_age_s`, `worker_last_tick_duration_s`, `worker_draining` dari `/v1/status` (fallback `unknown` saat offline; helper `_diag_bool`/`_diag_num`), tooltip diperbarui; tes desktop diperluas (total 296); docs APP/USER-GUIDE/QUALITY.

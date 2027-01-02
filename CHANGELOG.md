@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.82.0] - 2027-01-02
+
+### Added
+
+- Produk utama (bukti rilis end-to-end): check baru **`linux_panel_dryrun_e2e`** di `ops/release_smoke.py` (berjalan di workflow `Release` + `Ops checks`). Dari arsip rilis yang diekstrak: daemon segar terisolasi (`NIURA_TRANSPORT=mock`, `NIURA_DAILY_LIMIT=1`, `NIURA_BATCH_RESERVE=0`) → event pertama terkirim, event kedua deferred; `GET /panel` 200 memuat `#dryRunOut`, `dryRunText`, `dryRun`, `Dry-run replay`, `Dry-run cleanup`, `Object.assign({dry_run: true}`, `would_replay`, `would_shred`, `no changes made`; file orphan 21 B ditanam di spool; `POST /v1/replay {statuses:["failed","deferred"], dry_run:true}` → `would_replay` = event deferred, `replayed: []`; `POST /v1/spool/cleanup {dry_run:true, grace_seconds:0}` → `would_shred: 1`, `would_free_bytes: 21`, `orphaned_removed: 0`; sha256 `audit.log` identik sebelum/sesudah, file orphan tetap ada, `queue.by_status` + `spool_files` tidak berubah; exit 0 tanpa traceback.
+- Tes: 296 stdlib tests (tidak berubah; check dijalankan oleh `ops/release_smoke.py`).
+- Docs: OPERATIONS (release smoke), QUALITY (Q14 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.81.0] - 2027-01-02
 
 ### Added
