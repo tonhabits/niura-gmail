@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.82.1] - 2027-01-03
+
+### Fixed
+
+- Hotfix flaky test (ditemukan di workflow `Release` v1.82.0: job `test` gagal `test_cli.HttpCliTests.test_drain_trigger_only` — `calls [] != [1]`; build-release ter-skip sehingga v1.82.0 tidak terbit, tag `v1.82.0` tanpa aset rilis). Penyebab: `POST /v1/drain` sengaja mengirim `202` lebih dulu baru memanggil callback drain (perbaikan race v1.77.0), jadi klien CLI `drain --wait 0` bisa keluar sebelum thread server menjalankan callback. Tes `test_drain_trigger_only`, `test_drain_accepts_url_after_subcommand`, dan `test_drain_timeout_exits_2` kini menunggu efek callback (`HttpCliTests.wait_calls`, polling maks 2 dtk) sebelum mengassert `calls == [1]`; tidak ada perubahan perilaku produk.
+- Tes: 296 stdlib tests (jumlah tetap; helper `wait_calls` + `import time`). Diuji 8× berturut-turut `test_cli -k drain` OK.
+- Rilis pertama yang terbit untuk lini v1.82 adalah **v1.82.1** (v1.82.0 hanya tag tanpa GitHub Release).
+
 ## [1.82.0] - 2027-01-02
 
 ### Added

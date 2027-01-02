@@ -5,6 +5,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -501,6 +502,12 @@ class HttpCliTests(CliTestBase):
         self.thread.join(timeout=2)
         super().tearDown()
 
+    def wait_calls(self, calls, n=1, timeout=2.0):
+        deadline = time.time() + timeout
+        while len(calls) < n and time.time() < deadline:
+            time.sleep(0.01)
+        return calls
+
     def test_http_enqueue_status_flush_quota_replay(self):
         opts = self.write_options()
         code, out, err = self.run_cli(
@@ -600,6 +607,7 @@ class HttpCliTests(CliTestBase):
         self.assertTrue(data["ok"])
         self.assertTrue(data["draining"])
         self.assertFalse(data["stopped"])
+        self.wait_calls(calls)
         self.assertEqual(calls, [1])
 
     def test_drain_trigger_only(self):
@@ -611,6 +619,7 @@ class HttpCliTests(CliTestBase):
         self.assertTrue(data["ok"])
         self.assertFalse(data["stopped"])
         self.assertEqual(data["waited_s"], 0.0)
+        self.wait_calls(calls)
         self.assertEqual(calls, [1])
 
     def test_drain_accepts_url_after_subcommand(self):
@@ -620,6 +629,7 @@ class HttpCliTests(CliTestBase):
         self.assertEqual(code, 0, err + out)
         data = json.loads(out)
         self.assertTrue(data["ok"])
+        self.wait_calls(calls)
         self.assertEqual(calls, [1])
 
     def test_drain_unavailable_returns_1(self):
