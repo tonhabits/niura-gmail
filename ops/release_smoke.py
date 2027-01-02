@@ -15,7 +15,10 @@ Linux tar.gz:
     /v1/spool/cleanup with dry_run:true report would_replay/would_shred
     without touching queue, spool files or audit.log), and CLI drain e2e
     (bin/niura-gmail-ctl --url ... drain --wait 10 -> rc 0, JSON stopped:true,
-    daemon exit 0, API drain + stopped in the log, no traceback).
+    daemon exit 0, API drain + stopped in the log, no traceback), and CLI
+    brief e2e (status/uptime --brief --fail-on-alert -> rc 0, one line with
+    version, spool_encrypted=false, draining=false, alerts=none and a numeric
+    last_tick_duration_s).
 
 Windows zip:
   * inspect entries: all Python modules, launchers, docs, ops scripts and
@@ -656,6 +659,123 @@ def test_linux_cli_drain_e2e(root: Path, tmp: str, env: Dict[str, str], version:
         raise SystemExit("CLI drain end-to-end check failed: %r" % detail)
 
 
+def test_linux_cli_brief_e2e(root: Path, tmp: str, env: Dict[str, str], version: str, checks: List[Dict[str, Any]]) -> None:
+    home = Path(tmp) / "cli-brief-home"
+    home.mkdir(mode=0o700)
+    port = _free_port()
+    cli_env = dict(env)
+    cli_env.update(
+        {
+            "NIURA_HOME": str(home),
+            "NIURA_LISTEN": "127.0.0.1:%d" % port,
+            "NIURA_TRANSPORT": "mock",
+            "NIURA_TICK_SECONDS": "1",
+            "NIURA_DRAIN_SECONDS": "3",
+            "NIURA_POLL_SECONDS": "60",
+        }
+    )
+    log_path = Path(tmp) / "cli-brief-daemon.log"
+    log_fh = open(log_path, "w", encoding="utf-8")
+    proc = subprocess.Popen(
+        [sys.executable, "bin/niura-gmaild"],
+        cwd=str(root),
+        env=cli_env,
+        stdout=log_fh,
+        stderr=subprocess.STDOUT,
+    )
+    base = "http://127.0.0.1:%d" % port
+    detail: Dict[str, Any] = {"version": version}
+    ok = False
+    try:
+        health: Dict[str, Any] = {}
+        up = False
+        deadline = time.time() + 12.0
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                break
+            try:
+                health = _http_json(base + "/healthz", timeout=1.0)
+                if health.get("ok") is True:
+                    up = True
+                    break
+            except Exception:
+                time.sleep(0.2)
+        if not up or health.get("version") != version:
+            raise RuntimeError("daemon failed health check: %r" % health)
+        tick_deadline = time.time() + 6.0
+        while time.time() < tick_deadline:
+            health = _http_json(base + "/healthz", timeout=1.0)
+            if ((health.get("worker") or {}).get("last_tick_duration_s")) is not None:
+                break
+            time.sleep(0.2)
+        detail["last_tick_duration_s"] = (health.get("worker") or {}).get("last_tick_duration_s")
+        briefs: Dict[str, Dict[str, Any]] = {}
+        for name in ("status", "uptime"):
+            cli = subprocess.run(
+                [sys.executable, "bin/niura-gmail-ctl", "--url", base, name, "--brief", "--fail-on-alert"],
+                cwd=str(root),
+                env=cli_env,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            line = (cli.stdout or "").strip()
+            briefs[name] = {
+                "rc": cli.returncode,
+                "line": line,
+                "stderr": (cli.stderr or "")[-200:],
+                "single_line": "\n" not in line,
+            }
+        detail["briefs"] = briefs
+        proc.send_signal(signal.SIGTERM)
+        try:
+            rc = proc.wait(timeout=10.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            rc = proc.wait(timeout=5.0)
+            detail["timeout"] = True
+        log_fh.close()
+        log_text = log_path.read_text(encoding="utf-8", errors="replace")
+        detail["rc"] = rc
+        detail["traceback"] = "Traceback" in log_text
+
+        def _brief_ok(name: str) -> bool:
+            b = briefs.get(name) or {}
+            line = b.get("line") or ""
+            parts = line.split()
+            return (
+                b.get("rc") == 0
+                and b.get("single_line") is True
+                and ("version=%s" % version) in parts
+                and "spool_encrypted=false" in parts
+                and "draining=false" in parts
+                and "alerts=none" in parts
+                and any(p.startswith("last_tick_duration_s=") and p != "last_tick_duration_s=-" for p in parts)
+            )
+
+        detail["status_ok"] = _brief_ok("status")
+        detail["uptime_ok"] = _brief_ok("uptime")
+        ok = (
+            detail["last_tick_duration_s"] is not None
+            and detail["status_ok"]
+            and detail["uptime_ok"]
+            and rc == 0
+            and not detail["traceback"]
+        )
+    except Exception as exc:
+        detail["error"] = type(exc).__name__
+        detail["message"] = str(exc)[:200]
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5.0)
+        if not log_fh.closed:
+            log_fh.close()
+    checks.append({"check": "linux_cli_brief_e2e", "ok": ok, **detail})
+    if not ok:
+        raise SystemExit("CLI brief end-to-end check failed: %r" % detail)
+
+
 def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], require_gui: bool = False) -> None:
     with tempfile.TemporaryDirectory(prefix="niura-smoke-") as tmp:
         root = Path(tmp) / "app"
@@ -806,6 +926,7 @@ def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], requir
         test_linux_api_drain_e2e(root, tmp, env, version, checks)
         test_linux_panel_dryrun_e2e(root, tmp, env, version, checks)
         test_linux_cli_drain_e2e(root, tmp, env, version, checks)
+        test_linux_cli_brief_e2e(root, tmp, env, version, checks)
 
         enc_home = Path(tmp) / "enc-home"
         enc_home.mkdir(mode=0o700)

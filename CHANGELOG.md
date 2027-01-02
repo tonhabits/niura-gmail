@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.85.0] - 2027-01-03
+
+### Added
+
+- Produk utama (bukti rilis end-to-end): check baru **`linux_cli_brief_e2e`** di `ops/release_smoke.py` (workflow `Release` + `Ops checks`). Dari arsip rilis yang diekstrak: daemon segar terisolasi (`NIURA_TRANSPORT=mock`, `NIURA_TICK_SECONDS=1`, `NIURA_DRAIN_SECONDS=3`, `NIURA_POLL_SECONDS=60`), tunggu `worker.last_tick_duration_s` non-null, lalu `bin/niura-gmail-ctl --url http://127.0.0.1:PORT status --brief --fail-on-alert` dan `uptime --brief --fail-on-alert` → rc 0, output satu baris memuat `version=<v>`, `spool_encrypted=false`, `draining=false`, `alerts=none`, dan `last_tick_duration_s=<numerik>` (bukan `-`); SIGTERM daemon → rc 0 tanpa traceback. Total check smoke menjadi 18.
+- Tes: 296 stdlib tests (tidak berubah; check dijalankan `ops/release_smoke.py`).
+- Docs: OPERATIONS (release smoke), QUALITY (Q4 + evidence log), ROADMAP, CHANGELOG.
+
 ## [1.84.0] - 2027-01-03
 
 ### Added
