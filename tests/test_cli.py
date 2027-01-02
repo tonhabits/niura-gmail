@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -572,6 +573,61 @@ class HttpCliTests(CliTestBase):
         self.assertEqual(data["replayed"], [])
         status = self.service.status()
         self.assertEqual(status["queue"]["by_status"]["deferred"], 1)
+
+    def test_drain_stops_server(self):
+        def callback():
+            def later():
+                self.server.shutdown()
+                self.server.server_close()
+
+            threading.Thread(target=later, daemon=True).start()
+
+        self.server.drain_callback = callback
+        code, out, err = self.run_cli(["--url", self.base, "drain", "--wait", "5", "--interval", "0.05"])
+        self.assertEqual(code, 0, err + out)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["draining"])
+        self.assertTrue(data["stopped"])
+        self.assertGreaterEqual(data["waited_s"], 0.0)
+
+    def test_drain_timeout_exits_2(self):
+        calls = []
+        self.server.drain_callback = lambda: calls.append(1)
+        code, out, err = self.run_cli(["--url", self.base, "drain", "--wait", "0.3", "--interval", "0.05"])
+        self.assertEqual(code, 2, err + out)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["draining"])
+        self.assertFalse(data["stopped"])
+        self.assertEqual(calls, [1])
+
+    def test_drain_trigger_only(self):
+        calls = []
+        self.server.drain_callback = lambda: calls.append(1)
+        code, out, err = self.run_cli(["--url", self.base, "drain", "--wait", "0"])
+        self.assertEqual(code, 0, err + out)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertFalse(data["stopped"])
+        self.assertEqual(data["waited_s"], 0.0)
+        self.assertEqual(calls, [1])
+
+    def test_drain_unavailable_returns_1(self):
+        code, out, err = self.run_cli(["--url", self.base, "drain"])
+        self.assertEqual(code, 1, err + out)
+        data = json.loads(out)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["error"], "drain_unavailable")
+
+    def test_drain_unreachable_returns_2(self):
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        code, out, err = self.run_cli(["--url", "http://127.0.0.1:%d" % port, "drain", "--wait", "0.5"])
+        self.assertEqual(code, 2)
+        self.assertIn("daemon unreachable", err)
 
     def test_http_error_propagated(self):
         code, out, err = self.run_cli(

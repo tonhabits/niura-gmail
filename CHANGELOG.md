@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.75.0] - 2027-01-02
+
+### Added
+
+- Produk utama (kontrol operator CLI): **`niura-gmail-ctl drain [--wait 15] [--interval 0.2]`** — memanggil `POST /v1/drain` lalu polling `/healthz` sampai daemon berhenti; output JSON `{ok, draining, stopped, waited_s}`. Exit 0 bila daemon berhenti, exit 2 bila timeout (masih hidup) atau daemon tidak terjangkau, exit 1 bila endpoint menolak (`drain_unavailable`, auth); `--wait 0` hanya memicu drain dan langsung kembali (`stopped:false`, `waited_s:0.0`). Respons HTTP error/tidak tersedia diteruskan sebagai JSON + exit code yang jelas.
+- Tes: 289 stdlib tests (5 baru di `tests/test_cli.py`: drain menghentikan server lokal → `stopped:true` rc 0; timeout → rc 2 `stopped:false`; `--wait 0` trigger-only; tanpa callback → 503 → rc 1 `drain_unavailable`; unreachable → rc 2 `daemon unreachable`).
+- Docs: README (contoh CLI), OPERATIONS (graceful drain), API (`/v1/drain`), QUALITY (Q4 + evidence log), ROADMAP.
+
 ## [1.74.0] - 2027-01-02
 
 ### Added
