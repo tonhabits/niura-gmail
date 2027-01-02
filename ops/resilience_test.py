@@ -10,6 +10,9 @@ Skenario (tidak menyentuh produksi, transport mock/none, port terpisah):
   C. rotasi audit log (NIURA_AUDIT_MAX_BYTES kecil) -> audit.log.1 terbentuk 0600.
   D. kuota harian habis (NIURA_DAILY_LIMIT=1) -> event sisa deferred; restart
      daemon -> status deferred tetap ada (tidak hilang).
+  E. spool terenkripsi (NIURA_SPOOL_KEY_FILE): file .enc ciphertext tanpa
+     marker plaintext; 1 file di-tamper -> restart -> event gagal
+     spool_decrypt_failed + shred, sisanya terkirim, audit bebas plaintext.
 
 Pemakaian: python3 ops/resilience_test.py [--json]
 """
@@ -212,6 +215,63 @@ def main():
             "ok": d_ok, "quota_used": used1, "before_restart": by1, "after_restart": by2,
         }
         report["ok"] = report["ok"] and d_ok
+        # ---------- E: encrypted spool + tamper ----------
+        home = os.path.join(tmp, "e", "home")
+        os.makedirs(home, mode=0o700)
+        key_path = os.path.join(tmp, "e", "spool.key")
+        with open(key_path, "w", encoding="utf-8") as fh:
+            fh.write("5a" * 32 + "\n")
+        os.chmod(key_path, 0o600)
+        enc = {"NIURA_SPOOL_KEY_FILE": key_path}
+        proc, base, log = start_daemon(home, 8798, {**enc, "NIURA_TICK_SECONDS": "30", "NIURA_BACKOFF_BASE": "1"}, transport="none")
+        for i in range(3):
+            http(base, "/v1/send", event(i, "enc"))
+        time.sleep(0.3)
+        _, s1 = http(base, "/v1/status")
+        spool_dir = os.path.join(home, "spool")
+        files = sorted(os.listdir(spool_dir)) if os.path.isdir(spool_dir) else []
+        magic_ok = bool(files)
+        raw_clean = True
+        for name in files:
+            with open(os.path.join(spool_dir, name), "rb") as fh:
+                raw = fh.read()
+            if not name.endswith(".enc") or not raw.startswith(b"NIURAENC1"):
+                magic_ok = False
+            if b"resilience marker enc-" in raw:
+                raw_clean = False
+        stop(proc, log)
+        tampered = False
+        if files:
+            target = os.path.join(spool_dir, files[0])
+            with open(target, "rb") as fh:
+                blob = bytearray(fh.read())
+            blob[-1] ^= 0xFF
+            with open(target, "wb") as fh:
+                fh.write(bytes(blob))
+            tampered = True
+        proc, base, log = start_daemon(home, 8798, {**enc, "NIURA_TICK_SECONDS": "0.5", "NIURA_BACKOFF_BASE": "1"}, transport="mock")
+        ok, s2 = wait_pending_zero(base, 25)
+        _, events = http(base, "/v1/events?limit=500")
+        failed = [e for e in events.get("events", []) if e.get("status") == "failed"]
+        sent = [e for e in events.get("events", []) if e.get("status") == "sent"]
+        spool_left = wait_spool_empty(spool_dir)
+        stop(proc, log)
+        audit_path = os.path.join(home, "audit.log")
+        audit_text = open(audit_path, encoding="utf-8", errors="replace").read() if os.path.isfile(audit_path) else ""
+        e_ok = (
+            bool(files) and len(files) == 3 and all(n.endswith(".enc") for n in files)
+            and magic_ok and raw_clean and s1.get("spool_encrypted") is True
+            and tampered and ok and len(failed) == 1
+            and failed[0].get("last_error") == "spool_decrypt_failed"
+            and len(sent) == 2 and spool_left == 0 and "resilience marker" not in audit_text
+        )
+        report["scenarios"]["E_encrypted_spool_tamper"] = {
+            "ok": e_ok, "spool_files": files, "status_encrypted": s1.get("spool_encrypted"),
+            "magic_ok": magic_ok, "raw_clean": raw_clean, "failed": len(failed),
+            "sent": len(sent), "spool_left": spool_left,
+            "audit_clean": "resilience marker" not in audit_text,
+        }
+        report["ok"] = report["ok"] and e_ok
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if args.json:

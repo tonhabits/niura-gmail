@@ -1,8 +1,8 @@
 # Uji ketahanan Niura Gmail (30 Des 2026)
 
-`ops/resilience_test.py` menjalankan empat skenario chaos terkendali di home
+`ops/resilience_test.py` menjalankan lima skenario chaos terkendali di home
 sementara (transport `mock`/`none`, port terpisah, tidak menyentuh produksi).
-Hasil pada v1.1.0: **PASS** semua.
+Hasil pada v1.1.0: **PASS** semua (skenario E ditambahkan v1.61.0).
 
 ```bash
 python3 ops/resilience_test.py          # cetak ringkas
@@ -17,6 +17,7 @@ python3 ops/resilience_test.py --json   # JSON lengkap
 | B — batas spool + restart | `NIURA_MAX_SPOOL_FILES=2`, transport `none`: event 1–2 `202`, event ke-3 `429 spool_full`; restart → tetap `429`; transport `mock` → antrean habis | **PASS** — kode `[202, 202, 429]`, alert `spool_high` + `transport_unconfigured`, spool 0 file setelah drain |
 | C — rotasi audit log | `NIURA_AUDIT_MAX_BYTES=1024`, 12 event | **PASS** — `audit.log`, `.1`, `.2`, `.3` semua mode `0600` |
 | D — kuota habis + restart | `NIURA_DAILY_LIMIT=1`, 3 event → 1 email terkirim (batching/digest bisa membawa 1–2 event), sisanya deferred; restart | **PASS** — kuota email terpakai ≤ 1, total 3 event utuh, status antrean identik sebelum/sesudah restart |
+| E — spool terenkripsi + tamper (v1.61.0) | `NIURA_SPOOL_KEY_FILE` 0600, transport `none`: 3 event → 3 file `.enc` ciphertext tanpa marker; 1 file di-tamper 1 byte; restart transport `mock` | **PASS** — 1 event `failed` `last_error=spool_decrypt_failed` + file di-shred, 2 event terkirim, spool 0 file, audit bebas plaintext |
 
 ## Pelajaran operasional
 

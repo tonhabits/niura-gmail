@@ -270,6 +270,156 @@ def test_linux(archive: Path, version: str, checks: List[Dict[str, Any]], requir
         if not ok_stop:
             raise SystemExit("extracted daemon stop failed rc=%s log=%s" % (rc, log_text[-400:]))
 
+        enc_home = Path(tmp) / "enc-home"
+        enc_home.mkdir(mode=0o700)
+        key_path = Path(tmp) / "spool.key"
+        key_path.write_text("5a" * 32 + "\n", encoding="utf-8")
+        key_path.chmod(0o600)
+        enc_port = _free_port()
+        enc_env = dict(env)
+        enc_env.update(
+            {
+                "NIURA_HOME": str(enc_home),
+                "NIURA_LISTEN": "127.0.0.1:%d" % enc_port,
+                "NIURA_TRANSPORT": "none",
+                "NIURA_SPOOL_KEY_FILE": str(key_path),
+                "NIURA_TICK_SECONDS": "30",
+                "NIURA_BACKOFF_BASE": "1",
+            }
+        )
+        marker = "ENCRYPTED-SPOOL-MARKER-%s" % version
+        enc_log_path = Path(tmp) / "enc-daemon.log"
+        enc_base = "http://127.0.0.1:%d" % enc_port
+        enc_detail: Dict[str, Any] = {}
+        enc_ok = False
+
+        def enc_start(transport: str) -> tuple:
+            e = dict(enc_env)
+            e["NIURA_TRANSPORT"] = transport
+            if transport == "mock":
+                e["NIURA_TICK_SECONDS"] = "1"
+            fh = open(enc_log_path, "a", encoding="utf-8")
+            pr = subprocess.Popen(
+                [sys.executable, "bin/niura-gmaild"],
+                cwd=str(root),
+                env=e,
+                stdout=fh,
+                stderr=subprocess.STDOUT,
+            )
+            healthy = False
+            deadline = time.time() + 12.0
+            while time.time() < deadline:
+                if pr.poll() is not None:
+                    break
+                try:
+                    h = _http_json(enc_base + "/healthz", timeout=1.0)
+                    if h.get("ok") is True:
+                        healthy = True
+                        break
+                except Exception:
+                    time.sleep(0.25)
+            return pr, fh, healthy
+
+        def enc_stop(pr, fh) -> int:
+            pr.send_signal(signal.SIGTERM)
+            try:
+                code = pr.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pr.kill()
+                code = pr.wait(timeout=5)
+            fh.close()
+            return code
+
+        enc_proc, enc_fh, enc_up = enc_start("none")
+        enc_detail["up"] = enc_up
+        if enc_up:
+            enq = _http_json(
+                enc_base + "/v1/send",
+                body={
+                    "sender": "Smoke Test",
+                    "kind": "summary",
+                    "title": marker,
+                    "context": "secret " + marker,
+                    "dedupe_key": "release-smoke-enc-%s" % version,
+                },
+            )
+            st = _http_json(enc_base + "/v1/status", timeout=1.5)
+            info = _http_json(enc_base + "/v1/info", timeout=1.5)
+            spool_info = _http_json(enc_base + "/v1/spool", timeout=1.5)
+            spool_dir = enc_home / "spool"
+            files = sorted(p.name for p in spool_dir.iterdir() if p.is_file()) if spool_dir.is_dir() else []
+            enc_files = [n for n in files if n.endswith(".enc")]
+            blob = (spool_dir / enc_files[0]).read_bytes() if len(enc_files) == 1 else b""
+            magic_ok = blob.startswith(b"NIURAENC1")
+            cipher_clean = bool(blob) and marker.encode() not in blob and b'"title"' not in blob
+            doctor = subprocess.run(
+                [sys.executable, "bin/niura-gmail-ctl", "--home", str(enc_home), "doctor", "--json"],
+                cwd=str(root),
+                env=enc_env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            try:
+                doc = json.loads(doctor.stdout)
+            except Exception:
+                doc = {}
+            doc_enc = {c["name"]: c for c in doc.get("checks", [])}.get("spool_encryption", {})
+            rc1 = enc_stop(enc_proc, enc_fh)
+            enc_proc2, enc_fh2, up2 = enc_start("mock")
+            sent2 = False
+            st2: Dict[str, Any] = {}
+            deadline = time.time() + 12.0
+            while up2 and time.time() < deadline:
+                st2 = _http_json(enc_base + "/v1/status", timeout=1.5)
+                if st2.get("queue", {}).get("by_status", {}).get("sent", 0) >= 1 and st2.get("spool_files") == 0:
+                    sent2 = True
+                    break
+                time.sleep(0.25)
+            rc2 = enc_stop(enc_proc2, enc_fh2)
+            log_text2 = enc_log_path.read_text(encoding="utf-8", errors="replace")
+            audit_path = enc_home / "audit.log"
+            audit_text = audit_path.read_text(encoding="utf-8", errors="replace") if audit_path.is_file() else ""
+            spool_left = sorted(p.name for p in spool_dir.iterdir()) if spool_dir.is_dir() else []
+            enc_ok = all(
+                [
+                    bool(enq.get("ok")),
+                    st.get("spool_encrypted") is True,
+                    info.get("spool_encrypted") is True,
+                    spool_info.get("encrypted") is True,
+                    len(enc_files) == 1 and len(files) == 1,
+                    magic_ok,
+                    cipher_clean,
+                    doc_enc.get("status") == "ok" and "enabled" in str(doc_enc.get("detail", "")),
+                    rc1 == 0,
+                    up2,
+                    sent2,
+                    st2.get("spool_encrypted") is True,
+                    st2.get("spool_files") == 0,
+                    len(spool_left) == 0,
+                    marker not in audit_text,
+                    rc2 == 0 and "Traceback" not in log_text2,
+                ]
+            )
+            enc_detail = {
+                "spool_encrypted": st.get("spool_encrypted"),
+                "spool_files": len(files),
+                "enc_file": enc_files[0] if enc_files else None,
+                "magic_ok": magic_ok,
+                "ciphertext_clean": cipher_clean,
+                "doctor_spool_encryption": doc_enc.get("status"),
+                "sent_after_restart": st2.get("queue", {}).get("by_status", {}).get("sent"),
+                "spool_left": spool_left,
+                "audit_clean": marker not in audit_text,
+                "rc_stop": [rc1, rc2],
+            }
+        else:
+            enc_proc.kill()
+            enc_fh.close()
+        checks.append({"check": "linux_encrypted_spool_e2e", "ok": enc_ok, **enc_detail})
+        if not enc_ok:
+            raise SystemExit("encrypted spool end-to-end check failed: %r" % enc_detail)
+
         gui_python = None
         for candidate in ("/usr/bin/python3", sys.executable):
             if candidate and _python_has_webkit(candidate):
