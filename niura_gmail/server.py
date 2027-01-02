@@ -309,8 +309,8 @@ class Handler(BaseHTTPRequestHandler):
                 if callback is None:
                     self._send_json(503, {"ok": False, "error": "drain_unavailable"})
                     return
-                callback()
                 self._send_json(202, {"ok": True, "draining": True})
+                callback()
                 return
             if endpoint == "/v1/replay":
                 ids = body.get("ids")

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.77.0] - 2027-01-02
+
+### Added
+
+- Produk utama (reliabilitas/SLA — bukti otomatis tiap rilis): check baru **`linux_api_drain_e2e`** di `ops/release_smoke.py`. Menjalankan daemon segar hasil ekstraksi arsip rilis (home terisolasi 0700, port ephemeral, transport mock, `NIURA_TICK_SECONDS=1`, `NIURA_DRAIN_SECONDS=3`) lalu memverifikasi: `/healthz` `version` cocok, `draining:false`, `worker.in_flight:false`, `worker.draining:false`, `worker.last_tick_duration_s` non-null setelah tick pertama; `POST /v1/drain` → HTTP **202** `{"ok": true, "draining": true}`; proses keluar dengan **rc 0**; log memuat `drain requested via API, shutting down` dan `niura-gmaild stopped`; tidak ada `Traceback`. Detail check memuat semua field bukti; gagal → smoke gagal.
+- Perbaikan race (ditemukan saat menjalankan suite untuk rilis ini): `POST /v1/drain` kini mengirim respons `202` lebih dulu, baru memanggil callback drain (`niura_gmail/server.py`). Sebelumnya callback bisa memicu `server.shutdown()` + `server_close()` sebelum respons terkirim, menyebabkan `RemoteDisconnected` pada klien saat tick worker kebetulan idle. Diuji 5× berturut-turut `test_daemon_process_api_drain_exits_zero` + 26 tes drain/CLI drain PASS.
+- Docs: OPERATIONS (release smoke paragraph), QUALITY (Q8 + evidence log), ROADMAP, CHANGELOG. Tes stdlib tetap 291 (check ini dijalankan oleh `ops/release_smoke.py` di CI `Ops checks` + workflow `Release` dan tiap verifikasi rilis).
+
 ## [1.76.0] - 2027-01-02
 
 ### Added
