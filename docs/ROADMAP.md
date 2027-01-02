@@ -37,6 +37,10 @@ Niura Gmail is built in small, testable increments. Dates are targets, not promi
 
 - Produk utama (observabilitas): `spool_encrypted` di `/v1/status`, `/v1/info`, `/v1/uptime`; `encrypted` di `/v1/spool`; `spool_encrypted=false|true` di `status --brief` + `uptime --brief`; badge at-rest encryption di panel ZDR spool card; tes API/CLI/panel + docs.
 
+### v1.66.0 — encrypted load test with NIURA_SPOOL_KEY_FILE (2027-01-02)
+
+- Produk utama: `ops/load_test.py --spool-key` (kunci 0600 terisolasi) + report `encryption {configured, spool_encrypted, spool_extensions, spool_magic_ok, pass}`; `zdr.pass` menuntut `spool_encrypted=true` + sisa `.enc` magic `NIURAENC1`; bukti 300 event/burst 50: 50/50 202, 300 sent, 0 failed/deferred, spool 0, ZDR pass, marker bersih; catatan CPU AES pure-Python jujur; docs LOAD_TEST/ZDR/OPERATIONS/QUALITY/README.
+
 ### v1.65.0 — spool-key status (ZDR operator tooling) (2027-01-02)
 
 - Produk utama: `niura-gmail spool-key status [--json]` melaporkan `state` (disabled/enabled/configured_not_active/invalid), detail file kunci (path/mode/bytes/valid/key_bytes/mode_ok/error) dan status daemon (`spool_encrypted`, reachable/direct) tanpa mencetak kunci; exit 1 untuk invalid; `Config.load(validate_spool_key=False)` khusus status; 3 tes baru `SpoolKeyTests` (total 248); docs ZDR/APP/USER-GUIDE/OPERATIONS/QUALITY/INSIGHTS/README.

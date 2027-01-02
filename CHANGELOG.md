@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.66.0] - 2027-01-02
+
+### Added
+
+- Produk utama (bukti ZDR di bawah beban): `ops/load_test.py --spool-key` menjalankan load test dengan `NIURA_SPOOL_KEY_FILE` terisolasi (file kunci `0600` 64 hex di home sementara, tidak menyentuh kunci produksi). Report memuat `config.spool_key`, objek **`encryption`** (`configured`, `spool_encrypted`, `spool_extensions`, `spool_magic_ok`, `pass`) dan `zdr.encrypted`/`zdr.spool_encrypted`; `zdr.pass` kini juga menuntut `spool_encrypted=true`, semua sisa spool berakhiran `.enc` dengan magic `NIURAENC1`, dan (mode plaintext) menolak `spool_encrypted=true` yang tak terduga.
+- Bukti terukur (300 event, burst 50, transport `mock`, `--spool-key`): burst 50/50 HTTP 202, 300 sent / 0 failed / 0 deferred, spool 0 file, `encryption.pass=true`, `zdr.pass=true`, marker tidak ada di `audit.log`/`queue.db`/daemon log; biaya CPU AES pure-Python tercatat jujur (burst 50 wall 5,09 dtk, p50 1.098,7 ms, total ~63 dtk) — cocok untuk kuota consumer 480/hari, bukan burst tinggi.
+- Docs: `docs/LOAD_TEST.md` (cara ulang `--spool-key` + hasil + batas CPU), `docs/ZDR.md`, `docs/OPERATIONS.md`, `docs/QUALITY.md` (Q7 + evidence log), README, ROADMAP. Tes stdlib tetap 248.
+
 ## [1.65.0] - 2027-01-02
 
 ### Added

@@ -117,6 +117,16 @@ def scenario(args):
     })
     if args.force_batch:
         env["NIURA_FORCE_BATCH"] = "1"
+    key_path = ""
+    if getattr(args, "spool_key", False):
+        key_path = os.path.join(tmp, "spool.key")
+        with open(key_path, "w", encoding="ascii") as kf:
+            kf.write(os.urandom(32).hex() + "\n")
+        os.chmod(key_path, 0o600)
+        env["NIURA_SPOOL_KEY_FILE"] = key_path
+    elif env.get("NIURA_SPOOL_KEY_FILE"):
+        key_path = env["NIURA_SPOOL_KEY_FILE"]
+    encrypted_mode = bool(key_path)
     log_path = os.path.join(tmp, "daemon.log")
     logf = open(log_path, "wb")
     cmd = [sys.executable, os.path.join(ROOT, "bin", "niura-gmaild"),
@@ -132,6 +142,7 @@ def scenario(args):
             "batch_reserve": args.batch_reserve,
             "force_batch": args.force_batch,
             "port": port,
+            "spool_key": encrypted_mode,
         },
     }
     try:
@@ -306,6 +317,25 @@ def scenario(args):
             hits["events_columns"] = cols
         except Exception as e:
             hits["events_columns_error"] = str(e)
+        spool_encrypted = after.get("spool_encrypted") is True
+        spool_exts = sorted({os.path.splitext(n)[1] or "(none)" for n in spool_left})
+        spool_magic_ok = True
+        for name in spool_left:
+            with open(os.path.join(spool_dir, name), "rb") as sf:
+                if not sf.read(8) == b"NIURAENC1":
+                    spool_magic_ok = False
+        enc_ok = True
+        if encrypted_mode:
+            enc_ok = spool_encrypted and all(n.endswith(".enc") for n in spool_left) and spool_magic_ok
+        elif spool_encrypted:
+            enc_ok = False
+        report["encryption"] = {
+            "configured": encrypted_mode,
+            "spool_encrypted": spool_encrypted,
+            "spool_extensions": spool_exts,
+            "spool_magic_ok": spool_magic_ok if spool_left else None,
+            "pass": enc_ok,
+        }
         report["zdr"] = {
             "marker_in_audit": hits.get("audit.log"),
             "marker_in_db": hits.get("queue.db") or hits.get("queue.db-wal") or hits.get("queue.db-shm"),
@@ -314,11 +344,14 @@ def scenario(args):
             "spool_files_for_pending": len(pending_spool),
             "spool_files_unexpected": unexpected_spool[:5],
             "events_columns": hits.get("events_columns"),
+            "encrypted": encrypted_mode,
+            "spool_encrypted": spool_encrypted,
             "pass": (
                 not hits.get("audit.log")
                 and not (hits.get("queue.db") or hits.get("queue.db-wal") or hits.get("queue.db-shm"))
                 and not hits.get("daemon_log")
                 and len(unexpected_spool) == 0
+                and enc_ok
             ),
             "note": "spool hanya berisi payload event yang belum terkirim (deferred/queued); "
                     "setelah status=sent file di-shred (zero-fill + fsync + unlink).",
@@ -354,6 +387,7 @@ def main():
     ap.add_argument("--pace-floor", type=int, default=20)
     ap.add_argument("--pace-timeout", type=float, default=30.0)
     ap.add_argument("--max-flush-calls", type=int, default=60)
+    ap.add_argument("--spool-key", action="store_true", help="run with an isolated 0600 NIURA_SPOOL_KEY_FILE (encrypted spool)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
