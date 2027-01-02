@@ -45,6 +45,18 @@ Response:
 {"ok": true, "sent_emails": 1, "sent_events": 3, "digest_emails": 1, "deferred": 0, "failed": 0, "batches": 1, "transport": "apps_script"}
 ```
 
+## POST /v1/drain
+
+Triggers the same graceful drain as `SIGTERM`: stops scheduling new worker ticks, sets `draining`, keeps serving `/healthz` (`"draining": true`) while it waits up to `NIURA_DRAIN_SECONDS` for an in-flight tick to finish, then shuts down the HTTP server and exits 0. Body is optional/ignored. Requires the API token when configured.
+
+Response `202`:
+
+```json
+{"ok": true, "draining": true}
+```
+
+Returns `503 {"ok": false, "error": "drain_unavailable"}` when the server was created without a drain callback (embedded/standalone servers).
+
 ## POST /v1/replay
 
 Requeue non-sent events whose spool payload still exists.

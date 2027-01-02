@@ -166,6 +166,7 @@ Credentials are read from the environment, a `0600` `config.env` in `NIURA_HOME`
 | `POST /v1/send` | Enqueue an event. Returns `202` (`200` on dedupe hit) with `{id, status, duplicate, priority}`. |
 | `POST /v1/flush` | Process due events now (`{max_batches?: int}`). |
 | `POST /v1/replay` | Requeue `failed`/`deferred` events that still have a spool payload (`{ids?: [], statuses?: [], dry_run?: false}`); `dry_run: true` previews `would_replay`/`skipped` without changing the queue. |
+| `POST /v1/drain` | Graceful drain without an OS signal: stops new ticks, waits for the in-flight tick (up to `NIURA_DRAIN_SECONDS`), then shuts down and exits 0 (`202 {ok, draining:true}`). |
 | `GET /v1/status` | Queue counts, quota snapshot, transport, worker state. |
 | `GET /v1/info` | Version, transport readiness, limits and feature flags (gmail_api, fallback, labels). |
 | `GET /v1/events` | Metadata-only event listing (`?status=sent&kind=request&limit=100`). |

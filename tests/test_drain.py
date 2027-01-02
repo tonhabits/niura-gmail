@@ -10,10 +10,12 @@ import sys
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 
 from niura_gmail import daemon
 from niura_gmail.daemon import QueueWorker, _wait_for_drain
+from niura_gmail.server import make_server
 from niura_gmail.service import NiuraService
 from niura_gmail.transport import MockTransport
 
@@ -197,6 +199,79 @@ class DrainShutdownTests(unittest.TestCase):
         self.assertLess(time.monotonic() - t0, 0.1)
 
 
+class DrainApiTests(TempDirTestCase):
+    def _post(self, url, payload=b"{}", headers=None):
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json", **(headers or {})},
+            method="POST",
+        )
+        return urllib.request.urlopen(req, timeout=5)
+
+    def test_api_drain_invokes_callback_and_healthz_shows_draining(self):
+        cfg = make_config(self.tmpdir, NIURA_TICK_SECONDS="5", NIURA_POLL_SECONDS="60")
+        svc = NiuraService(cfg, transport=MockTransport(), clock=FakeClock(1798621200.0))
+        calls = []
+        server = make_server(cfg, svc, port=0, drain_callback=lambda: (calls.append(1), svc.set_draining(True)))
+        base = "http://127.0.0.1:%d" % server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        thread.start()
+        try:
+            with self._post(base + "/v1/drain") as resp:
+                self.assertEqual(resp.status, 202)
+                data = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(data, {"ok": True, "draining": True})
+            self.assertEqual(calls, [1])
+            with urllib.request.urlopen(base + "/healthz", timeout=5) as resp:
+                health = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(health["draining"])
+            self.assertTrue(health["worker"]["draining"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_api_drain_unavailable_without_callback(self):
+        cfg = make_config(self.tmpdir)
+        svc = NiuraService(cfg, transport=MockTransport(), clock=FakeClock(1798621200.0))
+        server = make_server(cfg, svc, port=0)
+        base = "http://127.0.0.1:%d" % server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        thread.start()
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                self._post(base + "/v1/drain")
+            self.assertEqual(ctx.exception.code, 503)
+            body = json.loads(ctx.exception.read().decode("utf-8"))
+            self.assertEqual(body["error"], "drain_unavailable")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_api_drain_requires_auth_when_token_configured(self):
+        cfg = make_config(self.tmpdir, NIURA_API_TOKEN="test-token")
+        svc = NiuraService(cfg, transport=MockTransport(), clock=FakeClock(1798621200.0))
+        calls = []
+        server = make_server(cfg, svc, port=0, drain_callback=lambda: calls.append(1))
+        base = "http://127.0.0.1:%d" % server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        thread.start()
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                self._post(base + "/v1/drain")
+            self.assertEqual(ctx.exception.code, 401)
+            self.assertEqual(calls, [])
+            with self._post(base + "/v1/drain", headers={"Authorization": "Bearer test-token"}) as resp:
+                self.assertEqual(resp.status, 202)
+            self.assertEqual(calls, [1])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+
 class DaemonDrainProcessTests(TempDirTestCase):
     def test_daemon_process_sigterm_drains_and_exits_zero(self):
         sock = socket.socket()
@@ -253,8 +328,78 @@ class DaemonDrainProcessTests(TempDirTestCase):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=5.0)
-        log_text = open(log_path, encoding="utf-8", errors="replace").read()
+        with open(log_path, encoding="utf-8", errors="replace") as handle:
+            log_text = handle.read()
         self.assertIn("draining and shutting down", log_text)
+        self.assertIn("niura-gmaild stopped", log_text)
+
+    def test_daemon_process_api_drain_exits_zero(self):
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        home = os.path.join(self.tmpdir, "home")
+        os.makedirs(home, mode=0o700, exist_ok=True)
+        log_path = os.path.join(self.tmpdir, "daemon-api-drain.log")
+        env = dict(os.environ)
+        env.update(
+            {
+                "NIURA_HOME": home,
+                "NIURA_PORT": str(port),
+                "NIURA_TRANSPORT": "mock",
+                "NIURA_TICK_SECONDS": "1",
+                "NIURA_DRAIN_SECONDS": "3",
+                "NIURA_POLL_SECONDS": "60",
+                "NIURA_OAUTH_TOKEN": os.path.join(self.tmpdir, "absent-oauth.json"),
+                "NIURA_MAIL_ENV": os.path.join(self.tmpdir, "absent-mail.env"),
+                "NIURA_LISTEN": "127.0.0.1:%d" % port,
+            }
+        )
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        env["PYTHONPATH"] = repo
+        with open(log_path, "wb") as log_file:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "niura_gmail.daemon", "--home", home, "--port", str(port), "--transport", "mock"],
+                cwd=repo,
+                env=env,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+            )
+        try:
+            deadline = time.monotonic() + 10.0
+            healthy = False
+            while time.monotonic() < deadline:
+                try:
+                    with urllib.request.urlopen("http://127.0.0.1:%d/healthz" % port, timeout=1.0) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                    if data.get("ok"):
+                        healthy = True
+                        break
+                except OSError:
+                    pass
+                if proc.poll() is not None:
+                    break
+                time.sleep(0.1)
+            self.assertTrue(healthy, "daemon did not start")
+            req = urllib.request.Request(
+                "http://127.0.0.1:%d/v1/drain" % port,
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                self.assertEqual(resp.status, 202)
+                body = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(body, {"ok": True, "draining": True})
+            rc = proc.wait(timeout=10.0)
+            self.assertEqual(rc, 0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5.0)
+        with open(log_path, encoding="utf-8", errors="replace") as handle:
+            log_text = handle.read()
+        self.assertIn("drain requested via API, shutting down", log_text)
         self.assertIn("niura-gmaild stopped", log_text)
 
 

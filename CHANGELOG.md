@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.73.0] - 2027-01-02
+
+### Added
+
+- Produk utama (reliabilitas/SLA): **`POST /v1/drain`** — memicu graceful drain yang sama dengan `SIGTERM` tanpa sinyal OS: menghentikan tick baru, menandai `draining`, tetap melayani `/healthz` (`"draining": true`) selama menunggu tick in-flight selesai hingga `NIURA_DRAIN_SECONDS`, lalu shutdown dan exit 0. Respons `202 {"ok": true, "draining": true}`, log `drain requested via API, shutting down`; idempoten bila dipanggil berulang selama daemon masih terjangkau; wajib token API bila `NIURA_API_TOKEN` diset; `503 {"error":"drain_unavailable"}` bila server dibuat tanpa callback drain. Wiring: `NiuraHTTPServer`/`make_server(..., drain_callback=...)`, daemon mendaftarkan `_api_drain` yang berbagi `_start_drain()` dengan handler sinyal.
+- Tes: 279 stdlib tests (baru 4 di `tests/test_drain.py`: API drain memanggil callback + `/healthz` `draining:true`; tanpa callback → 503 `drain_unavailable`; auth 401 tanpa token / 202 dengan bearer; proses nyata `niura-gmaild` menerima `POST /v1/drain` → 202 → exit 0 dengan log `drain requested via API` + `stopped`).
+- Docs: README (tabel API), API (`/v1/drain`), OPERATIONS (graceful drain), QUALITY (Q8 + evidence log), ROADMAP.
+
 ## [1.72.0] - 2027-01-02
 
 ### Added
